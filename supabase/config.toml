@@ -14,3 +14,8 @@ verify_jwt = false
 # pedir que se le active un plan.
 [functions.verificar-suscripcion]
 verify_jwt = true
+
+# El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
+# sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
+[functions.whatsapp]
+verify_jwt = false

@@ -1,0 +1,365 @@
+// Lectura y escritura de lo que el asistente necesita saber y recordar.
+import { anotar, db, lista } from "./base.ts";
+import type { Cliente } from "./cliente.ts";
+
+export type TipoReunion = {
+  id: string;
+  nombre: string;
+  duracion_min: number;
+  modalidad?: string;
+  descripcion?: string;
+  requisitos?: string[];
+};
+
+export type Config = {
+  zona_horaria: string;
+  horario: Record<string, [string, string][]>;
+  tipos: TipoReunion[];
+  duracion_default_min: number;
+  granularidad_min: number;
+  anticipacion_min: number;
+  tope_dia: number;
+  feriados: string[];
+  calendar_id: string | null;
+  bot_activo: boolean;
+  // Con números dentro, el asistente solo contesta a esos. Vacío: contesta a todos.
+  numeros_permitidos: string[];
+  // Cuántas respuestas puede dar antes de dejar de informar y dedicarse a cerrar la reunión.
+  // 0: sin tope, se comporta como siempre.
+  tope_respuestas: number;
+  // Respuesta gancho: contesta en corto, lo justo para que se vea que la agencia sabe del tema,
+  // y propone la llamada. El detalle se ve en la reunión, no por WhatsApp.
+  modo_gancho: boolean;
+  largo_gancho: number;
+  // Por qué la llamada le sirve más al cliente que seguir por chat. Sin esto, «eso lo vemos en la
+  // reunión» suena a negativa: con el motivo, es una razón.
+  motivo_reunion: string;
+  // Quién dice ser el bot. Son las cuatro cosas que cambian de un cliente a otro, y vacías dejan
+  // la frase que lleva el código, que es la de Lima Retail. Ver asistente.ts.
+  negocio_nombre: string;
+  negocio_servicios: string;
+  asesor_nombre: string;
+  cita_nombre: string;
+  // El recordatorio antes de que caduque la ventana de 24 horas de WhatsApp.
+  seguimiento_activo: boolean;
+  seguimiento_horas: number;
+  seguimiento_max: number;
+  modelo_conversacion?: string;
+  modelo_validacion?: string;
+};
+
+export type Estandares = {
+  tono: string;
+  idioma: string;
+  largo_max: number;
+  siempre: string[];
+  nunca: string[];
+  limites: Record<string, unknown>;
+  derivar_si: string[];
+  requisitos_cita: string[];
+  respuesta_segura: string;
+  // Lo que recibe el cliente al pasar la conversación a una persona. Vacío: la frase del código.
+  mensaje_traspaso: string;
+  // Cómo abre una conversación nueva y ejemplos de cómo responder. Vacíos: no van al prompt.
+  saludo: string;
+  ejemplos: string;
+};
+
+export type Conocimiento = {
+  tipo: string;
+  titulo: string;
+  contenido: string;
+};
+
+// Un ejemplo de la Afinación de criterio. La respuesta cruda no viaja: al prompt va la buena y la
+// regla que la explica, nunca la que estuvo mal.
+export type Criterio = {
+  pregunta: string;
+  respuesta_pulida: string;
+  criterio: string;
+};
+
+export type Conversacion = {
+  wa_id: string;
+  nombre: string | null;
+  estado: "bot" | "humano";
+  etapa: string;
+  resumen: string;
+  atencion: string | null;
+  // Reserva propuesta y aún sin confirmar; vacío cuando no hay ninguna.
+  reserva_pendiente?: Record<string, unknown>;
+};
+
+export type Mensaje = {
+  rol: "cliente" | "asistente" | "equipo";
+  texto: string;
+  wa_message_id?: string | null;
+};
+
+export async function leerConfig(cliente: Cliente): Promise<Config> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_config")
+    .select("*")
+    .eq("tenant_id", cliente.tenantId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer la configuración: ${error.message}`);
+
+  const fila = data ?? {};
+  return {
+    zona_horaria: fila.zona_horaria || "America/Lima",
+    horario: (fila.horario ?? {}) as Config["horario"],
+    tipos: Array.isArray(fila.tipos) ? (fila.tipos as TipoReunion[]) : [],
+    duracion_default_min: Number(fila.duracion_default_min ?? 30),
+    granularidad_min: Number(fila.granularidad_min ?? 30),
+    anticipacion_min: Number(fila.anticipacion_min ?? 120),
+    tope_dia: Number(fila.tope_dia ?? 4),
+    feriados: lista(fila.feriados),
+    // Sin respaldo de entorno, y es importante. En la Suite, si la fila no traía calendario se
+    // usaba `GOOGLE_CALENDAR_ID`, que es el de la agencia: con un solo negocio, el correcto. Aquí
+    // los secretos son del proyecto entero, así que ese respaldo metería las reuniones de todos los
+    // clientes en el mismo calendario, y cada uno vería las citas de los demás.
+    //
+    // Sin calendario propio no se rompe nada: la cita se guarda en la agenda, el asistente la
+    // confirma igual y lo único que no ocurre es el evento en Google. Que es mejor que el evento en
+    // el Google de otro.
+    calendar_id: fila.calendar_id || null,
+    bot_activo: fila.bot_activo !== false,
+    // Se normalizan a dígitos: en el panel se escriben como vengan y aquí se comparan igual que
+    // los manda Meta, sin «+», espacios ni guiones.
+    numeros_permitidos: lista(fila.numeros_permitidos).map((n) => n.replace(/\D/g, "")).filter(Boolean),
+    tope_respuestas: Math.max(0, Number(fila.tope_respuestas ?? 0)),
+    modo_gancho: fila.modo_gancho === true,
+    // 320 caracteres son dos o tres frases de WhatsApp: suficiente para responder y proponer,
+    // corto para que no quepa una explicación entera.
+    largo_gancho: Math.max(80, Number(fila.largo_gancho ?? 320)),
+    motivo_reunion: String(fila.motivo_reunion || "").trim(),
+    negocio_nombre: String(fila.negocio_nombre || "").trim(),
+    negocio_servicios: String(fila.negocio_servicios || "").trim(),
+    asesor_nombre: String(fila.asesor_nombre || "").trim(),
+    cita_nombre: String(fila.cita_nombre || "").trim(),
+    seguimiento_activo: fila.seguimiento_activo === true,
+    seguimiento_horas: Math.min(20, Math.max(1, Number(fila.seguimiento_horas ?? 4))),
+    seguimiento_max: Math.min(5, Math.max(0, Number(fila.seguimiento_max ?? 1))),
+    // El panel puede cambiar de modelo sin desplegar: Haiku para conversar, Sonnet si hace
+    // falta más criterio. Si la fila no trae nada, mandan estos.
+    modelo_conversacion: fila.modelo_conversacion || "claude-haiku-5-5",
+    modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
+  };
+}
+
+export async function leerEstandares(cliente: Cliente): Promise<Estandares> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_estandares")
+    .select("*")
+    .eq("tenant_id", cliente.tenantId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudieron leer los estándares: ${error.message}`);
+
+  const fila = data ?? {};
+  return {
+    tono: fila.tono || "",
+    idioma: fila.idioma || "es-PE",
+    largo_max: Number(fila.largo_max ?? 700),
+    siempre: lista(fila.siempre),
+    nunca: lista(fila.nunca),
+    limites: (fila.limites ?? {}) as Record<string, unknown>,
+    derivar_si: lista(fila.derivar_si),
+    requisitos_cita: lista(fila.requisitos_cita),
+    respuesta_segura: fila.respuesta_segura || "Lo reviso con el equipo y te confirmo en un momento.",
+    mensaje_traspaso: String(fila.mensaje_traspaso || "").trim(),
+    saludo: String(fila.saludo || "").trim(),
+    ejemplos: String(fila.ejemplos || "").trim(),
+  };
+}
+
+export async function leerConocimiento(cliente: Cliente): Promise<Conocimiento[]> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_conocimiento")
+    .select("tipo, titulo, contenido")
+    .eq("tenant_id", cliente.tenantId)
+    .eq("activo", true)
+    .order("tipo", { ascending: true })
+    .order("orden", { ascending: true });
+  if (error) throw new Error(`No se pudo leer el conocimiento: ${error.message}`);
+  return (data ?? []) as Conocimiento[];
+}
+
+// Los ejemplos de la Afinación de criterio, en el orden en que los puso el equipo.
+//
+// Se topa en 12: cada ejemplo son tres párrafos dentro del prompt de cada mensaje, y una lista
+// que crece sin freno encarecería todas las conversaciones por una corrección de hace meses. Si
+// hay más, los primeros doce son los que el equipo dejó arriba.
+export async function leerCriterios(cliente: Cliente): Promise<Criterio[]> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_criterio")
+    .select("pregunta, respuesta_pulida, criterio")
+    .eq("tenant_id", cliente.tenantId)
+    .eq("activo", true)
+    .order("orden", { ascending: true })
+    .limit(12);
+  // A diferencia del conocimiento, esto no tumba la conversación: son ejemplos, no datos. Si la
+  // tabla falla, el asistente contesta como antes de tenerlos.
+  if (error) {
+    await anotar("error", "datos", "no se pudieron leer los ejemplos de criterio", {
+      error: error.message,
+    }, null, cliente.tenantId);
+    return [];
+  }
+  return (data ?? []) as Criterio[];
+}
+
+// Crea la conversación la primera vez que escribe un número.
+export async function abrirConversacion(
+  cliente: Cliente,
+  waId: string,
+  nombre: string | null,
+): Promise<Conversacion> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_conversaciones")
+    .upsert(
+      {
+        tenant_id: cliente.tenantId,
+        wa_id: waId,
+        ...(nombre ? { nombre } : {}),
+        ultimo_mensaje_at: new Date().toISOString(),
+      },
+      // La clave es la de la tabla desde la migración del multicliente: la misma persona
+      // escribiéndole a dos negocios son dos conversaciones, no una.
+      { onConflict: "tenant_id,wa_id", ignoreDuplicates: false },
+    )
+    .select("*")
+    .single();
+  if (error) throw new Error(`No se pudo abrir la conversación: ${error.message}`);
+  return data as Conversacion;
+}
+
+// El adjunto de un mensaje, cuando no es solo texto. ruta es la del bucket privado «wa-media»;
+// null significa «llegó pero no se pudo guardar», y el hilo lo dirá en vez de ofrecer un enlace
+// roto. Ver _shared/media.ts.
+export type Adjunto = {
+  clase: string;
+  ruta: string | null;
+  mime?: string;
+  archivo?: string;
+  bytes?: number;
+};
+
+const columnasMedia = (media?: Adjunto | null) =>
+  media
+    ? {
+      media_clase: media.clase,
+      media_ruta: media.ruta,
+      media_mime: media.mime || null,
+      media_archivo: media.archivo || null,
+      media_bytes: media.bytes ?? null,
+    }
+    : {};
+
+// Idempotencia: si el wa_message_id ya estaba, Meta está reintentando el mismo webhook.
+export async function guardarMensajeCliente(
+  cliente: Cliente,
+  waId: string,
+  texto: string,
+  waMessageId: string,
+  media?: Adjunto | null,
+): Promise<boolean> {
+  const { error } = await db().from("lr_suite_agenda_mensajes").insert({
+    tenant_id: cliente.tenantId,
+    wa_id: waId,
+    rol: "cliente",
+    texto,
+    wa_message_id: waMessageId,
+    ...columnasMedia(media),
+  });
+  if (!error) return true;
+  if (error.code === "23505") return false; // unique_violation: ya lo habíamos contestado
+  throw new Error(`No se pudo guardar el mensaje: ${error.message}`);
+}
+
+export async function guardarMensajePropio(
+  cliente: Cliente,
+  waId: string,
+  texto: string,
+  rol: "asistente" | "equipo",
+  waMessageId: string | null = null,
+  enviadoPor: string | null = null,
+  media?: Adjunto | null,
+) {
+  await db().from("lr_suite_agenda_mensajes").insert({
+    tenant_id: cliente.tenantId,
+    wa_id: waId,
+    rol,
+    texto,
+    wa_message_id: waMessageId,
+    enviado_por: enviadoPor,
+    ...columnasMedia(media),
+  });
+  await db()
+    .from("lr_suite_agenda_conversaciones")
+    .update({ ultimo_mensaje_at: new Date().toISOString() })
+    .eq("tenant_id", cliente.tenantId)
+    .eq("wa_id", waId);
+}
+
+export async function historial(cliente: Cliente, waId: string, limite = 20): Promise<Mensaje[]> {
+  const { data, error } = await db()
+    .from("lr_suite_agenda_mensajes")
+    .select("rol, texto, wa_message_id")
+    .eq("tenant_id", cliente.tenantId)
+    .eq("wa_id", waId)
+    .order("creado_at", { ascending: false })
+    .limit(limite);
+  if (error) throw new Error(`No se pudo leer el historial: ${error.message}`);
+  return ((data ?? []) as Mensaje[]).reverse();
+}
+
+export async function marcarConversacion(
+  cliente: Cliente,
+  waId: string,
+  cambios: Partial<Pick<Conversacion, "etapa" | "resumen" | "atencion" | "estado" | "nombre">>,
+) {
+  await db()
+    .from("lr_suite_agenda_conversaciones")
+    .update(cambios)
+    .eq("tenant_id", cliente.tenantId)
+    .eq("wa_id", waId);
+}
+
+export async function anotarRevision(
+  cliente: Cliente,
+  waId: string,
+  borrador: string,
+  enviado: string,
+  veredicto: "aprobado" | "corregido" | "frenado",
+  observaciones: string[],
+  intentos: number,
+  modelo: string,
+) {
+  await db().from("lr_suite_agenda_revisiones").insert({
+    tenant_id: cliente.tenantId,
+    wa_id: waId,
+    borrador,
+    enviado,
+    veredicto,
+    observaciones,
+    intentos,
+    modelo,
+  });
+}
+
+// ── Aquí terminaba el ACRM ─────────────────────────────────────────────────
+// En LR Suite, a partir de esta línea venían cinco funciones que daban de alta el lead en el CRM de
+// la agencia, le anotaban cada mensaje en su hilo y leían de qué anuncio venía: `claveAcrm`,
+// `asegurarLeadAcrm`, `anotarEnAcrm`, `anotarDelEquipoEnAcrm` y `leerLead`.
+//
+// No se portan, y conviene decir por qué, porque «lo quitamos para simplificar» sería mentira. El
+// ACRM es el embudo comercial de Lima Retail: etapas, atribución de anuncios, marcador del equipo.
+// Es una herramienta de agencia, y el negocio que contrata el producto ni la necesita ni debería
+// verla.
+//
+// Lo que sí vendemos —el «lead único» de cada plan— no se pierde con esto: ya existe, y es una fila
+// de `lr_suite_agenda_conversaciones`, que desde el multicliente es una por (tenant_id, wa_id).
+// Contarlos de ahí no cuesta una tabla más, y es exactamente lo que dice el plan que compró.
+//
+// El asistente también sobrevive sin `leerLead`: `ctx.lead` es opcional, y cuando no hay lead el
+// bloque del anuncio sale vacío. En el producto nunca lo hay, así que no se pasa.

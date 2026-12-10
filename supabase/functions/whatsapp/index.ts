@@ -1,0 +1,422 @@
+// Webhook de WhatsApp: lo que Meta llama cada vez que alguien escribe al número de un cliente.
+//
+// Es el motor del producto, portado de LR Suite. Lo que cambia respecto de allí cabe en tres
+// frases, y las tres son la misma: aquí hay más de un negocio.
+//
+//   · De quién es el mensaje se decide por el número al que llegó, y si no está dado de alta NO se
+//     atiende. En la Suite había un respaldo —«si no se sabe, es de Lima Retail»— que aquí sería
+//     una fuga. Ver `_shared/cliente.ts`.
+//   · Antes de gastar un token se pregunta si el plan lo permite. Ver `_shared/freno.ts`.
+//   · El CRM de la agencia no está. Lo que vendemos como «lead único» es una conversación, que ya
+//     se guarda. Ver el final de `_shared/datos.ts`.
+//
+// Despliegue: supabase functions deploy whatsapp --no-verify-jwt
+// (tiene que ser pública: la llama Meta, no un usuario con sesión; la autenticidad se comprueba
+// con la firma del App Secret, no con JWT).
+//
+// ORDEN DE DESPLIEGUE, y no es un detalle: **primero el SQL, después las funciones.** Esta función
+// llama a `lr_agente_abrir_atencion()`, que la crea `producto/BBDD/40-motor.sql`. Si se despliega
+// antes, el freno falla al preguntar y —como falla hacia el NO— **el bot se queda mudo para todos**:
+// los mensajes se guardan sin responder. La bitácora lo dice con esas palabras, pero más vale no
+// llegar ahí.
+import { anotar, corrida, db, erroresDesde, secreto } from "../_shared/base.ts";
+import {
+  aBase64,
+  CLASE_TEXTO,
+  descargarMediaBytes,
+  elModeloLoPuedeVer,
+  firmaValida,
+  enviarTexto,
+  guardarWaba,
+  mensajesEntrantes,
+  wabaDeWebhook,
+  type Entrante,
+} from "../_shared/whatsapp.ts";
+import { clienteDelMensaje, type Cliente } from "../_shared/cliente.ts";
+import { guardarMedia } from "../_shared/media.ts";
+import { hayTranscripcion, transcribir } from "../_shared/voz.ts";
+import {
+  abrirConversacion,
+  type Adjunto,
+  anotarRevision,
+  guardarMensajeCliente,
+  guardarMensajePropio,
+  historial,
+  leerConfig,
+  leerConocimiento,
+  leerCriterios,
+  leerEstandares,
+  marcarConversacion,
+} from "../_shared/datos.ts";
+import { responder, type Contexto } from "../_shared/asistente.ts";
+import { abrirAtencion, motivoDelFreno } from "../_shared/freno.ts";
+
+// Lo que se responde a lo que no se puede leer. Dice qué llegó, para que no parezca que el
+// mensaje se perdió, y qué hacer para avanzar igual.
+const sinLeer = (que: string) =>
+  `Recibí ${que}, pero todavía no puedo abrirlo. Si me lo cuentas en un mensaje avanzamos ahora ` +
+  `mismo; si hace falta verlo, lo revisa alguien del equipo.`;
+
+// inicio: el reloj de esta atención. Con él se miden las corridas que ve el Control de
+// Automatización y se sabe qué errores de la bitácora son de este mensaje y no de otro.
+async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
+  const conversacion = await abrirConversacion(cliente, entrante.waId, entrante.nombre);
+
+  // La configuración se lee aquí arriba y no abajo con las demás, y el motivo es el dinero: si el
+  // negocio tiene el bot apagado o la conversación la lleva una persona, no hay que transcribir su
+  // nota de voz, y transcribir cuesta. En LR Suite esto daba igual porque la factura era nuestra.
+  const config = await leerConfig(cliente);
+  const atiende = config.bot_activo && conversacion.estado !== "humano";
+
+  // Y la doble llave. Se pregunta solo si el bot iba a contestar: si el negocio lo tiene apagado,
+  // no se le gasta un lead del plan por un mensaje que nadie iba a responder.
+  const permiso = atiende
+    ? await abrirAtencion(cliente, entrante.waId)
+    : { ok: false as const };
+  const puedeIA = atiende && permiso.ok;
+
+  // Lo que vino sin ser texto. Una imagen o un sticker los mira el modelo; lo demás —una nota de
+  // voz, un video, un PDF— se reconoce, se dice qué llegó y lo ve una persona.
+  //
+  // Esto importa más de lo que parece: un prospecto que manda la captura de su cuenta de
+  // anuncios está enseñando justo lo que hay que mirar, y hasta ahora recibía «solo puedo leer
+  // mensajes de texto».
+  let imagen: { base64: string; mime: string } | undefined;
+  // Y además se guarda una copia en el bucket privado, sea lo que sea: así la bandeja puede
+  // enseñar la foto, poner a sonar la nota de voz o dar el documento a descargar. Antes los bytes
+  // de una imagen se tiraban en cuanto el modelo la había mirado, y en el hilo quedaba «(imagen)».
+  let adjunto: Adjunto | undefined;
+  // Una nota de voz que sí se pudo pasar a texto deja de ser «algo que no leo» y sigue el camino
+  // normal, el mismo que un mensaje escrito.
+  let transcrito = false;
+  if (entrante.media) {
+    const nombre = entrante.media.archivo || "";
+    const bajada = await descargarMediaBytes(cliente, entrante.media.id);
+    if (bajada) {
+      const mime = bajada.mime || entrante.media.mime;
+      adjunto = {
+        clase: entrante.media.clase,
+        ruta: await guardarMedia(cliente.tenantId, entrante.waId, entrante.waMessageId, bajada.bytes, mime, nombre),
+        mime,
+        archivo: nombre,
+        bytes: bajada.bytes.byteLength,
+      };
+      if (elModeloLoPuedeVer(entrante.media)) {
+        imagen = { base64: aBase64(bajada.bytes), mime };
+        // Lo que se guarda como texto del mensaje es el pie de foto, o una marca: el hilo se lee
+        // como una conversación y el adjunto va en sus propias columnas.
+        entrante.texto = entrante.media.pie ||
+          (entrante.media.clase === "sticker" ? "(sticker)" : "(imagen)");
+      } else if (entrante.media.clase === "audio" && puedeIA && hayTranscripcion()) {
+        // Claude no oye, así que la nota de voz pasa antes por un transcriptor y lo que sale ocupa
+        // el lugar del texto del mensaje: de ahí en adelante es una conversación normal. El audio
+        // se queda igual en el hilo, con su reproductor, para que una persona pueda contrastar.
+        //
+        // Si no sale nada, o sale algo que no da para contestar —silencio, ruido, dos palabras—,
+        // esto se queda en null y la nota de voz se deriva al equipo como siempre. Callarse es
+        // mejor que contestar a lo que no se entendió.
+        const dicho = await transcribir(bajada.bytes, mime, cliente.tenantId, entrante.waId);
+        if (dicho) {
+          entrante.texto = dicho;
+          transcrito = true;
+        }
+      }
+    } else {
+      // Demasiado grande o Meta no lo dio. Queda constancia de que llegó algo.
+      adjunto = { clase: entrante.media.clase, ruta: null, mime: entrante.media.mime, archivo: nombre };
+    }
+
+    if (!imagen && !transcrito) {
+      const que = entrante.media.archivo
+        ? `${CLASE_TEXTO[entrante.media.clase]} («${entrante.media.archivo}»)`
+        : CLASE_TEXTO[entrante.media.clase];
+      const aviso = sinLeer(que);
+      const nuevo = await guardarMensajeCliente(
+        cliente,
+        entrante.waId,
+        entrante.media.pie || `(${entrante.media.clase})`,
+        entrante.waMessageId,
+        adjunto,
+      );
+      if (!nuevo) return;
+      await corrida("asistente-webhook", "ok", inicio, { mensaje: entrante.media.clase }, null, cliente.tenantId);
+      await db().from("lr_suite_agenda_solicitudes").insert({
+        tenant_id: cliente.tenantId,
+        wa_id: entrante.waId,
+        tipo: "otro",
+        detalle: `Envió ${que} y el asistente no lo lee.`,
+      });
+      await marcarConversacion(cliente, entrante.waId, { atencion: "solicitud" });
+      // El aviso solo sale si el bot estaba contestando. Con el plan frenado no se le escribe nada
+      // a nadie: ver el bloque del freno más abajo, que explica por qué el silencio es lo correcto.
+      if (puedeIA) {
+        const id = await enviarTexto(cliente, entrante.waId, aviso);
+        await guardarMensajePropio(cliente, entrante.waId, aviso, "asistente", id);
+      }
+      return;
+    }
+  }
+
+  if (!entrante.texto) return;
+
+  // Idempotencia: Meta reintenta el mismo webhook y no se contesta dos veces lo mismo.
+  const nuevo = await guardarMensajeCliente(
+    cliente,
+    entrante.waId,
+    entrante.texto,
+    entrante.waMessageId,
+    adjunto,
+  );
+  if (!nuevo) {
+    await anotar("info", "webhook", "mensaje repetido, ignorado", {
+      wa_message_id: entrante.waMessageId,
+    }, entrante.waId, cliente.tenantId);
+    return;
+  }
+  await corrida("asistente-webhook", "ok", inicio, { mensaje: "texto" }, null, cliente.tenantId);
+
+  // El asistente calla si el negocio lo apagó o si alguien del equipo tomó la conversación. En LR
+  // Suite había además un segundo interruptor, el del catálogo de «Agentes IA»; aquí no se porta,
+  // porque ese apaga a todos los clientes a la vez.
+  if (!atiende) {
+    await marcarConversacion(cliente, entrante.waId, { atencion: "solicitud" });
+    await anotar("info", "webhook", "mensaje guardado sin responder", {
+      motivo: conversacion.estado === "humano" ? "conversacion_humana" : "bot_apagado",
+    }, entrante.waId, cliente.tenantId);
+    return;
+  }
+
+  // Y el freno del plan. Pasa exactamente lo mismo que con el bot apagado, y eso es el diseño: el
+  // mensaje ya está guardado, la conversación queda marcada y cae en «sin responder» de la bandeja,
+  // donde una persona del negocio lo contesta como contestaría cualquier otro. No se pierde nada.
+  //
+  // Lo que NO se hace es escribirle al que preguntó. Da la tentación de mandar un «este negocio
+  // alcanzó su límite», y sería un error de dos maneras: le cuenta a un desconocido las interioridades
+  // comerciales de nuestro cliente, y lo hace con un mensaje que Meta cobra. Quien tiene que
+  // enterarse del tope es el negocio, en su panel, no su prospecto por WhatsApp.
+  if (!permiso.ok) {
+    await marcarConversacion(cliente, entrante.waId, { atencion: "solicitud" });
+    await anotar("info", "webhook", "mensaje guardado sin responder", {
+      motivo: "freno_del_plan",
+      detalle: motivoDelFreno(permiso),
+    }, entrante.waId, cliente.tenantId);
+    return;
+  }
+
+  const [estandares, conocimiento, criterios] = await Promise.all([
+    leerEstandares(cliente),
+    leerConocimiento(cliente),
+    leerCriterios(cliente),
+  ]);
+
+  // Prueba controlada. Con números en la lista, el asistente solo contesta a esos; a los demás
+  // les guarda el mensaje y marca la conversación para que la vea una persona. Es el escalón que
+  // faltaba entre «apagado para todos» y «abierto a todos», y el que permite probar con gente
+  // avisada sin que el número quede expuesto.
+  const suyo = entrante.waId.replace(/\D/g, "");
+  if (config.numeros_permitidos.length && !config.numeros_permitidos.includes(suyo)) {
+    await marcarConversacion(cliente, entrante.waId, { atencion: "solicitud" });
+    await anotar("info", "webhook", "mensaje guardado sin responder", {
+      motivo: "fuera_de_la_lista_de_prueba",
+    }, entrante.waId);
+    return;
+  }
+
+  const ctx: Contexto = {
+    // Sin esto, las tres RPC de la agenda caerían en el respaldo del cliente cero y las citas de
+    // todos los negocios acabarían en la misma cuenta. Ver el comentario del tipo Contexto.
+    cliente,
+    conversacion: { ...conversacion, nombre: entrante.nombre ?? conversacion.nombre },
+    config,
+    estandares,
+    conocimiento,
+    criterios,
+    citaCreada: null,
+    huecosOfrecidos: [],
+    // El id de este mensaje identifica el turno: una reserva propuesta aquí solo puede
+    // confirmarse en otro mensaje, nunca en este.
+    turno: entrante.waMessageId,
+    imagen,
+  };
+
+  const previos = await historial(cliente, entrante.waId, 20);
+  // Cuántas veces ha contestado ya el asistente aquí. Se cuenta sobre los últimos 20 mensajes y
+  // no sobre la conversación entera: con un tope de tres o cuatro, que es para lo que sirve, los
+  // veinte últimos lo cubren de sobra, y en una conversación más larga la cuenta se queda corta
+  // por arriba —sigue por encima del tope—, que es el lado seguro.
+  ctx.respuestasDadas = previos.filter((m) => m.rol === "asistente").length;
+
+  const resultado = await responder(ctx, previos);
+
+  const waMessageId = await enviarTexto(cliente, entrante.waId, resultado.texto);
+  await guardarMensajePropio(cliente, entrante.waId, resultado.texto, "asistente", waMessageId);
+  await anotarRevision(
+    cliente,
+    entrante.waId,
+    resultado.borrador,
+    resultado.texto,
+    resultado.veredicto,
+    resultado.observaciones,
+    resultado.intentos,
+    config.modelo_validacion!,
+  );
+
+  await marcarConversacion(cliente, entrante.waId, {
+    ...(resultado.citaCreada ? { etapa: "agendado" } : {}),
+    // Frenado: salió la respuesta segura. Con reparos: salió el mensaje del asistente pero el
+    // revisor seguía objetando. Los dos casos los mira una persona, por motivos distintos.
+    ...(resultado.veredicto === "frenado" || resultado.reparos ? { atencion: "validacion" } : {}),
+    ...(entrante.nombre ? { nombre: entrante.nombre } : {}),
+  });
+
+  // Qué objetó el revisor, cuando objetó algo. Sin esto en la bitácora queda que hubo corrección
+  // pero no por qué, que es justo el dato con el que se afina el asistente: si siempre objeta lo
+  // mismo, el arreglo está en el prompt y no en seguir corrigiendo uno a uno. Solo va cuando hay
+  // algo que decir, para no engordar cada fila con una lista vacía. Se recorta porque es una
+  // bitácora, no un archivo: con las tres primeras y su punta se ve el patrón.
+  const observaciones = (resultado.observaciones ?? []).slice(0, 3).map((o) => o.slice(0, 200));
+
+  await anotar("info", "webhook", "respondido", {
+    veredicto: resultado.veredicto,
+    intentos: resultado.intentos,
+    cita: resultado.citaCreada?.etiqueta ?? null,
+    ...(observaciones.length ? { observaciones } : {}),
+    // Salió con el revisor todavía objetando: la conversación ya quedó marcada para que alguien
+    // la mire, y aquí queda dicho para poder contarlas.
+    ...(resultado.reparos ? { reparos: true } : {}),
+  }, entrante.waId, cliente.tenantId);
+
+  // Lo que el Control de Automatización verá de esta atención. El asistente y el calendario
+  // anotan sus fallos en la bitácora y siguen contestando, así que se leen de ahí. Un borrador
+  // frenado por el filtro no es un error: el filtro hizo su trabajo y queda en el detalle.
+  const fallos = await erroresDesde(inicio, ["claude", "validacion", "calendar"], cliente.tenantId);
+  const falloCalendar = fallos.find((fallo) => fallo.origen === "calendar") ?? null;
+  const falloAsistente = fallos.find((fallo) => fallo.origen !== "calendar") ?? null;
+  await corrida(
+    "asistente-agenda",
+    falloAsistente ? "error" : "ok",
+    inicio,
+    { veredicto: resultado.veredicto, intentos: resultado.intentos },
+    falloAsistente?.evento ?? null,
+    cliente.tenantId,
+  );
+  if (falloCalendar || resultado.citaCreada) {
+    await corrida(
+      "asistente-calendar",
+      falloCalendar ? "error" : "ok",
+      inicio,
+      { cita: resultado.citaCreada?.etiqueta ?? null },
+      falloCalendar?.evento ?? null,
+      cliente.tenantId,
+    );
+  }
+
+  // Limpieza de la bitácora de vez en cuando, para no necesitar otro pg_cron.
+  if (Math.random() < 0.05) await db().rpc("lr_suite_agenda_log_limpiar", { p_dias: 30 });
+}
+
+async function procesar(payload: unknown) {
+  // Cada aviso de Meta trae en entry[].id la cuenta de WhatsApp a la que pertenece el número. Es el
+  // dato que hace falta para pedirle a Meta la lista de plantillas, y así se aprende solo, sin que
+  // nadie tenga que ir a buscarlo.
+  //
+  // En LR Suite esto se hacía aquí arriba, de una vez para todo el aviso. Aquí tiene que esperar a
+  // saber de quién es el mensaje: la WABA se guarda en la fila del número, y hasta no resolver el
+  // cliente no hay fila a la que apuntar.
+  const waba = wabaDeWebhook(payload);
+
+  for (const entrante of mensajesEntrantes(payload)) {
+    const inicio = Date.now();
+
+    // De quién es este mensaje. Si el número al que llegó no está dado de alta, no se atiende y no
+    // se guarda nada: ver _shared/cliente.ts, que explica por qué callarse es aquí la única opción
+    // correcta y en LR Suite no lo era.
+    let cliente: Cliente | null = null;
+    try {
+      cliente = await clienteDelMensaje(entrante.phoneNumberId);
+    } catch (error) {
+      await anotar("error", "webhook", "no se pudo resolver de quién es el mensaje", {
+        error: String(error),
+        phone_number_id: entrante.phoneNumberId,
+      }, entrante.waId);
+    }
+    if (!cliente) {
+      await corrida("asistente-webhook", "error", inicio, {
+        phone_number_id: entrante.phoneNumberId,
+      }, "el número no está dado de alta", null);
+      continue;
+    }
+
+    await guardarWaba(cliente, waba).catch(() => {});
+
+    try {
+      await atender(entrante, inicio, cliente);
+    } catch (error) {
+      await anotar("error", "webhook", "no se pudo atender el mensaje", {
+        error: String(error),
+      }, entrante.waId, cliente.tenantId);
+      // En rojo la pieza que de verdad falló, según lo que alcanzó a quedar en la bitácora.
+      const fallos = await erroresDesde(inicio, ["claude", "validacion", "calendar"], cliente.tenantId);
+      const pieza = fallos.some((fallo) => fallo.origen === "calendar")
+        ? "asistente-calendar"
+        : fallos.length
+          ? "asistente-agenda"
+          : "asistente-webhook";
+      await corrida(pieza, "error", inicio, {}, String(error).slice(0, 300), cliente.tenantId);
+      // Al que escribió no se le manda nada. Antes salía «Tuve un problema técnico…», que además de
+      // delatar a una máquina prometía algo —que el equipo ya estaba avisado— que nadie
+      // garantizaba. Lo que se hace es dejar la conversación a la vista del equipo del negocio: el
+      // mensaje ya está guardado, y con la marca «error» el chat cae en «sin responder» de la
+      // bandeja, donde una persona lo contesta como contestaría cualquier otro.
+      //
+      // Vale igual para un fallo cualquiera y para quedarse sin saldo en el modelo: sin tokens no
+      // hay agente, pero sí hay chat.
+      try {
+        await marcarConversacion(cliente, entrante.waId, { atencion: "error" });
+      } catch (fallo) {
+        await anotar("error", "webhook", "no se pudo dejar la conversación al equipo", {
+          error: String(fallo),
+        }, entrante.waId, cliente.tenantId);
+      }
+    }
+  }
+}
+
+Deno.serve(async (peticion) => {
+  const url = new URL(peticion.url);
+
+  // Verificación del webhook: Meta pide el challenge una sola vez, al configurarlo.
+  if (peticion.method === "GET") {
+    const token = url.searchParams.get("hub.verify_token");
+    const challenge = url.searchParams.get("hub.challenge") ?? "";
+    if (url.searchParams.get("hub.mode") === "subscribe" && token === secreto("WHATSAPP_VERIFY_TOKEN")) {
+      return new Response(challenge, { status: 200 });
+    }
+    return new Response("no", { status: 403 });
+  }
+
+  if (peticion.method !== "POST") return new Response("método no permitido", { status: 405 });
+
+  const cuerpo = await peticion.text();
+  if (!(await firmaValida(cuerpo, peticion.headers.get("x-hub-signature-256")))) {
+    await anotar("error", "webhook", "firma inválida: petición descartada", {
+      origen: peticion.headers.get("x-forwarded-for") ?? "",
+    });
+    return new Response("firma inválida", { status: 403 });
+  }
+
+  let payload: unknown = {};
+  try {
+    payload = JSON.parse(cuerpo);
+  } catch {
+    return new Response("json inválido", { status: 400 });
+  }
+
+  // Meta espera el 200 rápido o reintenta: la conversación sigue en segundo plano.
+  const trabajo = procesar(payload);
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(trabajo);
+  else await trabajo;
+
+  return new Response("ok", { status: 200 });
+});

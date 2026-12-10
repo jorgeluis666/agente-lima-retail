@@ -15,8 +15,16 @@ name: Desplegar funciones de Supabase
 #
 # Y en Supabase → Edge Functions → Secrets, del proyecto del producto (NO aquí, NO en el
 # repositorio, que es público):
-#   MP_ACCESS_TOKEN     el token de producción de Mercado Pago
-#   MP_WEBHOOK_SECRET   la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
+#   MP_ACCESS_TOKEN       el token de producción de Mercado Pago
+#   MP_WEBHOOK_SECRET     la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
+#   ANTHROPIC_API_KEY     para el asistente
+#   META_APP_SECRET       con el que se comprueba la firma de Meta en cada aviso
+#   WHATSAPP_VERIFY_TOKEN el que se escribe al dar de alta el webhook en Meta
+#   GEMINI_API_KEY        opcional: sin él las notas de voz se derivan al equipo sin transcribir
+#
+# Lo que NO va en los secretos: el token de WhatsApp de cada cliente. Los secretos son del proyecto
+# entero y aquí hay un token por negocio, así que viven en `lr_agente_numeros`, que solo lee la
+# service_role.
 #
 # SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola en cada función: no se tocan.
 
@@ -26,11 +34,12 @@ on:
       funcion:
         description: 'Función a desplegar'
         type: choice
-        default: ambas
+        default: todas
         options:
-          - ambas
+          - todas
           - webhook-mercadopago
           - verificar-suscripcion
+          - whatsapp
 
 permissions:
   contents: read
@@ -58,8 +67,26 @@ jobs:
 
       # Antes de desplegar nada. Si la firma de Mercado Pago está mal construida, esta función
       # rechaza todos los pagos y nadie se entera hasta que un cliente reclame.
+      #
+      # Y las del motor, que vigilan que ninguna llamada se deje el cliente por el camino: ese
+      # fallo no da error, solo guarda en la cuenta de otro.
       - name: Pruebas
-        run: node --test tests/firma-mercadopago.test.mjs
+        run: node --test tests/firma-mercadopago.test.mjs tests/motor-multicliente.test.mjs
+
+      - name: Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # `supabase functions deploy` empaqueta con esbuild, que borra los tipos sin mirarlos: una
+      # función con un error de tipos se publica tan contenta y revienta con el primer mensaje de
+      # verdad. Esto lo comprueba antes, que es lo único que distingue «compila» de «se subió».
+      #
+      # No es teórico: el port del motor traía tres errores de tipos heredados de LR Suite, donde
+      # nadie los veía justamente porque allí tampoco se comprueban.
+      - name: Comprobar los tipos
+        working-directory: supabase/functions
+        run: deno check whatsapp/index.ts webhook-mercadopago/index.ts verificar-suscripcion/index.ts
 
       - name: Comprobar el token
         env:
@@ -79,8 +106,8 @@ jobs:
       - name: Desplegar
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          ELEGIDA: ${{ inputs.funcion || 'ambas' }}
-        # Las dos NO se despliegan igual, y confundirlas rompe una de las dos:
+          ELEGIDA: ${{ inputs.funcion || 'todas' }}
+        # Las tres NO se despliegan igual, y confundirlas rompe una de las dos:
         #
         #   webhook-mercadopago  --no-verify-jwt. Quien llama es Mercado Pago, que no tiene ni
         #                        puede tener una sesión de Supabase. Sin el flag contesta 401 a
@@ -88,22 +115,26 @@ jobs:
         #   verificar-suscripcion  CON verificación de JWT. La llama el navegador de un cliente que
         #                        ya entró, y el JWT es justamente lo que dice quién es. Desplegarla
         #                        con --no-verify-jwt la dejaría abierta a cualquiera.
+        #   whatsapp             --no-verify-jwt. La llama Meta, igual que el webhook de pagos. Su
+        #                        autenticidad se comprueba con la firma del App Secret.
         #
         # --remote sustituye a --project-ref, que la CLI v3 deprecó. --yes porque en un runner no
         # hay terminal que conteste la confirmación.
         run: |
           desplegar_webhook() { supabase functions deploy webhook-mercadopago --remote="$REF" --yes --no-verify-jwt; }
           desplegar_verificar() { supabase functions deploy verificar-suscripcion --remote="$REF" --yes; }
+          desplegar_whatsapp() { supabase functions deploy whatsapp --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
             verificar-suscripcion) desplegar_verificar ;;
-            *)                     desplegar_webhook; desplegar_verificar ;;
+            whatsapp)              desplegar_whatsapp ;;
+            *)                     desplegar_webhook; desplegar_verificar; desplegar_whatsapp ;;
           esac
 
       - name: Comprobar que responden
         env:
-          ELEGIDA: ${{ inputs.funcion || 'ambas' }}
-        # Dos llamadas sin credenciales. Lo que contesten dice en qué estado quedaron.
+          ELEGIDA: ${{ inputs.funcion || 'todas' }}
+        # Llamadas sin credenciales. Lo que contesten dice en qué estado quedaron.
         #
         # Del webhook se aceptan 200 y 401, y la diferencia es si MP_WEBHOOK_SECRET está puesto:
         # con secreto rechaza lo no firmado (401); sin secreto, mientras Mercado Pago no lo dé,
@@ -121,6 +152,10 @@ jobs:
             case "$1:$codigo" in
               webhook-mercadopago:200|webhook-mercadopago:401) ;;
               verificar-suscripcion:401) ;;
+              # El motor contesta 403 a un POST sin la firma de Meta, que es lo correcto. Un 200
+              # aquí querría decir que está aceptando cualquier cosa que le llegue.
+              whatsapp:403) ;;
+              whatsapp:200) echo "Acepta un aviso sin firma de Meta: revisa META_APP_SECRET."; return 1 ;;
               *:404) echo "No quedó publicada."; return 1 ;;
               *:500) echo "Publicada, pero le faltan secretos en Supabase → Edge Functions → Secrets."; return 1 ;;
               verificar-suscripcion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -130,5 +165,6 @@ jobs:
           case "$ELEGIDA" in
             webhook-mercadopago)   mirar webhook-mercadopago ;;
             verificar-suscripcion) mirar verificar-suscripcion ;;
-            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion ;;
+            whatsapp)              mirar whatsapp ;;
+            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion && mirar whatsapp ;;
           esac
