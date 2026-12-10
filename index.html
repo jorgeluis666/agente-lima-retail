@@ -26,15 +26,20 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=4">
+<link rel="stylesheet" href="estilos.css?v=5">
 </head>
 <body>
 
 <!-- ───────────────────────────────────────────────────────────────────────────
      Tres pantallas, y solo una visible a la vez. El `hidden` lo gobierna app.js:
+       · #arranque — mientras se averigua si hay sesión
        · #puerta   — sin sesión: entrar o crear cuenta
-       · #sinNumero — con sesión y sin cuenta de cliente todavía
-       · #app      — con sesión y con cuenta: la bandeja
+       · #app      — con sesión: el panel, siempre el mismo
+
+     Quien entra sin plan y sin número ve el panel de verdad —la barra lateral, la cabecera y la
+     bandeja vacía— con los dos pasos que le faltan dentro, en #activacion. Antes era una tarjeta
+     suelta en medio de la nada, y eso escondía justo lo que el cliente está a punto de comprar.
+     La bandeja se ve vacía porque está vacía: nunca con conversaciones de mentira.
      Arranca todo oculto a propósito. Si el JavaScript no carga, lo que se ve es el aviso de
      #arranque y no una pantalla de login que no responde.
      ─────────────────────────────────────────────────────────────────────────── -->
@@ -92,49 +97,6 @@
   <div class="gate-foto"></div>
 </div>
 
-<!-- ── Con sesión y sin cuenta de cliente ────────────────────────────────── -->
-<!-- Esta es la primera pantalla de todo cliente nuevo, así que es la que más se va a ver y la que
-     decide si entiende el producto. No es un error ni un vacío: es el primer paso. -->
-<div id="sinNumero" class="centrado" hidden>
-  <div class="tarjeta">
-    <div class="marca">Agente IA <span>Lima Retail</span></div>
-
-    <h1>Conecta tu primer número de WhatsApp</h1>
-    <p class="suave">Tu cuenta ya está creada. Falta el número por el que te escriben tus posibles
-      clientes: en cuanto esté conectado, el agente empieza a contestar.</p>
-
-    <ol class="pasos">
-      <li>
-        <strong>Nos dices qué número usas</strong>
-        <span class="suave">El que ya usas para atender, o uno nuevo. Tiene que ser un número que no
-          esté en la app de WhatsApp del teléfono.</span>
-      </li>
-      <li>
-        <strong>Lo autorizas con Meta</strong>
-        <span class="suave">En una ventana de Meta, con tu propia cuenta. Nosotros no vemos tu
-          contraseña en ningún momento.</span>
-      </li>
-      <li>
-        <strong>Le cuentas a qué te dedicas</strong>
-        <span class="suave">Cómo se llama tu negocio, qué vendes y cómo quieres que se presente quien
-          contesta. De ahí sale el tono del agente.</span>
-      </li>
-    </ol>
-
-    <div class="fila">
-      <button class="boton primario" id="botonConectar">Conectar mi número</button>
-      <button class="boton" id="botonSalirVacio">Cerrar sesión</button>
-    </div>
-
-    <!-- Honesto mientras el autoservicio no exista: conectar un número exige datos de Business
-         Manager que ningún dueño de negocio produce solo, así que hoy lo hace el equipo con el
-         cliente delante. Cuando entre Embedded Signup, este párrafo se cae y el botón de arriba
-         abre la ventana de Meta. -->
-    <p class="suave pequeno" id="notaConectar">Ahora mismo este paso lo hacemos contigo en una
-      llamada de quince minutos. Al pulsar te escribimos para agendarla.</p>
-  </div>
-</div>
-
 <!-- ── La bandeja ────────────────────────────────────────────────────────── -->
 <div id="app" class="disposicion" hidden>
 
@@ -165,6 +127,43 @@
         <button class="boton" id="botonActualizar">Actualizar</button>
       </div>
     </header>
+
+    <!-- Los dos pasos que separan una cuenta recién creada de un agente contestando. Se ocultan
+         enteros cuando ya no hacen falta; no se quedan ahí tachados. -->
+    <div id="activacion" class="activacion" hidden>
+
+      <section class="act-paso" id="pasoPlan">
+        <div class="act-cabecera">
+          <span class="act-numero">1</span>
+          <div>
+            <h2>Activa tu plan</h2>
+            <p class="suave">Elige con cuántos leads al mes cuentas. Puedes cambiarlo después.</p>
+          </div>
+        </div>
+        <!-- Lo pinta app.js desde lr-config.js, que es donde están los precios y los topes. -->
+        <div class="planes" id="planes"></div>
+        <p class="aviso malo" id="avisoPlanes" hidden></p>
+        <p class="suave pequeno">Los mensajes de WhatsApp los pagas tú directamente a Meta, con tu
+          propia cuenta: no van incluidos en este precio y no pasan por nosotros.</p>
+      </section>
+
+      <section class="act-paso" id="pasoNumero">
+        <div class="act-cabecera">
+          <span class="act-numero">2</span>
+          <div>
+            <h2>Conecta tu número de WhatsApp</h2>
+            <p class="suave">En una ventana de Meta, con tu propia cuenta: no vemos tu contraseña en
+              ningún momento. Tiene que ser un número que no esté usándose en la app de WhatsApp del
+              teléfono.</p>
+          </div>
+        </div>
+        <div class="fila">
+          <button class="boton primario" id="botonConectar" disabled>Conectar con Meta</button>
+          <span class="suave pequeno" id="notaConectar"></span>
+        </div>
+      </section>
+
+    </div>
 
     <div class="bandeja">
       <section class="lista" id="lista" aria-label="Conversaciones">
@@ -201,6 +200,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

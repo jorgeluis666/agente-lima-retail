@@ -13,7 +13,6 @@
   const pantallas = {
     arranque: $("arranque"),
     puerta: $("puerta"),
-    sinNumero: $("sinNumero"),
     app: $("app"),
   };
 
@@ -219,17 +218,100 @@
       error ? "malo" : "bueno");
   });
 
-  const salir = async () => { await db.auth.signOut(); };
-  $("botonSalir").addEventListener("click", salir);
-  $("botonSalirVacio").addEventListener("click", salir);
+  $("botonSalir").addEventListener("click", async () => { await db.auth.signOut(); });
+
+  // ── Los dos pasos: plan y número ────────────────────────────────────────
+
+  const soles = (n) => "S/ " + n.toLocaleString("es-PE");
+  const millones = (n) => (n / 1000000).toLocaleString("es-PE") + " millones de tokens";
+
+  // Se pinta con createElement y textContent, nunca con innerHTML, igual que el resto: aquí los
+  // datos vienen de la configuración y no de un desconocido, pero la regla no admite excepciones
+  // cómodas o deja de ser una regla.
+  function pintarPlanes() {
+    const caja = $("planes");
+    caja.textContent = "";
+    const planes = window.LR_AGENTE_PLANES || [];
+
+    if (!planes.length) {
+      caja.appendChild(nodo("p", "aviso malo", "Falta la lista de planes en lr-config.js."));
+      return;
+    }
+
+    for (const p of planes) {
+      const tarjeta = nodo("div", "plan");
+      tarjeta.appendChild(nodo("div", "plan-nombre", p.nombre));
+
+      const precio = nodo("div", "plan-precio", soles(p.precio));
+      precio.appendChild(nodo("small", null, " al mes"));
+      tarjeta.appendChild(precio);
+
+      const topes = nodo("ul", "plan-topes");
+      topes.appendChild(nodo("li", null, "Hasta " + p.leads.toLocaleString("es-PE") + " leads nuevos al mes"));
+      topes.appendChild(nodo("li", null, "o " + millones(p.tokens)));
+      tarjeta.appendChild(topes);
+
+      const boton = nodo("button", "boton primario", "Activar " + p.nombre);
+      if (p.enlace) {
+        // `noopener` no es ceremonia: sin él, la página de pago puede manipular la nuestra desde
+        // `window.opener`, y esa es precisamente la pestaña donde hay una sesión abierta.
+        boton.addEventListener("click", () => window.open(p.enlace, "_blank", "noopener,noreferrer"));
+      } else {
+        boton.disabled = true;
+        boton.title = "Falta el enlace de pago de este plan en lr-config.js";
+      }
+      tarjeta.appendChild(boton);
+
+      caja.appendChild(tarjeta);
+    }
+
+    // Que falte un enlace de pago no puede quedarse solo en el `title` de un botón gris: quien
+    // configura esto no pasa el ratón por encima, y quien viene a pagar tampoco. Se dice en voz
+    // alta, aunque lo vea un cliente — porque si lo ve un cliente, es que está mal y hay que
+    // enterarse ya, no por una venta perdida en silencio.
+    const sinEnlace = planes.filter((p) => !p.enlace).map((p) => p.nombre);
+    const aviso = $("avisoPlanes");
+    aviso.hidden = !sinEnlace.length;
+    aviso.textContent = sinEnlace.length
+      ? "Falta el enlace de pago de: " + sinEnlace.join(", ") +
+        ". Se configura en lr-config.js, en LR_AGENTE_PLANES."
+      : "";
+  }
 
   $("botonConectar").addEventListener("click", () => {
-    // Todavía no hay Embedded Signup, y prometer una ventana de Meta que no existe sería mentir en
-    // la primera pantalla del producto. Cuando exista, esto la abre.
-    $("notaConectar").textContent =
-      "Anotado. Te escribimos al correo de tu cuenta para agendar los quince minutos.";
-    $("notaConectar").className = "aviso bueno";
+    const meta = window.LR_AGENTE_CONFIG?.meta;
+    if (!meta?.appId || !meta?.configId) {
+      // Decirlo en vez de abrir una ventana de Meta que no existe. Un botón que promete una
+      // pantalla y no la da deja a la persona pensando que el fallo es suyo.
+      $("notaConectar").textContent =
+        "La conexión con Meta todavía no está configurada en este sitio.";
+      $("notaConectar").className = "aviso malo";
+      return;
+    }
+    // Aquí entra Embedded Signup cuando la app de Meta esté aprobada: FB.login con el configId.
+    $("notaConectar").textContent = "Abriendo la ventana de Meta…";
+    $("notaConectar").className = "suave pequeno";
   });
+
+  // Qué paso toca. El plan manda: sin plan activo no se conecta ningún número, porque el número es
+  // justo donde empieza a correr el gasto.
+  function ponerActivacion(c) {
+    const planActivo = !!(c && c.activo);
+    const conNumero = !!(c && c.numero_conectado);
+
+    $("activacion").hidden = planActivo && conNumero;
+    $("pasoPlan").hidden = planActivo;
+    $("pasoPlan").dataset.estado = planActivo ? "hecho" : "ahora";
+    $("pasoNumero").dataset.estado = planActivo ? "ahora" : "espera";
+    $("botonConectar").disabled = !planActivo;
+
+    $("notaConectar").className = "suave pequeno";
+    $("notaConectar").textContent = planActivo
+      ? ""
+      : "Se habilita en cuanto el plan esté activo.";
+
+    if (!planActivo) pintarPlanes();
+  }
 
   // ── De quién es esta sesión ─────────────────────────────────────────────
 
@@ -254,22 +336,23 @@
   async function cargarCuenta() {
     // Se piden solo las columnas que se usan: en el plan gratuito el tráfico de salida se cuida, y
     // un select('*') aquí se paga en cada recarga de cada cliente.
-    let {data, error} = await db
-      .from("lr_agente_miembros")
-      .select("tenant_id, rol, lr_agente_tenants(nombre)")
-      .limit(5);
+    // Se intenta de lo más completo a lo más pelado, y vale el primero que funcione. No es por
+    // insistir: las columnas del plan se añaden a la base en otro paso, y mientras no estén, pedir
+    // una columna que no existe hace fallar la consulta entera. Así el panel entra igual —sin plan,
+    // que es exactamente lo que hay— en vez de enseñar un error de base de datos a un cliente.
+    // Y si falla hasta el último, el problema es la sesión o el permiso, y ahí sí hay que parar.
+    const intentos = [
+      "tenant_id, rol, lr_agente_tenants(nombre, plan, activo, vigente_hasta, numero_conectado)",
+      "tenant_id, rol, lr_agente_tenants(nombre)",
+      "tenant_id, rol",
+    ];
 
-    // Si la consulta con el nombre del cliente falla, se reintenta sin él. No es por insistir: es
-    // para separar dos causas que dan mensajes parecidos. Si esta segunda funciona, el problema
-    // está en traer el nombre de la otra tabla y la cuenta se puede cargar igual —sin nombre
-    // bonito, pero entrando—. Si también falla, el problema es de la sesión o del permiso, y ahí
-    // sí hay que parar.
-    if (error) {
-      const sinNombre = await db.from("lr_agente_miembros").select("tenant_id, rol").limit(5);
-      if (!sinNombre.error) {
-        data = sinNombre.data;
-        error = null;
-      }
+    let data = null;
+    let error = null;
+    for (const campos of intentos) {
+      const r = await db.from("lr_agente_miembros").select(campos).limit(5);
+      if (!r.error) { data = r.data; error = null; break; }
+      error = r.error;
     }
 
     // Distinguir el error del vacío no es cosmético: si la consulta falla —falta la tabla, o la
@@ -280,11 +363,18 @@
     if (!data || !data.length) return {vacio: true};
 
     const fila = data[0];
+    const t = fila.lr_agente_tenants || {};
+    // Un plan vencido no es un plan activo, aunque la columna diga que sí: la fecha manda. Si la
+    // columna todavía no existe, `activo` queda en false, que es lo correcto —nadie ha pagado—.
+    const vigente = !t.vigente_hasta || new Date(t.vigente_hasta).getTime() > Date.now();
     return {
       cuenta: {
         tenant_id: fila.tenant_id,
         rol: fila.rol,
-        nombre: fila.lr_agente_tenants?.nombre || "Tu cuenta",
+        nombre: t.nombre || "Tu cuenta",
+        plan: t.plan || null,
+        activo: !!t.activo && vigente,
+        numero_conectado: !!t.numero_conectado,
       },
       varias: data.length > 1,
     };
@@ -487,13 +577,18 @@
       return;
     }
 
-    if (r.vacio) { mostrar("sinNumero"); return; }
-
-    cuenta = r.cuenta;
-    $("cuentaNombre").textContent = cuenta.nombre;
+    // Se entre como se entre, el panel es el mismo. Quien todavía no tiene cuenta de cliente ve el
+    // armazón de verdad con los dos pasos dentro, no una tarjeta suelta: lo que está a punto de
+    // comprar tiene que verlo, y la bandeja vacía es parte de lo que compra.
+    cuenta = r.vacio ? null : r.cuenta;
+    $("cuentaNombre").textContent = cuenta ? cuenta.nombre : "Tu cuenta";
     $("cuentaCorreo").textContent = sesion.user?.email || "";
     mostrar("app");
-    await cargarConversaciones();
+    ponerActivacion(cuenta);
+
+    // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
+    // para que la base devuelva cero filas por política.
+    if (cuenta) await cargarConversaciones();
   }
 
   // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es

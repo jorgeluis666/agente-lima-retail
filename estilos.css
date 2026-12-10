@@ -60,6 +60,42 @@ a { color: var(--azul); }
 }
 .tarjeta.estrecha { max-width: 380px; }
 
+/* ── Los dos pasos de activación, dentro del panel ───────────────────────── */
+.activacion {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--borde);
+  background: #f8fafc;
+}
+.act-paso { padding: 16px 18px; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+/* Un paso que todavía no toca se ve apagado, pero se ve: saber lo que viene después es la mitad de
+   entender el producto. */
+.act-paso[data-estado="espera"] { opacity: .55; }
+.act-cabecera { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.act-cabecera h2 { margin: 0 0 3px; font-size: 16px; font-weight: 650; }
+.act-cabecera p { margin: 0; }
+.act-numero {
+  flex: none;
+  display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--azul); color: #fff;
+  font-size: 12px; font-weight: 700;
+}
+.act-paso[data-estado="hecho"] .act-numero { background: var(--verde); }
+
+.planes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.plan {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; border: 1px solid var(--borde); border-radius: 10px;
+}
+.plan:hover { border-color: var(--azul); }
+.plan-nombre { font-weight: 650; }
+.plan-precio { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.plan-precio small { font-size: 12px; font-weight: 500; color: var(--suave); letter-spacing: 0; }
+.plan-topes { margin: 0; padding-left: 16px; font-size: 13px; color: var(--suave); }
+.plan-topes li { margin-bottom: 2px; }
+.plan button { margin-top: auto; }
+
 /* Franja de aviso por encima de todo: si la sesión no se puede guardar, hay que verlo en
    cualquier pantalla y sin tener que buscarlo. */
 .franja-aviso {
@@ -166,6 +202,10 @@ a { color: var(--azul); }
 .boton.ancho { width: 100%; padding: 10px; }
 .boton.pequeno { padding: 5px 10px; font-size: 13px; }
 .boton[disabled] { opacity: .55; cursor: default; }
+/* Un botón azul translúcido sigue pareciendo pulsable, y el que lo pulsa cree que la app no
+   responde. Deshabilitado se ve gris, sin medias tintas. */
+.boton.primario[disabled] { opacity: 1; background: #94a3b8; border-color: #94a3b8; }
+.boton.primario[disabled]:hover { background: #94a3b8; border-color: #94a3b8; }
 
 .fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
