@@ -32,6 +32,21 @@ window.LR_AGENTE_CONFIG = {
 //
 // `enlace` es el Payment Link externo (Culqi, Mercado Pago, el que sea). Mientras esté vacío, el
 // botón lo dice en vez de no hacer nada al pulsarlo.
+//
+// ── El correo del pago, que es lo frágil de todo esto ───────────────────────
+//
+// Estos enlaces cortos de Mercado Pago no admiten llevar el correo ni una referencia por parámetro:
+// redirigen, y lo que se les añade se pierde por el camino. La forma de llevar una referencia es
+// `external_reference`, y eso se fija al CREAR la suscripción por la API, no pegándoselo a un
+// enlace ya hecho.
+//
+// Así que el webhook que activa el plan tendrá que emparejar por el correo del pagador. Y el caso
+// normal —no el raro— es que alguien pague con su Mercado Pago personal habiéndose registrado con
+// el del negocio: entonces el pago entra y la cuenta no se activa. Cobras y el cliente no puede
+// usar nada, que es la peor combinación posible.
+//
+// Por eso el botón no abre el enlace directamente: antes enseña el correo de la cuenta y hay que
+// confirmarlo. Es la única defensa que tenemos de este lado, y por eso está.
 window.LR_AGENTE_PLANES = [
   {
     clave: "emprendedor",
@@ -39,7 +54,7 @@ window.LR_AGENTE_PLANES = [
     precio: 139,
     leads: 150,
     tokens: 3000000,
-    enlace: "",
+    enlace: "https://mpago.la/2MNJ8gF",
   },
   {
     clave: "negocio",
@@ -47,7 +62,7 @@ window.LR_AGENTE_PLANES = [
     precio: 249,
     leads: 500,
     tokens: 10000000,
-    enlace: "",
+    enlace: "https://mpago.la/31CUzZV",
   },
   {
     clave: "escala",
@@ -55,6 +70,6 @@ window.LR_AGENTE_PLANES = [
     precio: 499,
     leads: 1500,
     tokens: 30000000,
-    enlace: "",
+    enlace: "https://mpago.la/2eSryeZ",
   },
 ];

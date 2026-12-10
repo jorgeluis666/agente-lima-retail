@@ -94,6 +94,7 @@
   let cuenta = null;         // { tenant_id, rol, nombre }
   let conversaciones = [];
   let elegida = null;        // wa_id
+  let correoSesion = "";     // el de la cuenta, que es con el que hay que pagar
   let filtro = "todas";
 
   // ── Texto, sin HTML ─────────────────────────────────────────────────────
@@ -253,9 +254,7 @@
 
       const boton = nodo("button", "boton primario", "Activar " + p.nombre);
       if (p.enlace) {
-        // `noopener` no es ceremonia: sin él, la página de pago puede manipular la nuestra desde
-        // `window.opener`, y esa es precisamente la pestaña donde hay una sesión abierta.
-        boton.addEventListener("click", () => window.open(p.enlace, "_blank", "noopener,noreferrer"));
+        boton.addEventListener("click", () => pedirConfirmacion(p));
       } else {
         boton.disabled = true;
         boton.title = "Falta el enlace de pago de este plan en lr-config.js";
@@ -277,6 +276,57 @@
         ". Se configura en lr-config.js, en LR_AGENTE_PLANES."
       : "";
   }
+
+  // ── La confirmación del correo, antes de abrir el pago ──────────────────
+  //
+  // Un paso de más camino al pago, puesto a propósito. El enlace corto de Mercado Pago no admite
+  // llevar el correo ni una referencia, así que el webhook que activa el plan tendrá que emparejar
+  // por el correo del pagador. Pagar con el Mercado Pago personal habiéndose registrado con el del
+  // negocio no es el caso raro: es el normal. Y acaba en que el dinero entra y la cuenta sigue
+  // igual, que es lo peor que puede pasarle a este producto.
+  //
+  // Esta pantalla es la única defensa que tenemos de este lado. Cuando las suscripciones se creen
+  // por la API con `external_reference`, el emparejamiento dejará de depender del correo y esto se
+  // podrá quitar.
+  let planPendiente = null;
+  const dialogoPago = $("dialogoPago");
+
+  function pedirConfirmacion(p) {
+    planPendiente = p;
+    $("dialogoTitulo").textContent = "Antes de pagar el plan " + p.nombre;
+    $("dialogoCorreo").textContent = correoSesion || "No sabemos tu correo: vuelve a entrar.";
+    $("copiarCorreo").textContent = "Copiar";
+    $("copiarCorreo").disabled = !correoSesion;
+    $("irAPagar").disabled = !correoSesion;
+    dialogoPago.showModal();
+  }
+
+  $("copiarCorreo").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(correoSesion);
+      $("copiarCorreo").textContent = "Copiado";
+    } catch {
+      // El portapapeles puede estar denegado, y entonces no hay nada que hacer salvo decirlo: el
+      // correo está a la vista y se puede seleccionar. Un botón que no responde y no explica nada
+      // deja a la persona pensando que la rota es ella.
+      $("copiarCorreo").textContent = "Cópialo a mano";
+    }
+  });
+
+  $("cancelarPago").addEventListener("click", () => {
+    planPendiente = null;
+    dialogoPago.close();
+  });
+
+  $("irAPagar").addEventListener("click", () => {
+    const p = planPendiente;
+    planPendiente = null;
+    dialogoPago.close();
+    if (!p?.enlace) return;
+    // `noopener` no es ceremonia: sin él, la página de pago puede manipular la nuestra desde
+    // `window.opener`, y esa es precisamente la pestaña donde hay una sesión abierta.
+    window.open(p.enlace, "_blank", "noopener,noreferrer");
+  });
 
   $("botonConectar").addEventListener("click", () => {
     const meta = window.LR_AGENTE_CONFIG?.meta;
@@ -590,7 +640,8 @@
     // comprar tiene que verlo, y la bandeja vacía es parte de lo que compra.
     cuenta = r.vacio ? null : r.cuenta;
     $("cuentaNombre").textContent = cuenta ? cuenta.nombre : "Tu cuenta";
-    $("cuentaCorreo").textContent = sesion.user?.email || "";
+    correoSesion = sesion.user?.email || "";
+    $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
     ponerActivacion(cuenta);
 

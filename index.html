@@ -26,7 +26,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=6">
+<link rel="stylesheet" href="estilos.css?v=7">
 </head>
 <body>
 
@@ -165,6 +165,26 @@
 
     </div>
 
+    <!-- Lo que separa un pago correcto de uno que entra sin activar nada. El enlace corto de
+         Mercado Pago no puede llevar el correo por parámetro, así que el webhook tendrá que
+         emparejar por el correo del pagador: si paga con otro, cobramos y su cuenta se queda
+         igual. Por eso el enlace no se abre hasta que vea cuál es y lo confirme. -->
+    <dialog id="dialogoPago" class="dialogo">
+      <h2 id="dialogoTitulo">Antes de pagar</h2>
+      <p>Paga con <strong>este mismo correo</strong>, el de tu cuenta. Es por donde reconocemos tu
+        pago y activamos el plan.</p>
+      <div class="correo-pago">
+        <span id="dialogoCorreo">—</span>
+        <button type="button" class="boton" id="copiarCorreo">Copiar</button>
+      </div>
+      <p class="aviso malo">Si pagas con otro correo, el pago entra pero tu cuenta no se activa y
+        hay que arreglarlo a mano.</p>
+      <div class="dialogo-botones">
+        <button type="button" class="boton" id="cancelarPago">Cancelar</button>
+        <button type="button" class="boton primario" id="irAPagar">Ir a pagar</button>
+      </div>
+    </dialog>
+
     <div class="bandeja">
       <section class="lista" id="lista" aria-label="Conversaciones">
         <div class="lista-filtros">
@@ -200,6 +220,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
