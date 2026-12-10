@@ -385,8 +385,36 @@
   $("botonActualizar").addEventListener("click", cargarConversaciones);
 
   // ── El enrutado, en un solo sitio ───────────────────────────────────────
+  //
+  // «En un solo sitio» era mentira y costó una tarde. Había dos caminos que escribían `sesion` y
+  // llamaban aquí por su cuenta —el aviso de cambio de sesión y la lectura inicial—, y entre los
+  // dos había una carrera: uno podía pasar la comprobación de abajo con un valor que el otro ya
+  // había dejado obsoleto. El resultado era entrar sin sesión, consultar como anónimo y recibir un
+  // «permission denied» de la base. El mensaje acusaba a los permisos, que estaban perfectos.
+  //
+  // Ahora la sesión se lee aquí dentro, recién sacada, y nadie más la escribe. Y lo que se exige no
+  // es que haya un objeto de sesión, sino que haya **token**: un objeto sin token no sirve para
+  // consultar, y era justo el que se colaba.
+  let enrutando = false;
+  let repetir = false;
+
   async function enrutar() {
-    if (!sesion) { ponerModo("entrar"); mostrar("puerta"); return; }
+    // Si llega otro aviso mientras este corre, se apunta y se repite al final en vez de solaparse.
+    if (enrutando) { repetir = true; return; }
+    enrutando = true;
+    try {
+      await enrutarAhora();
+    } finally {
+      enrutando = false;
+      if (repetir) { repetir = false; enrutar(); }
+    }
+  }
+
+  async function enrutarAhora() {
+    const {data} = await db.auth.getSession();
+    sesion = data.session;
+
+    if (!sesion?.access_token) { ponerModo("entrar"); mostrar("puerta"); return; }
 
     const r = await cargarCuenta();
 
@@ -411,13 +439,10 @@
     await cargarConversaciones();
   }
 
-  db.auth.onAuthStateChange((_evento, nueva) => {
-    sesion = nueva;
-    enrutar();
-  });
+  // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es
+  // `enrutarAhora`, y la lee en el momento de usarla. Que los dos avisen no molesta, porque el
+  // enrutado se serializa.
+  db.auth.onAuthStateChange(() => { enrutar(); });
 
-  db.auth.getSession().then(({data}) => {
-    sesion = data.session;
-    enrutar();
-  }).catch((e) => fallaArranque(mensajeDeError(e)));
+  enrutar().catch((e) => fallaArranque(mensajeDeError(e)));
 })();
