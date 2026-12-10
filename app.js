@@ -175,13 +175,45 @@
   });
 
   // ── De quién es esta sesión ─────────────────────────────────────────────
+
+  // Qué dice el token que somos. Existe porque un «permission denied» puede venir de dos sitios muy
+  // distintos: que falte el permiso en la base, o que la consulta no esté llegando como
+  // `authenticated` —si el token no se acepta, PostgREST cae a `anon`, y a `anon` se le quitó
+  // todo—. Los dos dan el mismo mensaje y se arreglan en sitios opuestos, así que la app dice cuál
+  // es en vez de dejar a alguien mirando la base durante una hora.
+  async function quienDiceElToken() {
+    const {data} = await db.auth.getSession();
+    const bruto = data.session?.access_token;
+    if (!bruto) return "sin token";
+    try {
+      const carga = JSON.parse(atob(bruto.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const quedan = Math.round((carga.exp * 1000 - Date.now()) / 1000);
+      return `rol=${carga.role}` + (quedan <= 0 ? ` CADUCADO hace ${-quedan}s` : `, vence en ${quedan}s`);
+    } catch {
+      return "token ilegible";
+    }
+  }
+
   async function cargarCuenta() {
     // Se piden solo las columnas que se usan: en el plan gratuito el tráfico de salida se cuida, y
     // un select('*') aquí se paga en cada recarga de cada cliente.
-    const {data, error} = await db
+    let {data, error} = await db
       .from("lr_agente_miembros")
       .select("tenant_id, rol, lr_agente_tenants(nombre)")
       .limit(5);
+
+    // Si la consulta con el nombre del cliente falla, se reintenta sin él. No es por insistir: es
+    // para separar dos causas que dan mensajes parecidos. Si esta segunda funciona, el problema
+    // está en traer el nombre de la otra tabla y la cuenta se puede cargar igual —sin nombre
+    // bonito, pero entrando—. Si también falla, el problema es de la sesión o del permiso, y ahí
+    // sí hay que parar.
+    if (error) {
+      const sinNombre = await db.from("lr_agente_miembros").select("tenant_id, rol").limit(5);
+      if (!sinNombre.error) {
+        data = sinNombre.data;
+        error = null;
+      }
+    }
 
     // Distinguir el error del vacío no es cosmético: si la consulta falla —falta la tabla, o la
     // política la bloquea— y lo tratamos como «no tiene cuenta», le decimos a un cliente que
@@ -359,11 +391,14 @@
     const r = await cargarCuenta();
 
     if (r.error) {
-      // Aquí llega el caso de un proyecto recién creado sin el esquema aplicado, y conviene que lo
-      // diga con esas palabras en vez de dejar a alguien buscando en el login.
+      // El mensaje lleva el rol del token porque sin él los dos fallos posibles son
+      // indistinguibles: «falta el permiso en la base» y «la consulta no llegó como authenticated»
+      // dicen lo mismo y se arreglan en sitios opuestos.
       fallaArranque(
         "La sesión es válida pero no se pudo leer la cuenta: " + mensajeDeError(r.error) +
-        " — si el proyecto es nuevo, falta aplicarle el esquema de producto/BBDD.");
+        " · El token dice: " + (await quienDiceElToken()) +
+        " — si pone rol=anon, la base no está aceptando la sesión; si pone rol=authenticated, " +
+        "falta el permiso. Y si el proyecto es nuevo, falta aplicarle el esquema de producto/BBDD.");
       return;
     }
 
