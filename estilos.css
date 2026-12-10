@@ -1,0 +1,206 @@
+/* El sistema visual de LR: tarjeta blanca de borde fino, tinta azul oscuro, azul de marca para lo
+   accionable. Mismos valores que la Suite y que la landing del demo, para que un cliente que ve las
+   dos no sienta que cambió de empresa. */
+
+:root {
+  --fondo: #f5f7fa;
+  --tarjeta: #ffffff;
+  --borde: #e6eaf0;
+  --tinta: #06132b;
+  --suave: #7b8da6;
+  --azul: #2563eb;
+  --azul-oscuro: #1d4ed8;
+  --verde: #0f9d58;
+  --ambar: #b45309;
+  --rojo: #b91c1c;
+  --radio: 10px;
+  --sombra: 0 1px 2px rgba(6, 19, 43, .04);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fondo);
+  color: var(--tinta);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
+
+a { color: var(--azul); }
+
+.suave { color: var(--suave); }
+.pequeno { font-size: 13px; }
+[hidden] { display: none !important; }
+
+/* ── Marca ──────────────────────────────────────────────────────────────── */
+.marca { font-weight: 650; letter-spacing: -.01em; margin-bottom: 14px; }
+.marca span { color: var(--azul); }
+.marca.grande { font-size: 19px; margin-bottom: 10px; }
+
+/* ── Pantallas centradas: puerta y primer número ────────────────────────── */
+.centrado {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.tarjeta {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 26px;
+  width: 100%;
+  max-width: 560px;
+}
+.tarjeta.estrecha { max-width: 380px; }
+
+/* ── Formulario ─────────────────────────────────────────────────────────── */
+.pestanas { display: flex; gap: 4px; margin: 16px 0 18px; border-bottom: 1px solid var(--borde); }
+.pestana {
+  appearance: none; background: none; border: 0; border-bottom: 2px solid transparent;
+  padding: 8px 2px; margin-right: 14px; font: inherit; color: var(--suave); cursor: pointer;
+}
+.pestana.activa { color: var(--tinta); border-bottom-color: var(--azul); font-weight: 600; }
+
+.campo { display: block; margin-bottom: 14px; }
+.campo > span { display: block; font-size: 13px; font-weight: 550; margin-bottom: 5px; }
+.campo input {
+  width: 100%; padding: 9px 11px; font: inherit; color: var(--tinta);
+  background: #fff; border: 1px solid var(--borde); border-radius: 8px;
+}
+.campo input:focus { outline: 2px solid rgba(37, 99, 235, .35); outline-offset: 0; border-color: var(--azul); }
+.campo small { display: block; margin-top: 5px; }
+
+.boton {
+  appearance: none; font: inherit; cursor: pointer;
+  background: #fff; color: var(--tinta);
+  border: 1px solid var(--borde); border-radius: 8px; padding: 8px 14px;
+}
+.boton:hover { border-color: #cfd8e5; }
+.boton.primario { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 550; }
+.boton.primario:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); }
+.boton.ancho { width: 100%; padding: 10px; }
+.boton.pequeno { padding: 5px 10px; font-size: 13px; }
+.boton[disabled] { opacity: .55; cursor: default; }
+
+.fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* El aviso de error no es rojo de alarma: casi siempre es «la contraseña no coincide» o «revisa tu
+   correo», que no son catástrofes. El rojo se reserva para lo que de verdad va mal. */
+.aviso {
+  margin: 12px 0 0; padding: 9px 11px; border-radius: 8px; font-size: 13px;
+  background: #fff7ed; border: 1px solid #fed7aa; color: var(--ambar);
+}
+.aviso.malo { background: #fef2f2; border-color: #fecaca; color: var(--rojo); }
+.aviso.bueno { background: #f0fdf4; border-color: #bbf7d0; color: var(--verde); }
+
+/* ── Los tres pasos de la pantalla sin número ───────────────────────────── */
+.pasos { list-style: none; counter-reset: paso; padding: 0; margin: 20px 0; }
+.pasos li {
+  counter-increment: paso; position: relative; padding-left: 36px; margin-bottom: 16px;
+}
+.pasos li::before {
+  content: counter(paso);
+  position: absolute; left: 0; top: 0;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: #eff4ff; color: var(--azul);
+  display: grid; place-items: center; font-size: 13px; font-weight: 650;
+}
+.pasos strong { display: block; font-weight: 600; margin-bottom: 2px; }
+.pasos span { display: block; font-size: 13px; }
+
+/* ── La disposición de la app ───────────────────────────────────────────── */
+.disposicion { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+
+.lateral {
+  background: #fff; border-right: 1px solid var(--borde);
+  padding: 18px 16px; display: flex; flex-direction: column;
+}
+.lateral nav { display: flex; flex-direction: column; gap: 2px; }
+.enlace {
+  display: block; padding: 8px 10px; border-radius: 8px;
+  color: var(--tinta); text-decoration: none; font-size: 14px;
+}
+.enlace:hover { background: var(--fondo); }
+.enlace.activo { background: #eff4ff; color: var(--azul); font-weight: 600; }
+.lateral-pie { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--borde); }
+.lateral-pie > div { margin-bottom: 3px; word-break: break-all; }
+.lateral-pie .boton { margin-top: 8px; }
+
+.principal { display: flex; flex-direction: column; min-width: 0; }
+
+.superior {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  padding: 18px 22px; background: #fff; border-bottom: 1px solid var(--borde);
+}
+
+/* ── Bandeja: lista a la izquierda, hilo a la derecha ───────────────────── */
+.bandeja { display: grid; grid-template-columns: 340px 1fr; flex: 1; min-height: 0; }
+
+.lista { border-right: 1px solid var(--borde); background: #fff; display: flex; flex-direction: column; min-height: 0; }
+.lista-filtros { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+.chip {
+  appearance: none; font: inherit; font-size: 12px; cursor: pointer;
+  background: var(--fondo); border: 1px solid var(--borde); border-radius: 999px; padding: 4px 10px;
+  color: var(--suave);
+}
+.chip.activa { background: #eff4ff; border-color: #c7d9ff; color: var(--azul); font-weight: 600; }
+#listaCuerpo { overflow-y: auto; flex: 1; }
+
+.conversacion {
+  display: block; width: 100%; text-align: left; appearance: none; font: inherit; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid var(--borde);
+  padding: 12px 14px;
+}
+.conversacion:hover { background: #fafbfd; }
+.conversacion.elegida { background: #eff4ff; }
+.conversacion-fila { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.conversacion-nombre { font-weight: 600; font-size: 14px; }
+.conversacion-resumen {
+  color: var(--suave); font-size: 13px; margin-top: 3px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.etiqueta {
+  display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px;
+  border-radius: 999px; background: var(--fondo); color: var(--suave); border: 1px solid var(--borde);
+}
+.etiqueta.bot { background: #eff4ff; color: var(--azul); border-color: #c7d9ff; }
+.etiqueta.humano { background: #f0fdf4; color: var(--verde); border-color: #bbf7d0; }
+.etiqueta.atencion { background: #fff7ed; color: var(--ambar); border-color: #fed7aa; }
+
+.hilo { display: flex; flex-direction: column; min-height: 0; }
+.hilo-vacio { display: grid; place-items: center; flex: 1; padding: 40px; text-align: center; }
+.hilo-superior {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--borde);
+}
+.hilo-nombre { font-weight: 650; }
+.mensajes { overflow-y: auto; flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+
+.mensaje { max-width: 68%; padding: 9px 12px; border-radius: 12px; font-size: 14px; }
+/* Quien escribió cada mensaje se ve por el lado y por el color, no por una etiqueta que hay que
+   leer: el cliente a la izquierda en blanco, el asistente a la derecha en azul, y el equipo a la
+   derecha en gris para distinguir a la persona del bot de un vistazo. */
+.mensaje.cliente { align-self: flex-start; background: #fff; border: 1px solid var(--borde); }
+.mensaje.asistente { align-self: flex-end; background: var(--azul); color: #fff; }
+.mensaje.equipo { align-self: flex-end; background: #e8edf5; border: 1px solid var(--borde); }
+.mensaje-quien { font-size: 11px; opacity: .75; margin-bottom: 2px; }
+
+.vacio-lista { padding: 28px 18px; text-align: center; }
+
+@media (max-width: 860px) {
+  .disposicion { grid-template-columns: 1fr; }
+  .lateral { flex-direction: row; align-items: center; gap: 14px; border-right: 0; border-bottom: 1px solid var(--borde); }
+  .lateral .marca { margin: 0; }
+  .lateral-pie { margin: 0 0 0 auto; padding: 0; border: 0; }
+  .lateral-pie > div { display: none; }
+  .bandeja { grid-template-columns: 1fr; }
+  .hilo { border-top: 1px solid var(--borde); }
+}

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- Mientras esto sea un boceto, la app no se indexa: es un dominio de la empresa y no queremos que
+     Google guarde el borrador. Se quita el día del lanzamiento. -->
+<meta name="robots" content="noindex, nofollow">
+
+<!-- El sello sirve para saber si lo que sirve el navegador es esta versión o una vieja en caché:
+     concluir que un cambio no funcionó cuando lo que falló fue la caché cuesta media hora cada vez.
+     En la Suite y en el demo lo reescribe el workflow de publicación con el commit publicado.
+     Aquí todavía NO: se publica desde la rama, sin workflow, así que esto se queda en "dev" y no
+     dice nada. Queda escrito para que nadie lo lea como un sello de verdad mientras no lo sea. -->
+<meta name="lr-agente-build" content="dev">
+
+<!-- La CSP va atada al proyecto de Supabase: si cambia el proyecto hay que cambiarla aquí también o
+     el login y las consultas dejan de funcionar para todos. `connect-src` necesita el https y el
+     wss del proyecto; jsdelivr sirve la librería de Supabase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://dnoifkzzmclwlrgthojn.supabase.co; font-src 'self'; connect-src 'self' https://dnoifkzzmclwlrgthojn.supabase.co wss://dnoifkzzmclwlrgthojn.supabase.co; frame-src 'none'; media-src 'self' blob: https://dnoifkzzmclwlrgthojn.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+
+<title>Agente IA · Lima Retail</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<!-- ───────────────────────────────────────────────────────────────────────────
+     Tres pantallas, y solo una visible a la vez. El `hidden` lo gobierna app.js:
+       · #puerta   — sin sesión: entrar o crear cuenta
+       · #sinNumero — con sesión y sin cuenta de cliente todavía
+       · #app      — con sesión y con cuenta: la bandeja
+     Arranca todo oculto a propósito. Si el JavaScript no carga, lo que se ve es el aviso de
+     #arranque y no una pantalla de login que no responde.
+     ─────────────────────────────────────────────────────────────────────────── -->
+
+<div id="arranque" class="centrado">
+  <div class="tarjeta estrecha">
+    <div class="marca grande">Agente IA <span>Lima Retail</span></div>
+    <p class="suave">Cargando…</p>
+    <p class="suave pequeno" id="arranqueError" hidden></p>
+  </div>
+</div>
+
+<!-- ── La puerta ─────────────────────────────────────────────────────────── -->
+<div id="puerta" class="centrado" hidden>
+  <div class="tarjeta estrecha">
+    <div class="marca grande">Agente IA <span>Lima Retail</span></div>
+    <p class="suave" id="puertaIntro">Contesta los WhatsApp de tus posibles clientes, los califica y
+      te agenda las citas.</p>
+
+    <div class="pestanas" role="tablist">
+      <button class="pestana activa" id="tabEntrar" role="tab">Entrar</button>
+      <button class="pestana" id="tabCrear" role="tab">Crear cuenta</button>
+    </div>
+
+    <form id="formAuth" autocomplete="on" novalidate>
+      <label class="campo">
+        <span>Correo</span>
+        <input type="email" id="correo" required autocomplete="email" placeholder="tu@empresa.com">
+      </label>
+
+      <label class="campo">
+        <span>Contraseña</span>
+        <!-- `current-password` al entrar y `new-password` al registrarse: lo cambia app.js para que
+             el gestor de contraseñas ofrezca lo correcto en cada caso. -->
+        <input type="password" id="clave" required autocomplete="current-password"
+               placeholder="••••••••" minlength="8">
+        <small class="suave pequeno" id="ayudaClave" hidden>Ocho caracteres o más.</small>
+      </label>
+
+      <button type="submit" class="boton primario ancho" id="botonAuth">Entrar</button>
+      <p class="aviso" id="avisoAuth" hidden></p>
+    </form>
+
+    <p class="suave pequeno" id="olvide">
+      <a href="#" id="enlaceReset">Olvidé mi contraseña</a>
+    </p>
+  </div>
+</div>
+
+<!-- ── Con sesión y sin cuenta de cliente ────────────────────────────────── -->
+<!-- Esta es la primera pantalla de todo cliente nuevo, así que es la que más se va a ver y la que
+     decide si entiende el producto. No es un error ni un vacío: es el primer paso. -->
+<div id="sinNumero" class="centrado" hidden>
+  <div class="tarjeta">
+    <div class="marca">Agente IA <span>Lima Retail</span></div>
+
+    <h1>Conecta tu primer número de WhatsApp</h1>
+    <p class="suave">Tu cuenta ya está creada. Falta el número por el que te escriben tus posibles
+      clientes: en cuanto esté conectado, el agente empieza a contestar.</p>
+
+    <ol class="pasos">
+      <li>
+        <strong>Nos dices qué número usas</strong>
+        <span class="suave">El que ya usas para atender, o uno nuevo. Tiene que ser un número que no
+          esté en la app de WhatsApp del teléfono.</span>
+      </li>
+      <li>
+        <strong>Lo autorizas con Meta</strong>
+        <span class="suave">En una ventana de Meta, con tu propia cuenta. Nosotros no vemos tu
+          contraseña en ningún momento.</span>
+      </li>
+      <li>
+        <strong>Le cuentas a qué te dedicas</strong>
+        <span class="suave">Cómo se llama tu negocio, qué vendes y cómo quieres que se presente quien
+          contesta. De ahí sale el tono del agente.</span>
+      </li>
+    </ol>
+
+    <div class="fila">
+      <button class="boton primario" id="botonConectar">Conectar mi número</button>
+      <button class="boton" id="botonSalirVacio">Cerrar sesión</button>
+    </div>
+
+    <!-- Honesto mientras el autoservicio no exista: conectar un número exige datos de Business
+         Manager que ningún dueño de negocio produce solo, así que hoy lo hace el equipo con el
+         cliente delante. Cuando entre Embedded Signup, este párrafo se cae y el botón de arriba
+         abre la ventana de Meta. -->
+    <p class="suave pequeno" id="notaConectar">Ahora mismo este paso lo hacemos contigo en una
+      llamada de quince minutos. Al pulsar te escribimos para agendarla.</p>
+  </div>
+</div>
+
+<!-- ── La bandeja ────────────────────────────────────────────────────────── -->
+<div id="app" class="disposicion" hidden>
+
+  <aside class="lateral">
+    <div class="marca">Agente IA <span>Lima Retail</span></div>
+    <nav>
+      <!-- Un solo módulo, y es a propósito: el producto hace una cosa. Aquí no hay permisos por
+           módulo que consultar porque no hay otro módulo al que entrar. -->
+      <a class="enlace activo" href="#conversaciones">Conversaciones</a>
+    </nav>
+    <div class="lateral-pie">
+      <div class="suave pequeno" id="cuentaNombre">—</div>
+      <div class="suave pequeno" id="cuentaCorreo">—</div>
+      <button class="boton pequeno" id="botonSalir">Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <main class="principal">
+    <header class="superior">
+      <div>
+        <h1 id="tituloBandeja">Bandeja de entrada</h1>
+        <p class="suave pequeno" id="resumenBandeja">—</p>
+      </div>
+      <div class="fila">
+        <!-- La bandeja no vive en tiempo real: se actualiza a mano. En la Suite se hizo así porque
+             el tiempo real por filas agotó la cuota de tráfico de salida del plan gratuito, y la
+             misma razón vale aquí. -->
+        <button class="boton" id="botonActualizar">Actualizar</button>
+      </div>
+    </header>
+
+    <div class="bandeja">
+      <section class="lista" id="lista" aria-label="Conversaciones">
+        <div class="lista-filtros">
+          <button class="chip activa" data-filtro="todas">Todas</button>
+          <button class="chip" data-filtro="atencion">Requieren atención</button>
+          <button class="chip" data-filtro="humano">Las atiendo yo</button>
+        </div>
+        <div id="listaCuerpo"></div>
+      </section>
+
+      <section class="hilo" id="hilo" aria-label="Conversación">
+        <div class="hilo-vacio suave" id="hiloVacio">Elige una conversación de la izquierda.</div>
+
+        <div id="hiloContenido" hidden>
+          <header class="hilo-superior">
+            <div>
+              <div class="hilo-nombre" id="hiloNombre">—</div>
+              <div class="suave pequeno" id="hiloMeta">—</div>
+            </div>
+            <div class="fila">
+              <!-- `estado` en la base es 'bot' o 'humano'. Este botón es ese campo y nada más:
+                   mientras diga 'bot' el agente contesta; en 'humano' se calla y contesta la
+                   persona. -->
+              <button class="boton" id="botonTomar">Tomar la conversación</button>
+            </div>
+          </header>
+          <div class="mensajes" id="mensajes"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="lr-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
