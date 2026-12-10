@@ -34,6 +34,14 @@
      #arranque y no una pantalla de login que no responde.
      ─────────────────────────────────────────────────────────────────────────── -->
 
+<!-- Sale solo si el navegador descarta lo que guardamos: entonces la sesión vive en memoria y se
+     pierde al recargar. Se dice antes de que pase, no después. Va fuera de las pantallas porque
+     tiene que verse en todas. -->
+<div id="avisoAlmacen" class="franja-aviso" role="status" hidden>
+  Tu navegador no deja guardar la sesión —suele ser una extensión—. Puedes trabajar, pero al
+  recargar tendrás que entrar otra vez. En una ventana de incógnito no pasa.
+</div>
+
 <div id="arranque" class="centrado">
   <div class="tarjeta estrecha">
     <div class="marca grande">Agente IA <span>Lima Retail</span></div>

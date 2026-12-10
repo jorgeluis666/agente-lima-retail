@@ -60,6 +60,16 @@ a { color: var(--azul); }
 }
 .tarjeta.estrecha { max-width: 380px; }
 
+/* Franja de aviso por encima de todo: si la sesión no se puede guardar, hay que verlo en
+   cualquier pantalla y sin tener que buscarlo. */
+.franja-aviso {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  padding: 10px 16px;
+  background: #fef3c7; color: #78350f;
+  border-bottom: 1px solid #fcd34d;
+  font-size: 13px; line-height: 1.4; text-align: center;
+}
+
 /* ── La puerta: el mismo formato que la pantalla de acceso de LR Suite ───── */
 /* Panel blanco a la izquierda, foto a la derecha. Los valores son los de la Suite, copiados tal
    cual —no aproximados a ojo— para que las dos pantallas sean la misma y se note enseguida si una

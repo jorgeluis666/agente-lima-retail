@@ -46,7 +46,49 @@
     return;
   }
 
-  const db = window.supabase.createClient(cfg.url, cfg.anonKey);
+  // ── Dónde se guarda la sesión ───────────────────────────────────────────
+  //
+  // Esto existe por un caso real, reproducido en el Chrome de la empresa: la librería entraba bien,
+  // guardaba la sesión, y el valor no quedaba. Sin error. Escribir otras claves sí funcionaba, así
+  // que no era el almacenamiento entero: algo —una extensión -- descartaba justo esa. El efecto era
+  // de los peores: entrabas, la sesión se perdía en el acto y la pantalla volvía a la puerta sin
+  // decir nada. Clavado a equivocarse de contraseña, y no lo era.
+  //
+  // Así que no nos fiamos de que escribir haya funcionado: se relee. Si no quedó, se sigue en
+  // memoria —la sesión dura lo que dure la pestaña, pero se puede trabajar— y se avisa, porque una
+  // sesión que no sobrevive a recargar es algo que la persona tiene que saber de antemano.
+  let enMemoria = null;
+
+  const almacen = {
+    getItem(k) {
+      if (enMemoria) return enMemoria.has(k) ? enMemoria.get(k) : null;
+      try { return window.localStorage.getItem(k); } catch { return null; }
+    },
+    setItem(k, v) {
+      try {
+        window.localStorage.setItem(k, v);
+        if (window.localStorage.getItem(k) === v) return;
+      } catch { /* abajo se recoge */ }
+      if (!enMemoria) {
+        enMemoria = new Map();
+        avisarAlmacenBloqueado();
+      }
+      enMemoria.set(k, v);
+    },
+    removeItem(k) {
+      if (enMemoria) enMemoria.delete(k);
+      try { window.localStorage.removeItem(k); } catch { /* nada que hacer */ }
+    },
+  };
+
+  function avisarAlmacenBloqueado() {
+    const n = $("avisoAlmacen");
+    if (n) n.hidden = false;
+  }
+
+  const db = window.supabase.createClient(cfg.url, cfg.anonKey, {
+    auth: {storage: almacen, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
+  });
 
   // ── Estado ──────────────────────────────────────────────────────────────
   let sesion = null;
