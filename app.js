@@ -328,6 +328,48 @@
     window.open(p.enlace, "_blank", "noopener,noreferrer");
   });
 
+  // ── «Ya pagué, verificar mi plan» ───────────────────────────────────────
+  //
+  // Le pregunta al servidor, que es quien tiene el token de Mercado Pago. El navegador no decide
+  // nada aquí: manda su sesión y pinta lo que le contesten.
+  $("botonVerificar").addEventListener("click", async () => {
+    const boton = $("botonVerificar");
+    const nota = $("notaVerificar");
+    boton.disabled = true;
+    nota.className = "suave pequeno";
+    nota.textContent = "Comprobando con Mercado Pago…";
+
+    try {
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/verificar-suscripcion", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + (session?.access_token || ""),
+          "content-type": "application/json",
+        },
+      });
+      const respuesta = await r.json().catch(() => ({}));
+
+      if (respuesta.estado === "activo") {
+        nota.className = "suave pequeno";
+        nota.textContent = "Listo, plan " + respuesta.plan + " activo.";
+        // Y se vuelve a leer la cuenta, que es lo que mueve la pantalla al paso 2. Repintarla a
+        // mano desde la respuesta sería fiarse de ella en vez de la base, que es quien manda.
+        await enrutar();
+        return;
+      }
+
+      nota.className = "aviso malo";
+      nota.textContent = respuesta.error || respuesta.mensaje ||
+        "No pudimos comprobarlo ahora. Inténtalo en un rato.";
+    } catch {
+      nota.className = "aviso malo";
+      nota.textContent = "No pudimos comprobarlo ahora. Inténtalo en un rato.";
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   $("botonConectar").addEventListener("click", () => {
     const meta = window.LR_AGENTE_CONFIG?.meta;
     if (!meta?.appId || !meta?.configId) {

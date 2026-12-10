@@ -22,13 +22,15 @@
 // reintento lo va a arreglar—, pero un fallo nuestro devuelve 500.
 
 import {createClient} from "jsr:@supabase/supabase-js@2";
-import {firmaValida, planDe, activaSegunEstado} from "./firma.js";
+import {firmaValida} from "./firma.js";
+import {
+  aplicarSuscripcion,
+  anotarHuerfano,
+  leerSuscripcion,
+  type Suscripcion,
+} from "../_compartido/activar.ts";
 
 const MP_API = "https://api.mercadopago.com";
-
-// Treinta días desde el cobro. Es lo acordado y es lo que la app mira para decidir si el plan está
-// al día; si Mercado Pago cobra un día tarde, el siguiente aviso lo vuelve a mover hacia adelante.
-const DIAS_DE_VIGENCIA = 30;
 
 const registrar = (...partes: unknown[]) => console.log("[webhook-mp]", ...partes);
 
@@ -39,10 +41,10 @@ Deno.serve(async (peticion) => {
 
   const secretoFirma = Deno.env.get("MP_WEBHOOK_SECRET");
   const tokenMp = Deno.env.get("MP_ACCESS_TOKEN");
-  if (!secretoFirma || !tokenMp) {
-    // 500 a propósito: sin esto no se puede trabajar, y el reintento de Mercado Pago es justo lo
-    // que recupera los pagos que entren mientras falte el secreto.
-    registrar("ERROR: falta MP_WEBHOOK_SECRET o MP_ACCESS_TOKEN en los secretos de la función");
+  if (!tokenMp) {
+    // 500 a propósito: sin el token no se puede preguntar nada, y el reintento de Mercado Pago es
+    // justo lo que recupera los pagos que entren mientras falte.
+    registrar("ERROR: falta MP_ACCESS_TOKEN en los secretos de la función");
     return new Response("sin configurar", {status: 500});
   }
 
@@ -60,17 +62,35 @@ Deno.serve(async (peticion) => {
   const dataId = url.searchParams.get("data.id") ?? (datos.id != null ? String(datos.id) : "");
   const tipo = String(cuerpo.type ?? url.searchParams.get("topic") ?? "");
 
-  const firma = await firmaValida({
-    cabeceraFirma: peticion.headers.get("x-signature"),
-    requestId: peticion.headers.get("x-request-id") ?? "",
-    dataId,
-    secreto: secretoFirma,
-  });
-  if (!firma.ok) {
-    // El motivo se registra pero no se contesta: decirle a quien prueba firmas si falló el formato,
-    // el hash o la fecha es ayudarle a acertar en el siguiente intento.
-    registrar("firma rechazada:", firma.porque, "| tipo:", tipo, "| id:", dataId);
-    return new Response("no", {status: 401});
+  // ── La firma, cuando la hay ───────────────────────────────────────────────
+  //
+  // Mercado Pago todavía no ha dado la clave de firma. Mientras no esté, esto trabaja sin ella, y
+  // la razón por la que se puede es la misma por la que la firma nunca fue lo que sostenía esto:
+  // de la notificación solo se toma un identificador, y quien la manda NO elige a quién se le
+  // activa el plan —eso lo decide el `payer_email` que contesta Mercado Pago—. Un impostor tendría
+  // que acertar un identificador de 32 hexadecimales, y al acertarlo conseguiría que volvamos a
+  // activar a quien ya había pagado. Es decir, nada.
+  //
+  // Lo que sí consigue sin firma es hacernos consultar la API de Mercado Pago a voluntad. Eso es
+  // abuso de recursos, no de dinero, y se nota en la factura de nadie: por eso se acepta el riesgo
+  // mientras llega la clave, y no después.
+  //
+  // El día que el secreto exista, la firma vuelve a ser obligatoria sin tocar una línea.
+  if (secretoFirma) {
+    const firma = await firmaValida({
+      cabeceraFirma: peticion.headers.get("x-signature"),
+      requestId: peticion.headers.get("x-request-id") ?? "",
+      dataId,
+      secreto: secretoFirma,
+    });
+    if (!firma.ok) {
+      // El motivo se registra pero no se contesta: decirle a quien prueba firmas si falló el
+      // formato, el hash o la fecha es ayudarle a acertar en el siguiente intento.
+      registrar("firma rechazada:", firma.porque, "| tipo:", tipo, "| id:", dataId);
+      return new Response("no", {status: 401});
+    }
+  } else {
+    registrar("AVISO: sin MP_WEBHOOK_SECRET, no se comprueba la firma. Ponlo en cuanto lo tengas.");
   }
 
   if (!dataId) {
@@ -93,6 +113,15 @@ Deno.serve(async (peticion) => {
     }
 
     const sus = await pedirSuscripcion(preapprovalId, tokenMp);
+    if (!sus) {
+      // Mercado Pago no conoce ese identificador. Sin firma esto es justo lo que llega cuando
+      // alguien prueba a inventarse notificaciones, y la respuesta tiene que ser la misma que para
+      // una buena: un 200 corto. Un 500 haría dos cosas malas a la vez —que Mercado Pago
+      // reintentara basura durante días, y que quien prueba sepa que ese identificador no existe,
+      // convirtiendo esto en un oráculo para buscar los que sí—.
+      registrar("identificador que Mercado Pago no reconoce, se ignora");
+      return new Response("ok", {status: 200});
+    }
     await aplicar(db, sus);
     return new Response("ok", {status: 200});
   } catch (e) {
@@ -112,7 +141,9 @@ async function idDeSuscripcion(tipo: string, dataId: string, token: string): Pro
     const r = await fetch(`${MP_API}/authorized_payments/${encodeURIComponent(dataId)}`, {
       headers: {Authorization: `Bearer ${token}`},
     });
-    if (!r.ok) throw new Error(`authorized_payments ${dataId} devolvió ${r.status}`);
+    // Igual que arriba: «no existe» no es un fallo nuestro y no debe reintentarse.
+    if (r.status === 404 || r.status === 400) return null;
+    if (!r.ok) throw new Error(`authorized_payments devolvió ${r.status}`);
     const pago = await r.json();
     return pago.preapproval_id ? String(pago.preapproval_id) : null;
   }
@@ -120,28 +151,21 @@ async function idDeSuscripcion(tipo: string, dataId: string, token: string): Pro
   return null;
 }
 
-type Suscripcion = {
-  id: string;
-  estado: string;
-  planId: string;
-  correo: string;
-};
+type _Sus = Suscripcion;
 
-async function pedirSuscripcion(id: string, token: string): Promise<Suscripcion> {
+async function pedirSuscripcion(id: string, token: string): Promise<Suscripcion | null> {
   const r = await fetch(`${MP_API}/preapproval/${encodeURIComponent(id)}`, {
     headers: {Authorization: `Bearer ${token}`},
   });
-  if (!r.ok) throw new Error(`preapproval ${id} devolvió ${r.status}`);
-  const s = await r.json();
-  return {
-    id: String(s.id ?? id),
-    estado: String(s.status ?? ""),
-    planId: String(s.preapproval_plan_id ?? ""),
-    correo: String(s.payer_email ?? ""),
-  };
+  // null es «Mercado Pago no lo conoce», que no es un fallo nuestro. Una excepción es «algo va mal
+  // de nuestro lado o del suyo», y esa sí tiene que acabar en 500 para que reintenten.
+  if (r.status === 404 || r.status === 400) return null;
+  if (!r.ok) throw new Error(`preapproval devolvió ${r.status}`);
+  return leerSuscripcion(await r.json(), id);
 }
 
-async function aplicar(db: ReturnType<typeof createClient>, sus: Suscripcion) {
+// deno-lint-ignore no-explicit-any
+async function aplicar(db: any, sus: _Sus) {
   // Primero por la suscripción: en renovaciones y bajas es lo único fiable, porque el correo del
   // pagador puede no ser el de la cuenta y porque la cuenta ya quedó emparejada en el alta.
   let tenantId: string | null = null;
@@ -161,70 +185,26 @@ async function aplicar(db: ReturnType<typeof createClient>, sus: Suscripcion) {
     tenantId = (porCorreo.data as string | null) ?? null;
   }
 
-  const plan = planDe(sus.planId);
-  const activa = activaSegunEstado(sus.estado);
-
   if (!tenantId) {
     // Pagó alguien que no tiene cuenta con ese correo. Se anota para que una persona lo resuelva;
     // devolver 200 sin dejar rastro sería perder el pago en silencio.
     await anotarHuerfano(db, sus, "no hay cuenta con ese correo");
-    registrar("pago sin cuenta, anotado:", sus.id, "| estado:", sus.estado);
+    registrar("pago sin cuenta, anotado | estado:", sus.estado);
     return;
   }
 
-  if (activa && !plan) {
-    // Una suscripción autorizada de un plan que no conocemos: alguien creó un plan en Mercado Pago
-    // y no lo añadió a firma.js. Cobrado y sin activar, así que también se anota.
-    await anotarHuerfano(db, sus, "preapproval_plan_id desconocido: añádelo a firma.js");
-    registrar("plan desconocido:", sus.planId, "| suscripción:", sus.id);
+  const r = await aplicarSuscripcion(db, tenantId, sus);
+  if (r.hecho === "plan_desconocido") {
+    // Alguien creó un plan en Mercado Pago y no lo añadió a _compartido/planes.js. Cobrado y sin
+    // activar, así que también se anota.
+    await anotarHuerfano(db, sus, "preapproval_plan_id desconocido: añádelo a _compartido/planes.js");
+    registrar("plan desconocido:", sus.planId);
     return;
   }
-
-  if (activa) {
-    const hasta = new Date(Date.now() + DIAS_DE_VIGENCIA * 24 * 60 * 60 * 1000).toISOString();
-    const {error} = await db
-      .from("lr_agente_tenants")
-      .update({
-        plan: plan!.clave,
-        plan_activo: true,
-        limite_leads: plan!.limite_leads,
-        limite_tokens: plan!.limite_tokens,
-        vigente_hasta: hasta,
-        mp_preapproval_id: sus.id,
-      })
-      .eq("id", tenantId);
-    if (error) throw error;
-    registrar("plan activado:", plan!.clave, "| cuenta:", tenantId, "| hasta:", hasta);
+  if (r.hecho === "ya_es_de_otra_cuenta") {
+    await anotarHuerfano(db, sus, "esa suscripción ya está asignada a otra cuenta");
+    registrar("suscripción de otra cuenta, anotada");
     return;
   }
-
-  // Baja, pausa o una suscripción que todavía no está autorizada. Se apaga el plan y NO se borran
-  // ni el plan ni los topes: dicen qué tenía contratado, y hacen falta para entender su consumo
-  // pasado y para volver a activarlo si paga de nuevo. `activo` tampoco se toca: es otra cosa.
-  const {error} = await db
-    .from("lr_agente_tenants")
-    .update({plan_activo: false, mp_preapproval_id: sus.id})
-    .eq("id", tenantId);
-  if (error) throw error;
-  registrar("plan desactivado por estado", sus.estado, "| cuenta:", tenantId);
-}
-
-async function anotarHuerfano(
-  db: ReturnType<typeof createClient>,
-  sus: Suscripcion,
-  nota: string,
-) {
-  // `upsert` sobre la suscripción: Mercado Pago reintenta, y no queremos veinte filas del mismo
-  // pago escondiendo los demás.
-  const {error} = await db.from("lr_agente_pagos_huerfanos").upsert(
-    {
-      mp_preapproval_id: sus.id,
-      payer_email: sus.correo,
-      preapproval_plan_id: sus.planId,
-      estado: sus.estado,
-      nota,
-    },
-    {onConflict: "mp_preapproval_id"},
-  );
-  if (error) throw error;
+  registrar(r.hecho, "| cuenta:", tenantId);
 }

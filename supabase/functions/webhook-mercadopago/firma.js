@@ -104,27 +104,3 @@ export async function firmaValida({cabeceraFirma, requestId, dataId, secreto, ah
   }
   return {ok: true};
 }
-
-// ── Los planes ──────────────────────────────────────────────────────────────
-//
-// El mapa va por `preapproval_plan_id`, NO por el importe. Mapear por importe funciona hasta el día
-// que subes precios, haces un descuento o Mercado Pago informa el neto en vez del bruto: entonces
-// deja de reconocer el plan y el cliente paga sin que se le active nada, sin un solo error.
-//
-// Los topes están aquí y tienen que coincidir con los de lr-config.js, que es lo que ve el cliente.
-// Si no coinciden, compra un tope y la base le aplica otro.
-export const PLANES = {
-  "8aa493e559154fc4a3d1fb8f7d81a801": {clave: "emprendedor", limite_leads: 150, limite_tokens: 3000000},
-  "ebe244dcf7c3473782ddd8fe4d59d28c": {clave: "negocio", limite_leads: 500, limite_tokens: 10000000},
-  "cb545f547cec4fba805875d87cbc2a01": {clave: "escala", limite_leads: 1500, limite_tokens: 30000000},
-};
-
-export function planDe(preapprovalPlanId) {
-  return PLANES[preapprovalPlanId] || null;
-}
-
-// Qué significa cada estado de una suscripción para nosotros. `pending` es una suscripción creada
-// pero todavía no pagada: no activa nada, y es importante que no lo haga.
-export function activaSegunEstado(estado) {
-  return estado === "authorized";
-}

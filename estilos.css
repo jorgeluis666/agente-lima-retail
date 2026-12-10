@@ -348,3 +348,7 @@ a { color: var(--azul); }
 .correo-pago .boton { flex: none; }
 
 .dialogo-botones { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+/* El botón de verificar va debajo de los planes y en segundo plano: lo normal es que el aviso de
+   Mercado Pago llegue solo, y esto es la red por si no llega. */
+.fila-verificar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }

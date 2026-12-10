@@ -16,10 +16,13 @@ import {
   armarManifest,
   leerCabeceraFirma,
   firmaValida,
+} from "../supabase/functions/webhook-mercadopago/firma.js";
+import {
   planDe,
   activaSegunEstado,
+  vigenteHasta,
   PLANES,
-} from "../supabase/functions/webhook-mercadopago/firma.js";
+} from "../supabase/functions/_compartido/planes.js";
 
 const SECRETO = "un-secreto-de-prueba";
 const firmar = (mensaje) => createHmac("sha256", SECRETO).update(mensaje).digest("hex");
@@ -135,4 +138,13 @@ test("solo 'authorized' activa un plan", () => {
   for (const estado of ["pending", "paused", "cancelled", "", undefined, "AUTHORIZED"]) {
     assert.equal(activaSegunEstado(estado), false, `${estado} no debería activar`);
   }
+});
+
+test("la vigencia son treinta días desde el cobro", () => {
+  const desde = Date.UTC(2026, 0, 1, 12, 0, 0);
+  assert.equal(vigenteHasta(desde), "2026-01-31T12:00:00.000Z");
+
+  // Y siempre cae en el futuro. Una vigencia en el pasado deja al cliente sin servicio en el
+  // mismo momento en que paga, y la app lo trataría como plan vencido sin que nada diera error.
+  assert.ok(new Date(vigenteHasta()).getTime() > Date.now());
 });

@@ -26,9 +26,11 @@ on:
       funcion:
         description: 'Función a desplegar'
         type: choice
-        default: webhook-mercadopago
+        default: ambas
         options:
+          - ambas
           - webhook-mercadopago
+          - verificar-suscripcion
 
 permissions:
   contents: read
@@ -77,33 +79,56 @@ jobs:
       - name: Desplegar
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          FUNCION: ${{ inputs.funcion || 'webhook-mercadopago' }}
-        # --no-verify-jwt porque quien llama es Mercado Pago, que no tiene ni puede tener una sesión
-        # de Supabase. Sin este flag la función contesta 401 a todo y ningún pago activa nada.
-        # Su autenticidad se comprueba con la firma x-signature, no con un JWT.
+          ELEGIDA: ${{ inputs.funcion || 'ambas' }}
+        # Las dos NO se despliegan igual, y confundirlas rompe una de las dos:
+        #
+        #   webhook-mercadopago  --no-verify-jwt. Quien llama es Mercado Pago, que no tiene ni
+        #                        puede tener una sesión de Supabase. Sin el flag contesta 401 a
+        #                        todo y ningún pago activa nada.
+        #   verificar-suscripcion  CON verificación de JWT. La llama el navegador de un cliente que
+        #                        ya entró, y el JWT es justamente lo que dice quién es. Desplegarla
+        #                        con --no-verify-jwt la dejaría abierta a cualquiera.
         #
         # --remote sustituye a --project-ref, que la CLI v3 deprecó. --yes porque en un runner no
         # hay terminal que conteste la confirmación.
-        run: supabase functions deploy "$FUNCION" --remote="$REF" --yes --no-verify-jwt
-
-      - name: Comprobar que responde
-        env:
-          FUNCION: ${{ inputs.funcion || 'webhook-mercadopago' }}
-        # Un POST sin firma. Lo que conteste dice en qué estado quedó, y cada código significa una
-        # cosa distinta y accionable:
-        #   401 — está publicada y rechaza lo que no viene firmado. Es lo que queremos ver.
-        #   500 — publicada, pero le faltan MP_ACCESS_TOKEN o MP_WEBHOOK_SECRET en Supabase.
-        #   404 — no quedó publicada.
-        #   200 — mal: estaría aceptando cualquier cosa sin firma.
         run: |
-          codigo=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-            "https://$REF.supabase.co/functions/v1/$FUNCION" \
-            -H 'content-type: application/json' -d '{"type":"ping"}')
-          echo "$FUNCION respondió $codigo"
-          case "$codigo" in
-            401) echo "Publicada y rechazando lo no firmado." ;;
-            500) echo "Publicada, pero faltan sus secretos en Supabase → Edge Functions → Secrets."; exit 1 ;;
-            404) echo "No quedó publicada."; exit 1 ;;
-            200) echo "Está aceptando notificaciones sin firma. Eso no debería pasar."; exit 1 ;;
-            *)   echo "Código inesperado."; exit 1 ;;
+          desplegar_webhook() { supabase functions deploy webhook-mercadopago --remote="$REF" --yes --no-verify-jwt; }
+          desplegar_verificar() { supabase functions deploy verificar-suscripcion --remote="$REF" --yes; }
+          case "$ELEGIDA" in
+            webhook-mercadopago)   desplegar_webhook ;;
+            verificar-suscripcion) desplegar_verificar ;;
+            *)                     desplegar_webhook; desplegar_verificar ;;
+          esac
+
+      - name: Comprobar que responden
+        env:
+          ELEGIDA: ${{ inputs.funcion || 'ambas' }}
+        # Dos llamadas sin credenciales. Lo que contesten dice en qué estado quedaron.
+        #
+        # Del webhook se aceptan 200 y 401, y la diferencia es si MP_WEBHOOK_SECRET está puesto:
+        # con secreto rechaza lo no firmado (401); sin secreto, mientras Mercado Pago no lo dé,
+        # acepta la notificación y la ignora por no traer id (200). Un 404 es que no se publicó y
+        # un 500 es que le falta MP_ACCESS_TOKEN.
+        #
+        # De verificar-suscripcion solo se acepta 401: es lo que tiene que contestarle a alguien
+        # sin sesión. Un 200 ahí significaría que se desplegó sin verificación de JWT.
+        run: |
+          mirar() {
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              "https://$REF.supabase.co/functions/v1/$1" \
+              -H 'content-type: application/json' -d '{"type":"ping"}')
+            echo "$1 respondió $codigo"
+            case "$1:$codigo" in
+              webhook-mercadopago:200|webhook-mercadopago:401) ;;
+              verificar-suscripcion:401) ;;
+              *:404) echo "No quedó publicada."; return 1 ;;
+              *:500) echo "Publicada, pero le faltan secretos en Supabase → Edge Functions → Secrets."; return 1 ;;
+              verificar-suscripcion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              *) echo "Código inesperado."; return 1 ;;
+            esac
+          }
+          case "$ELEGIDA" in
+            webhook-mercadopago)   mirar webhook-mercadopago ;;
+            verificar-suscripcion) mirar verificar-suscripcion ;;
+            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion ;;
           esac

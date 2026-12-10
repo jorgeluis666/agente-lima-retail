@@ -26,7 +26,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=7">
+<link rel="stylesheet" href="estilos.css?v=8">
 </head>
 <body>
 
@@ -143,6 +143,13 @@
         <!-- Lo pinta app.js desde lr-config.js, que es donde están los precios y los topes. -->
         <div class="planes" id="planes"></div>
         <p class="aviso malo" id="avisoPlanes" hidden></p>
+
+        <!-- El aviso de Mercado Pago puede tardar o perderse, y quien acaba de pagar no debería
+             quedarse mirando una pantalla que no cambia. Esto le deja comprobarlo él. -->
+        <div class="fila fila-verificar">
+          <button class="boton" id="botonVerificar">Ya pagué, verificar mi plan</button>
+          <span class="suave pequeno" id="notaVerificar"></span>
+        </div>
         <p class="suave pequeno">Los mensajes de WhatsApp los pagas tú directamente a Meta, con tu
           propia cuenta: no van incluidos en este precio y no pasan por nosotros.</p>
       </section>
@@ -220,6 +227,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
