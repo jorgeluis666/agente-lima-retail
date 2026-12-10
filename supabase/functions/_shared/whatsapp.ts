@@ -638,7 +638,9 @@ export async function subirMediaAMeta(
   formulario.append("type", mime);
   formulario.append(
     "file",
-    new Blob([bytes], { type: mime || "application/octet-stream" }),
+    // `bytes` es un Uint8Array y un Blob lo acepta; lo que no encaja es el tipo del búfer que
+    // lleva dentro (ArrayBufferLike, que podría ser compartido). En Deno nunca lo es.
+    new Blob([bytes as unknown as BlobPart], { type: mime || "application/octet-stream" }),
     nombre || "archivo",
   );
 

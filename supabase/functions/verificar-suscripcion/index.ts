@@ -21,7 +21,7 @@
 // comprueba antes para poder contestar algo que se entienda.
 
 import {createClient} from "jsr:@supabase/supabase-js@2";
-import {aplicarSuscripcion, leerSuscripcion} from "../_compartido/activar.ts";
+import {aplicarSuscripcion, leerSuscripcion, type Suscripcion} from "../_compartido/activar.ts";
 import {planDe, activaSegunEstado} from "../_compartido/planes.js";
 
 const MP_API = "https://api.mercadopago.com";
@@ -110,7 +110,7 @@ Deno.serve(async (peticion) => {
     // mirar aquí: un filtro que se cae en silencio en la API ajena no debe activar planes.
     const suyas = (encontrado.results ?? [])
       .map((s: Record<string, unknown>) => leerSuscripcion(s))
-      .filter((s) => activaSegunEstado(s.estado) && planDe(s.planId));
+      .filter((s: Suscripcion) => activaSegunEstado(s.estado) && planDe(s.planId));
 
     if (!suyas.length) {
       return responder({
@@ -122,7 +122,8 @@ Deno.serve(async (peticion) => {
 
     // Si hubiera varias, la de más tope: es lo último que contrató y es lo que no deja a nadie
     // peor de lo que pagó.
-    suyas.sort((a, b) => (planDe(b.planId)!.limite_leads - planDe(a.planId)!.limite_leads));
+    suyas.sort((a: Suscripcion, b: Suscripcion) =>
+      (planDe(b.planId)!.limite_leads - planDe(a.planId)!.limite_leads));
     const sus = suyas[0];
 
     const resultado = await aplicarSuscripcion(db, tenantId as string, sus);
