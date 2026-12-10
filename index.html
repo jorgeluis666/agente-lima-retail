@@ -43,40 +43,40 @@
 </div>
 
 <!-- ── La puerta ─────────────────────────────────────────────────────────── -->
-<div id="puerta" class="centrado" hidden>
-  <div class="tarjeta estrecha">
-    <div class="marca grande">Agente IA <span>Lima Retail</span></div>
-    <p class="suave" id="puertaIntro">Contesta los WhatsApp de tus posibles clientes, los califica y
-      te agenda las citas.</p>
+<!-- Mismo formato que la pantalla de acceso de LR Suite: panel blanco a la izquierda y foto a la
+     derecha. Las clases se llaman igual (`gate-…`) y los valores son los mismos, para que al
+     cambiar una se vea enseguida si la otra se quedó atrás.
+     La diferencia es que aquí además se crea cuenta: la Suite no lo necesita, porque sus usuarios
+     son dos y están escritos a mano. Se resuelve sin romper el formato —nada de pestañas encima
+     del título—: el mismo formulario cambia de modo con el enlace de abajo. -->
+<div id="puerta" class="gate" hidden>
+  <div class="gate-panel">
+    <div class="gate-inner">
+      <img class="gate-logo" src="./assets/lima-retail-logo-96.png" alt="" width="44" height="44">
+      <p class="gate-marca">Lima Retail</p>
+      <h1 class="gate-titulo">Agente Lima Retail</h1>
+      <div class="gate-raya"></div>
 
-    <div class="pestanas" role="tablist">
-      <button class="pestana activa" id="tabEntrar" role="tab">Entrar</button>
-      <button class="pestana" id="tabCrear" role="tab">Crear cuenta</button>
-    </div>
-
-    <form id="formAuth" autocomplete="on" novalidate>
-      <label class="campo">
-        <span>Correo</span>
-        <input type="email" id="correo" required autocomplete="email" placeholder="tu@empresa.com">
-      </label>
-
-      <label class="campo">
-        <span>Contraseña</span>
+      <form class="gate-form" id="formAuth" autocomplete="on" novalidate>
+        <input type="email" id="correo" required autocomplete="email" autofocus
+               placeholder="Correo" aria-label="Correo">
         <!-- `current-password` al entrar y `new-password` al registrarse: lo cambia app.js para que
              el gestor de contraseñas ofrezca lo correcto en cada caso. -->
         <input type="password" id="clave" required autocomplete="current-password"
-               placeholder="••••••••" minlength="8">
-        <small class="suave pequeno" id="ayudaClave" hidden>Ocho caracteres o más.</small>
-      </label>
+               placeholder="Contraseña" aria-label="Contraseña" minlength="8">
+        <button type="submit" id="botonAuth">Ingresar</button>
+      </form>
 
-      <button type="submit" class="boton primario ancho" id="botonAuth">Entrar</button>
-      <p class="aviso" id="avisoAuth" hidden></p>
-    </form>
+      <p class="gate-aviso" id="avisoAuth" role="alert"></p>
 
-    <p class="suave pequeno" id="olvide">
-      <a href="#" id="enlaceReset">Olvidé mi contraseña</a>
-    </p>
+      <p class="gate-pie">
+        <a href="#" id="enlaceModo">Crear una cuenta</a>
+        <span id="olvide"> · <a href="#" id="enlaceReset">Olvidé mi contraseña</a></span>
+      </p>
+      <p class="gate-ayuda" id="ayudaClave" hidden>La contraseña necesita ocho caracteres o más.</p>
+    </div>
   </div>
+  <div class="gate-foto"></div>
 </div>
 
 <!-- ── Con sesión y sin cuenta de cliente ────────────────────────────────── -->

@@ -76,30 +76,37 @@
       : d.toLocaleDateString("es-PE", {day: "2-digit", month: "short"});
   }
 
+  // El hueco del aviso se queda siempre ocupado —`min-height` en la CSS— en vez de aparecer y
+  // desaparecer. Si se colapsara, el botón saltaría hacia arriba justo cuando alguien va a volver a
+  // pulsarlo tras un error, que es el peor momento para mover un botón de sitio.
   function avisar(texto, tono) {
     const n = $("avisoAuth");
     n.textContent = texto;
-    n.className = "aviso" + (tono ? " " + tono : "");
-    n.hidden = !texto;
+    n.className = "gate-aviso" + (tono === "bueno" ? " bueno" : "");
   }
 
   // ── La puerta: entrar y crear cuenta ────────────────────────────────────
   let modo = "entrar";
 
+  // El mismo formulario sirve para entrar y para registrarse, y lo único que cambia es el texto del
+  // botón y del enlace de abajo. Así la portada se queda igual que la de LR Suite: unas pestañas
+  // encima del título romperían el formato, y este producto necesita las dos cosas donde la Suite
+  // solo necesita una.
   function ponerModo(nuevo) {
     modo = nuevo;
     const entrar = modo === "entrar";
-    $("tabEntrar").classList.toggle("activa", entrar);
-    $("tabCrear").classList.toggle("activa", !entrar);
-    $("botonAuth").textContent = entrar ? "Entrar" : "Crear cuenta";
+    $("botonAuth").textContent = entrar ? "Ingresar" : "Crear cuenta";
+    $("enlaceModo").textContent = entrar ? "Crear una cuenta" : "Ya tengo cuenta";
     $("clave").autocomplete = entrar ? "current-password" : "new-password";
     $("ayudaClave").hidden = entrar;
     $("olvide").hidden = !entrar;
     avisar("");
   }
 
-  $("tabEntrar").addEventListener("click", () => ponerModo("entrar"));
-  $("tabCrear").addEventListener("click", () => ponerModo("crear"));
+  $("enlaceModo").addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ponerModo(modo === "entrar" ? "crear" : "entrar");
+  });
 
   $("formAuth").addEventListener("submit", async (ev) => {
     ev.preventDefault();

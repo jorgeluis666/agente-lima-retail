@@ -60,22 +60,90 @@ a { color: var(--azul); }
 }
 .tarjeta.estrecha { max-width: 380px; }
 
-/* ── Formulario ─────────────────────────────────────────────────────────── */
-.pestanas { display: flex; gap: 4px; margin: 16px 0 18px; border-bottom: 1px solid var(--borde); }
-.pestana {
-  appearance: none; background: none; border: 0; border-bottom: 2px solid transparent;
-  padding: 8px 2px; margin-right: 14px; font: inherit; color: var(--suave); cursor: pointer;
+/* ── La puerta: el mismo formato que la pantalla de acceso de LR Suite ───── */
+/* Panel blanco a la izquierda, foto a la derecha. Los valores son los de la Suite, copiados tal
+   cual —no aproximados a ojo— para que las dos pantallas sean la misma y se note enseguida si una
+   se queda atrás. Allí las clases se llaman `suite-gate-…`; aquí `gate-…`.
+   Dos de sus variables difieren de las de esta app: la Suite usa #0f172a de tinta y #dce3ef de
+   borde, y aquí mandan esas, porque lo que se quiere es que la portada sea idéntica. */
+.gate {
+  --gate-tinta: #0f172a;
+  --gate-suave: #64748b;
+  --gate-linea: #dce3ef;
+  display: flex;
+  min-height: 100vh;
+  background: var(--gate-tinta);
+  color: var(--gate-tinta);
 }
-.pestana.activa { color: var(--tinta); border-bottom-color: var(--azul); font-weight: 600; }
+.gate-panel {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 400px;
+  max-width: 100%;
+  padding: 48px 44px;
+  overflow-y: auto;
+  background: #fff;
+}
+.gate-inner { width: 100%; max-width: 312px; }
+.gate-logo { display: block; width: 44px; height: 44px; margin-bottom: 20px; border-radius: 10px; }
+.gate-marca {
+  margin: 0 0 16px;
+  color: var(--azul);
+  font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+}
+.gate-titulo {
+  margin: 0 0 28px;
+  color: var(--gate-tinta);
+  font-size: 38px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em;
+}
+.gate-raya { width: 40px; height: 3px; margin-bottom: 36px; border-radius: 2px; background: var(--azul); }
 
-.campo { display: block; margin-bottom: 14px; }
-.campo > span { display: block; font-size: 13px; font-weight: 550; margin-bottom: 5px; }
-.campo input {
-  width: 100%; padding: 9px 11px; font: inherit; color: var(--tinta);
-  background: #fff; border: 1px solid var(--borde); border-radius: 8px;
+.gate-form { display: flex; flex-direction: column; gap: 12px; }
+/* Cuadros celestes con borde azul al enfocar: el estándar de todas las pantallas de acceso. */
+.gate-form input {
+  width: 100%; padding: 12px 16px;
+  border: 1.5px solid var(--gate-linea); border-radius: 8px; outline: none;
+  background: #e8f0fe; color: var(--gate-tinta); font-size: 14px;
+  transition: border-color .15s;
 }
-.campo input:focus { outline: 2px solid rgba(37, 99, 235, .35); outline-offset: 0; border-color: var(--azul); }
-.campo small { display: block; margin-top: 5px; }
+.gate-form input::placeholder { color: var(--gate-suave); }
+.gate-form input:focus { border-color: var(--azul); }
+.gate-form button {
+  width: 100%; padding: 12px; border: 0; border-radius: 8px;
+  background: var(--azul); color: #fff;
+  font-size: 14px; font-weight: 600; letter-spacing: .02em; cursor: pointer;
+  transition: background .15s;
+}
+.gate-form button:hover { background: var(--azul-oscuro); }
+.gate-form button:disabled { opacity: .6; cursor: wait; }
+
+.gate-aviso { min-height: 18px; margin: 12px 0 0; font-size: 12px; color: #dc2626; }
+.gate-aviso.bueno { color: var(--verde); }
+.gate-pie { margin: 16px 0 0; text-align: center; font-size: 13px; color: var(--gate-suave); }
+.gate-pie a { color: inherit; }
+.gate-ayuda { margin: 8px 0 0; font-size: 12px; color: var(--gate-suave); text-align: center; }
+
+/* El degradado es la capa de respaldo si la foto falta o todavía no carga. */
+.gate-foto {
+  flex: 1; min-width: 0;
+  background-color: var(--gate-tinta, #0f172a);
+  background-image: url("./assets/login-bg-1600.jpg"),
+                    linear-gradient(140deg, var(--azul) 0%, var(--azul-oscuro) 38%, #0f172a 100%);
+  background-position: center;
+  background-size: cover;
+  filter: grayscale(20%);
+}
+
+@media (max-width: 768px) {
+  .gate-panel { width: 100%; padding: 32px 24px; }
+  .gate-inner { max-width: 360px; }
+  .gate-titulo { margin-bottom: 22px; font-size: 30px; }
+  .gate-raya { margin-bottom: 26px; }
+  /* La foto se va: en un teléfono robaría toda la pantalla al formulario. */
+  .gate-foto { display: none; }
+}
 
 .boton {
   appearance: none; font: inherit; cursor: pointer;
