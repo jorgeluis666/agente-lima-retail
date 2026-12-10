@@ -1,0 +1,10 @@
+# El proyecto del producto. No es el de la agencia.
+project_id = "dnoifkzzmclwlrgthojn"
+
+# Quien llama a esta función es Mercado Pago, que no tiene ni puede tener una sesión de Supabase.
+# Con la verificación de JWT puesta, contestaría 401 a todo y ningún pago activaría nada.
+#
+# Está aquí además de en el flag --no-verify-jwt del workflow a propósito: el flag se olvida el día
+# que alguien despliegue a mano desde su equipo, y esto no.
+[functions.webhook-mercadopago]
+verify_jwt = false

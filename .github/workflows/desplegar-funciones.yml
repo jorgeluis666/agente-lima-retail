@@ -1,0 +1,109 @@
+name: Desplegar funciones de Supabase
+
+# Despliega las Edge Functions de este repositorio al proyecto de Supabase del producto
+# (Agente Lima Retail). OJO: este proyecto no es el de la agencia. Son dos bases distintas y
+# desplegar una función del producto en la de la agencia sería un lío de los que cuestan un día.
+#
+# Va por GitHub y no desde el equipo a propósito: ahí la CLI no siempre puede hablar con
+# api.supabase.com —algo intercepta el TLS—, y en un runner la red está limpia. De paso, el
+# despliegue deja de depender de que alguien tenga la CLI instalada y con sesión.
+#
+# ── Lo que hay que poner una vez ───────────────────────────────────────────
+#
+# En Ajustes del repositorio → Secrets and variables → Actions:
+#   SUPABASE_ACCESS_TOKEN   un token personal de https://supabase.com/dashboard/account/tokens
+#
+# Y en Supabase → Edge Functions → Secrets, del proyecto del producto (NO aquí, NO en el
+# repositorio, que es público):
+#   MP_ACCESS_TOKEN     el token de producción de Mercado Pago
+#   MP_WEBHOOK_SECRET   la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
+#
+# SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola en cada función: no se tocan.
+
+on:
+  workflow_dispatch:
+    inputs:
+      funcion:
+        description: 'Función a desplegar'
+        type: choice
+        default: webhook-mercadopago
+        options:
+          - webhook-mercadopago
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desplegar-funciones
+  cancel-in-progress: false
+
+env:
+  # El identificador del proyecto del producto. No es un secreto —va en la URL pública de la API—,
+  # y escribirlo aquí es justamente lo que impide desplegar en el proyecto equivocado por descuido.
+  REF: dnoifkzzmclwlrgthojn
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Antes de desplegar nada. Si la firma de Mercado Pago está mal construida, esta función
+      # rechaza todos los pagos y nadie se entera hasta que un cliente reclame.
+      - name: Pruebas
+        run: node --test tests/firma-mercadopago.test.mjs
+
+      - name: Comprobar el token
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "Falta el secreto SUPABASE_ACCESS_TOKEN."
+            echo "Se pone en Ajustes → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Instalar la CLI de Supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Desplegar
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FUNCION: ${{ inputs.funcion || 'webhook-mercadopago' }}
+        # --no-verify-jwt porque quien llama es Mercado Pago, que no tiene ni puede tener una sesión
+        # de Supabase. Sin este flag la función contesta 401 a todo y ningún pago activa nada.
+        # Su autenticidad se comprueba con la firma x-signature, no con un JWT.
+        #
+        # --remote sustituye a --project-ref, que la CLI v3 deprecó. --yes porque en un runner no
+        # hay terminal que conteste la confirmación.
+        run: supabase functions deploy "$FUNCION" --remote="$REF" --yes --no-verify-jwt
+
+      - name: Comprobar que responde
+        env:
+          FUNCION: ${{ inputs.funcion || 'webhook-mercadopago' }}
+        # Un POST sin firma. Lo que conteste dice en qué estado quedó, y cada código significa una
+        # cosa distinta y accionable:
+        #   401 — está publicada y rechaza lo que no viene firmado. Es lo que queremos ver.
+        #   500 — publicada, pero le faltan MP_ACCESS_TOKEN o MP_WEBHOOK_SECRET en Supabase.
+        #   404 — no quedó publicada.
+        #   200 — mal: estaría aceptando cualquier cosa sin firma.
+        run: |
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            "https://$REF.supabase.co/functions/v1/$FUNCION" \
+            -H 'content-type: application/json' -d '{"type":"ping"}')
+          echo "$FUNCION respondió $codigo"
+          case "$codigo" in
+            401) echo "Publicada y rechazando lo no firmado." ;;
+            500) echo "Publicada, pero faltan sus secretos en Supabase → Edge Functions → Secrets."; exit 1 ;;
+            404) echo "No quedó publicada."; exit 1 ;;
+            200) echo "Está aceptando notificaciones sin firma. Eso no debería pasar."; exit 1 ;;
+            *)   echo "Código inesperado."; exit 1 ;;
+          esac
