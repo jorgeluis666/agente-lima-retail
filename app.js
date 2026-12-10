@@ -122,9 +122,16 @@
     avisar("");
     try {
       if (modo === "entrar") {
-        const {error} = await db.auth.signInWithPassword({email: correo, password: clave});
+        const {data, error} = await db.auth.signInWithPassword({email: correo, password: clave});
         if (error) throw error;
-        // El cambio de sesión lo recoge onAuthStateChange, que es el único sitio que enruta.
+        // Sin error y sin sesión no debería pasar, y por eso mismo se dice. Un botón que se apaga y
+        // se enciende sin cambiar nada ni explicar nada es lo que deja a alguien pulsando una y
+        // otra vez sin saber si el fallo es suyo. Si esto aparece, el problema no es la contraseña.
+        if (!data?.session) {
+          avisar("Entraste pero no se guardó la sesión. Si tienes las cookies o el " +
+                 "almacenamiento bloqueados para este sitio, es eso.", "malo");
+        }
+        // Lo demás lo recoge onAuthStateChange, que es quien enruta.
       } else {
         // Crear la cuenta no habilita el agente: nace sin cliente asociado, así que no hay número
         // conectado y no se gasta ni un token en IA hasta que alguien le conecte uno. Es lo que
@@ -150,6 +157,14 @@
     if (/invalid login credentials/i.test(m)) return "Ese correo y esa contraseña no coinciden.";
     if (/user already registered/i.test(m)) return "Ya hay una cuenta con ese correo. Entra en vez de crearla.";
     if (/email not confirmed/i.test(m)) return "Falta confirmar la cuenta: busca el correo que te mandamos.";
+    // Este salió en la primera prueba real. El servicio de correo que Supabase trae de serie es el
+    // de desarrollo y tiene un límite bajísimo por hora; en cuanto se agota, nadie más puede
+    // registrarse. No es un fallo de quien lo intenta, así que no se le puede dejar un mensaje en
+    // inglés que parezca culpa suya.
+    if (/rate limit|too many requests/i.test(m)) {
+      return "Ahora mismo no podemos mandar el correo de confirmación (límite de envíos). " +
+             "Inténtalo en un rato o avísanos.";
+    }
     return m;
   }
 
