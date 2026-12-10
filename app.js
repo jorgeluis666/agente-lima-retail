@@ -296,7 +296,7 @@
   // Qué paso toca. El plan manda: sin plan activo no se conecta ningún número, porque el número es
   // justo donde empieza a correr el gasto.
   function ponerActivacion(c) {
-    const planActivo = !!(c && c.activo);
+    const planActivo = !!(c && c.planAlDia);
     const conNumero = !!(c && c.numero_conectado);
 
     $("activacion").hidden = planActivo && conNumero;
@@ -342,7 +342,7 @@
     // que es exactamente lo que hay— en vez de enseñar un error de base de datos a un cliente.
     // Y si falla hasta el último, el problema es la sesión o el permiso, y ahí sí hay que parar.
     const intentos = [
-      "tenant_id, rol, lr_agente_tenants(nombre, plan, activo, vigente_hasta, numero_conectado)",
+      "tenant_id, rol, lr_agente_tenants(nombre, plan, plan_activo, activo, vigente_hasta, numero_conectado)",
       "tenant_id, rol, lr_agente_tenants(nombre)",
       "tenant_id, rol",
     ];
@@ -364,16 +364,24 @@
 
     const fila = data[0];
     const t = fila.lr_agente_tenants || {};
-    // Un plan vencido no es un plan activo, aunque la columna diga que sí: la fecha manda. Si la
-    // columna todavía no existe, `activo` queda en false, que es lo correcto —nadie ha pagado—.
+
+    // Tres condiciones, y las tres tienen que darse. Son preguntas distintas y confundirlas sale
+    // caro en direcciones opuestas:
+    //   · `activo`      — Lima Retail habilitó la cuenta. Viene en true desde la migración del
+    //                     multicliente, así que por sí solo no dice absolutamente nada del pago.
+    //   · `plan_activo` — está pagado. Si la columna todavía no existe, queda en false, que es lo
+    //                     correcto: nadie ha pagado.
+    //   · la fecha      — un plan vencido no está al día aunque la columna siga en true.
     const vigente = !t.vigente_hasta || new Date(t.vigente_hasta).getTime() > Date.now();
+    const habilitada = t.activo === undefined ? true : !!t.activo;
+
     return {
       cuenta: {
         tenant_id: fila.tenant_id,
         rol: fila.rol,
         nombre: t.nombre || "Tu cuenta",
         plan: t.plan || null,
-        activo: !!t.activo && vigente,
+        planAlDia: habilitada && !!t.plan_activo && vigente,
         numero_conectado: !!t.numero_conectado,
       },
       varias: data.length > 1,
