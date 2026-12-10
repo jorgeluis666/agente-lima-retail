@@ -21,7 +21,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://dnoifkzzmclwlrgthojn.supabase.co; font-src 'self'; connect-src 'self' https://dnoifkzzmclwlrgthojn.supabase.co wss://dnoifkzzmclwlrgthojn.supabase.co; frame-src 'none'; media-src 'self' blob: https://dnoifkzzmclwlrgthojn.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 
 <title>Agente IA · Lima Retail</title>
-<link rel="stylesheet" href="estilos.css">
+<!-- El ?v= no es decorado. GitHub Pages no deja poner cabeceras de caché, así que el navegador se
+     queda con el archivo viejo y lo ejecuta aunque el sitio ya sirva otro: pasó de verdad, y se
+     fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
+     hace desconfiar de lo que uno acaba de arreglar.
+     SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
+<link rel="stylesheet" href="estilos.css?v=4">
 </head>
 <body>
 
@@ -196,6 +201,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

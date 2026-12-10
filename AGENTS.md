@@ -43,3 +43,10 @@ interna y **en este proyecto no debe existir**.
 
 El plan del producto (fases, decisiones, costes) está fuera de este repositorio, en la carpeta
 privada de LR Suite.
+
+## Al desplegar
+
+`index.html` carga `app.js` y `estilos.css` con un `?v=N`. **Sube ese número en cada despliegue que
+toque esos dos archivos.** GitHub Pages no deja poner cabeceras de caché, así que sin eso el
+navegador sigue ejecutando el archivo viejo aunque el sitio ya sirva otro — y lo peor no es el
+retraso, es que se depura código que no es el que está en el repositorio.
