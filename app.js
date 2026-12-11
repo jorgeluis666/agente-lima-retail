@@ -403,7 +403,418 @@
       : "Se habilita en cuanto el plan esté activo.";
 
     if (!planActivo) pintarPlanes();
+
+    // El paso 2 se esconde entero cuando ya está hecho, así que el estado del número tiene que
+    // vivir también donde se pueda consultar siempre.
+    ponerEstadoWhatsApp(c);
   }
+
+  // ── Las dos vistas ──────────────────────────────────────────────────────
+  // El `hidden` lo gobierna una sola función, igual que con las tres pantallas: dos sitios que
+  // esconden cosas acaban dejando las dos visibles a la vez, y eso ya pasó una vez.
+  function mostrarVista(cual) {
+    const esConfig = cual === "configuracion";
+    $("vistaConversaciones").hidden = esConfig;
+    $("vistaConfiguracion").hidden = !esConfig;
+    for (const a of document.querySelectorAll(".lateral nav .enlace")) {
+      a.classList.toggle("activo", a.dataset.vista === cual);
+    }
+    $("tituloBandeja").textContent = esConfig ? "Configuración" : "Bandeja de entrada";
+    $("resumenBandeja").hidden = esConfig;
+    $("botonActualizar").hidden = esConfig;
+    // Se pide una sola vez por sesión. Si hiciera falta recargarla, se recarga al guardar.
+    if (esConfig && !configCargada) cargarConfig();
+  }
+
+  for (const a of document.querySelectorAll(".lateral nav .enlace")) {
+    a.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      location.hash = "#" + a.dataset.vista;
+      mostrarVista(a.dataset.vista);
+    });
+  }
+  window.addEventListener("hashchange", () => {
+    mostrarVista(location.hash === "#configuracion" ? "configuracion" : "conversaciones");
+  });
+
+  // ── El medidor del ciclo ────────────────────────────────────────────────
+
+  const miles = (n) => Number(n || 0).toLocaleString("es-PE");
+
+  // El color de la barra es el aviso, y por eso los umbrales están aquí y no en la hoja de estilos:
+  // al 80 % todavía da tiempo a renovar; al 100 % el agente ya no contesta.
+  function pintarBarra(id, usado, limite) {
+    const tope = Number(limite || 0);
+    const pct = tope > 0 ? Math.min(100, (Number(usado || 0) / tope) * 100) : 0;
+    const barra = $(id);
+    barra.style.width = pct.toFixed(1) + "%";
+    barra.className = "barra-dentro" + (pct >= 100 ? " lleno" : pct >= 80 ? " cerca" : "");
+  }
+
+  async function cargarMedidor() {
+    const caja = $("medidor");
+    if (!cuenta) { caja.hidden = true; return; }
+
+    // Una sola llamada, y no devuelve el costo en dólares: eso es nuestro, no suyo.
+    const {data, error} = await db.rpc("lr_agente_mi_consumo");
+    const fila = Array.isArray(data) ? data[0] : data;
+    if (error || !fila) {
+      // Sin medidor se puede trabajar, así que no se interrumpe nada: se esconde y se deja dicho
+      // en la consola, que es donde se mira cuando alguien pregunta por qué no sale.
+      caja.hidden = true;
+      if (error) console.warn("No se pudo leer el consumo:", error.message);
+      return;
+    }
+
+    caja.hidden = false;
+    $("medidaLeadsCifra").textContent = miles(fila.leads) + " / " + miles(fila.limite_leads);
+    pintarBarra("medidaLeadsBarra", fila.leads, fila.limite_leads);
+    $("medidaTokensCifra").textContent = miles(fila.tokens) + " / " + miles(fila.limite_tokens);
+    pintarBarra("medidaTokensBarra", fila.tokens, fila.limite_tokens);
+
+    const fin = fila.periodo_fin ? new Date(fila.periodo_fin) : null;
+    $("medidaCorte").textContent = fin
+      ? fin.toLocaleDateString("es-PE", {day: "2-digit", month: "short"})
+      : "—";
+    if (fin) {
+      const dias = Math.ceil((fin.getTime() - Date.now()) / 86400000);
+      $("medidaCorteNota").textContent = dias > 1 ? "en " + dias + " días"
+        : dias === 1 ? "mañana"
+        : dias === 0 ? "hoy"
+        : "vencido";
+    } else {
+      $("medidaCorteNota").textContent = "";
+    }
+  }
+
+  // ── La configuración ────────────────────────────────────────────────────
+  // Nada de esto filtra por `tenant_id` en el navegador. Un `select` devuelve una fila porque lo
+  // decide la política RLS; poner aquí el filtro daría una falsa sensación de aislamiento y, el día
+  // que la política fallara, lo estaría tapando.
+
+  let configCargada = false;
+  let configFila = null;       // la fila de lr_suite_agenda_config, para saber por dónde escribir
+  let estandaresFila = null;
+  let criteriosOriginales = []; // los ids que había al cargar, para saber cuáles se borraron
+
+  const lineas = (t) => String(t || "").split("\n").map((s) => s.trim()).filter(Boolean);
+  const comas = (t) => String(t || "").split(",").map((s) => s.trim()).filter(Boolean);
+  // `lista` a secas ya existe más abajo dentro de pintarLista, y dos cosas distintas con
+  // el mismo nombre en el mismo archivo se confunden a la primera lectura.
+  const aLista = (v) => Array.isArray(v) ? v.map(String) : [];
+
+  // Días ISO, que es como los guarda la base: { "1": [["09:00","13:00"]], … }, 1 lunes … 7 domingo.
+  const DIAS = [["1", "Lunes"], ["2", "Martes"], ["3", "Miércoles"], ["4", "Jueves"],
+                ["5", "Viernes"], ["6", "Sábado"], ["7", "Domingo"]];
+
+  function franja(desde, hasta) {
+    const caja = nodo("span", "franja");
+    const a = nodo("input");
+    a.type = "time"; a.className = "desde"; a.value = desde || "09:00";
+    const b = nodo("input");
+    b.type = "time"; b.className = "hasta"; b.value = hasta || "18:00";
+    const quitar = nodo("button", "boton pequeno", "×");
+    quitar.type = "button";
+    quitar.title = "Quitar esta franja";
+    quitar.addEventListener("click", () => caja.remove());
+    caja.append(a, nodo("span", "horario-sep", "a"), b, quitar);
+    return caja;
+  }
+
+  function pintarHorario(horario) {
+    const caja = $("cfgHorario");
+    caja.textContent = "";
+    for (const [clave, nombre] of DIAS) {
+      // Un día puede tener más de una franja —mañana y tarde—, y el editor las pinta todas. Con un
+      // solo par de horas por día, guardar le borraría la tarde a quien cierra al mediodía, sin
+      // avisar y sin forma de recuperarla.
+      const franjas = Array.isArray(horario?.[clave]) ? horario[clave] : [];
+      const dia = nodo("div", "horario-dia");
+      dia.dataset.dia = clave;
+      dia.dataset.cerrado = franjas.length ? "no" : "si";
+
+      const etiqueta = nodo("label");
+      const abierto = nodo("input");
+      abierto.type = "checkbox";
+      abierto.className = "dia-abierto";
+      abierto.checked = franjas.length > 0;
+      etiqueta.append(abierto, nodo("span", null, nombre));
+
+      const cajaFranjas = nodo("div", "fila franjas");
+      for (const par of (franjas.length ? franjas : [["09:00", "18:00"]])) {
+        cajaFranjas.appendChild(franja(par[0], par[1]));
+      }
+
+      const anadir = nodo("button", "boton pequeno", "+ franja");
+      anadir.type = "button";
+      anadir.addEventListener("click", () => cajaFranjas.appendChild(franja("15:00", "19:00")));
+
+      abierto.addEventListener("change", () => {
+        dia.dataset.cerrado = abierto.checked ? "no" : "si";
+      });
+
+      dia.append(etiqueta, cajaFranjas, anadir);
+      caja.appendChild(dia);
+    }
+  }
+
+  function leerHorario() {
+    const fuera = {};
+    for (const dia of $("cfgHorario").children) {
+      if (!dia.querySelector(".dia-abierto").checked) continue;
+      const franjas = [...dia.querySelectorAll(".franja")]
+        .map((f) => [f.querySelector(".desde").value, f.querySelector(".hasta").value])
+        .filter(([a, b]) => a && b && a < b);
+      if (franjas.length) fuera[dia.dataset.dia] = franjas;
+    }
+    return fuera;
+  }
+
+  function filaCriterio(c) {
+    const caja = nodo("div", "criterio");
+    if (c?.id) caja.dataset.id = String(c.id);
+
+    // Cada columna lleva su etiqueta, aunque se repita en cada fila. Con los dos cuadros llenos y
+    // sin etiqueta no hay forma de saber cuál es la pregunta y cuál la respuesta, y en el móvil,
+    // donde se apilan, menos todavía.
+    const etiquetado = (clase, titulo, texto, ejemplo) => {
+      const l = nodo("label", null, titulo);
+      const t = nodo("textarea", clase);
+      t.rows = 2;
+      t.placeholder = ejemplo;
+      t.value = texto || "";
+      l.appendChild(t);
+      return l;
+    };
+
+    const quitar = nodo("button", "boton pequeno", "Quitar");
+    quitar.type = "button";
+    quitar.addEventListener("click", () => caja.remove());
+
+    caja.append(
+      etiquetado("crit-pregunta", "Lo que te preguntan", c?.pregunta,
+        "¿Cuánto cuesta la primera consulta?"),
+      etiquetado("crit-respuesta", "Lo que quieres que conteste", c?.respuesta_pulida,
+        "La primera consulta es gratuita y dura 30 minutos."),
+      quitar);
+    return caja;
+  }
+
+  function pintarCriterios(filas) {
+    const caja = $("cfgCriterios");
+    caja.textContent = "";
+    if (!filas.length) {
+      caja.appendChild(nodo("p", "criterios-vacio",
+        "Todavía no hay ninguna. Añade las preguntas que te hacen siempre."));
+      return;
+    }
+    for (const c of filas) caja.appendChild(filaCriterio(c));
+  }
+
+  function notaConfig(texto, tono) {
+    const n = $("notaConfig");
+    n.textContent = texto;
+    n.className = "pequeno" + (tono ? " " + tono : "");
+  }
+
+  async function cargarConfig() {
+    notaConfig("Cargando…");
+    try {
+      const [cfg, est, cri] = await Promise.all([
+        db.from("lr_suite_agenda_config").select("*").maybeSingle(),
+        db.from("lr_suite_agenda_estandares").select("*").maybeSingle(),
+        db.from("lr_suite_agenda_criterio").select("*").order("orden").order("id"),
+      ]);
+      if (cfg.error) throw cfg.error;
+      if (est.error) throw est.error;
+      if (cri.error) throw cri.error;
+
+      configFila = cfg.data || null;
+      estandaresFila = est.data || null;
+      const c = configFila || {};
+      const e = estandaresFila || {};
+
+      $("cfgBotActivo").checked = c.bot_activo === true;
+      ponerTextoInterruptor();
+      $("cfgNegocioNombre").value = c.negocio_nombre || "";
+      $("cfgAsesorNombre").value = c.asesor_nombre || "";
+      $("cfgNegocioServicios").value = c.negocio_servicios || "";
+      $("cfgCitaNombre").value = c.cita_nombre || "";
+      $("cfgMotivoReunion").value = c.motivo_reunion || "";
+
+      $("cfgSaludo").value = e.saludo || "";
+      $("cfgTono").value = e.tono || "";
+      $("cfgSiempre").value = aLista(e.siempre).join("\n");
+      $("cfgNunca").value = aLista(e.nunca).join("\n");
+      $("cfgRespuestaSegura").value = e.respuesta_segura || "";
+      $("cfgDerivarSi").value = aLista(e.derivar_si).join("\n");
+
+      $("cfgZona").value = c.zona_horaria || "America/Lima";
+      $("cfgDuracion").value = c.duracion_default_min ?? 30;
+      $("cfgAnticipacion").value = c.anticipacion_min ?? 120;
+      $("cfgTopeDia").value = c.tope_dia ?? 4;
+      $("cfgFeriados").value = aLista(c.feriados).join(", ");
+      pintarHorario(c.horario);
+
+      criteriosOriginales = (cri.data || []).map((f) => f.id);
+      pintarCriterios(cri.data || []);
+
+      configCargada = true;
+      notaConfig(configFila ? "" : "Esta cuenta todavía no tenía configuración: al guardar se crea.");
+    } catch (err) {
+      notaConfig("No se pudo cargar: " + mensajeDeError(err), "malo");
+    }
+  }
+
+  function ponerTextoInterruptor() {
+    $("cfgBotActivoTexto").textContent = $("cfgBotActivo").checked
+      ? "El agente contesta solo"
+      : "Apagado: las conversaciones te llegan a ti";
+  }
+  $("cfgBotActivo").addEventListener("change", ponerTextoInterruptor);
+
+  $("botonAnadirCriterio").addEventListener("click", () => {
+    const caja = $("cfgCriterios");
+    const vacio = caja.querySelector(".criterios-vacio");
+    if (vacio) vacio.remove();
+    const fila = filaCriterio(null);
+    caja.appendChild(fila);
+    fila.querySelector("textarea").focus();
+  });
+
+  $("formConfig").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!cuenta) return notaConfig("Tu cuenta todavía no está activada.", "malo");
+
+    $("botonGuardarConfig").disabled = true;
+    notaConfig("Guardando…");
+    try {
+      const campos = {
+        bot_activo: $("cfgBotActivo").checked,
+        negocio_nombre: $("cfgNegocioNombre").value.trim(),
+        asesor_nombre: $("cfgAsesorNombre").value.trim(),
+        negocio_servicios: $("cfgNegocioServicios").value.trim(),
+        cita_nombre: $("cfgCitaNombre").value.trim(),
+        motivo_reunion: $("cfgMotivoReunion").value.trim(),
+        zona_horaria: $("cfgZona").value.trim() || "America/Lima",
+        duracion_default_min: Number($("cfgDuracion").value) || 30,
+        anticipacion_min: Number($("cfgAnticipacion").value) || 0,
+        tope_dia: Number($("cfgTopeDia").value) || 4,
+        feriados: comas($("cfgFeriados").value),
+        horario: leerHorario(),
+      };
+
+      // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
+      // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
+      // fila. Si no existe, se crea con `app_id` igual al tenant: la clave es primaria y única, así
+      // que el valor por omisión («lr-suite-agenda») chocaría con el del siguiente cliente.
+      if (configFila) {
+        const r = await db.from("lr_suite_agenda_config").update(campos)
+          .eq("app_id", configFila.app_id).select().maybeSingle();
+        if (r.error) throw r.error;
+        configFila = r.data || configFila;
+      } else {
+        const r = await db.from("lr_suite_agenda_config")
+          .insert({...campos, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
+          .select().maybeSingle();
+        if (r.error) throw r.error;
+        configFila = r.data;
+      }
+
+      const camposEst = {
+        saludo: $("cfgSaludo").value.trim(),
+        tono: $("cfgTono").value.trim(),
+        siempre: lineas($("cfgSiempre").value),
+        nunca: lineas($("cfgNunca").value),
+        derivar_si: lineas($("cfgDerivarSi").value),
+        respuesta_segura: $("cfgRespuestaSegura").value.trim() ||
+          "Lo reviso con el equipo y te confirmo en un momento.",
+      };
+      if (estandaresFila) {
+        const r = await db.from("lr_suite_agenda_estandares").update(camposEst)
+          .eq("app_id", estandaresFila.app_id).select().maybeSingle();
+        if (r.error) throw r.error;
+        estandaresFila = r.data || estandaresFila;
+      } else {
+        const r = await db.from("lr_suite_agenda_estandares")
+          .insert({...camposEst, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
+          .select().maybeSingle();
+        if (r.error) throw r.error;
+        estandaresFila = r.data;
+      }
+
+      await guardarCriterios();
+
+      notaConfig("Guardado.", "bueno");
+    } catch (err) {
+      notaConfig("No se pudo guardar: " + mensajeDeError(err), "malo");
+    } finally {
+      $("botonGuardarConfig").disabled = false;
+    }
+  });
+
+  // Los criterios son filas sueltas, así que hay tres cosas que hacer y las tres importan: las que
+  // se quitaron de la pantalla se borran, las que ya existían se actualizan y las nuevas se
+  // insertan. Lo que no se puede es borrar todo y volver a insertar: si fallara a mitad, el cliente
+  // se quedaría sin sus respuestas y el agente empezaría a improvisarlas.
+  async function guardarCriterios() {
+    const filas = [...$("cfgCriterios").querySelectorAll(".criterio")];
+    const vivos = [];
+    let orden = 0;
+
+    for (const caja of filas) {
+      const pregunta = caja.querySelector(".crit-pregunta").value.trim();
+      const respuesta = caja.querySelector(".crit-respuesta").value.trim();
+      const id = caja.dataset.id ? Number(caja.dataset.id) : null;
+
+      // Una fila vacía no se guarda: es alguien que pulsó «Añadir» y cambió de idea.
+      if (!pregunta && !respuesta) continue;
+
+      const datos = {pregunta, respuesta_pulida: respuesta, orden: orden++, activo: true};
+      if (id) {
+        vivos.push(id);
+        const r = await db.from("lr_suite_agenda_criterio").update(datos).eq("id", id);
+        if (r.error) throw r.error;
+      } else {
+        const r = await db.from("lr_suite_agenda_criterio")
+          .insert({...datos, tenant_id: cuenta.tenant_id, criterio: ""})
+          .select("id").maybeSingle();
+        if (r.error) throw r.error;
+        if (r.data?.id) { caja.dataset.id = String(r.data.id); vivos.push(r.data.id); }
+      }
+    }
+
+    const borrar = criteriosOriginales.filter((id) => !vivos.includes(id));
+    if (borrar.length) {
+      const r = await db.from("lr_suite_agenda_criterio").delete().in("id", borrar);
+      if (r.error) throw r.error;
+    }
+    criteriosOriginales = vivos;
+  }
+
+  // ── Estado de WhatsApp ──────────────────────────────────────────────────
+  // Sale de `lr_agente_tenants.numero_conectado`. La tabla `lr_agente_numeros` guarda el token del
+  // cliente y está cerrada entera a la sesión —ni un select—, así que desde aquí no se puede ni
+  // enseñar el número: solo si está conectado o no. Es a propósito.
+  function ponerEstadoWhatsApp(c) {
+    const planActivo = !!(c && c.planAlDia);
+    const conectado = !!(c && c.numero_conectado);
+    const punto = $("puntoWhatsApp");
+
+    punto.className = "punto" + (conectado ? " si" : planActivo ? " no" : "");
+    $("estadoWhatsApp").textContent = conectado
+      ? "Tu número está conectado."
+      : planActivo ? "Todavía no has conectado tu número."
+      : "Primero activa tu plan.";
+    $("estadoWhatsAppNota").textContent = conectado
+      ? "Los mensajes de WhatsApp los pagas tú a Meta, con tu propia cuenta."
+      : "Se conecta en una ventana de Meta, con tu cuenta: no vemos tu contraseña.";
+    $("botonConectarConfig").disabled = !planActivo || conectado;
+  }
+
+  // El mismo camino que el botón del paso 2, para que no haya dos formas distintas de conectar un
+  // número que luego se comporten distinto.
+  $("botonConectarConfig").addEventListener("click", () => $("botonConectar").click());
 
   // ── De quién es esta sesión ─────────────────────────────────────────────
 
@@ -686,10 +1097,12 @@
     $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
     ponerActivacion(cuenta);
+    mostrarVista(location.hash === "#configuracion" ? "configuracion" : "conversaciones");
 
     // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
-    // para que la base devuelva cero filas por política.
-    if (cuenta) await cargarConversaciones();
+    // para que la base devuelva cero filas por política. Con el medidor igual: sin cuenta no hay
+    // ciclo que medir.
+    if (cuenta) await Promise.all([cargarConversaciones(), cargarMedidor()]);
   }
 
   // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es

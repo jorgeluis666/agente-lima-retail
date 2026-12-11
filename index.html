@@ -26,7 +26,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=8">
+<link rel="stylesheet" href="estilos.css?v=9">
 </head>
 <body>
 
@@ -103,9 +103,12 @@
   <aside class="lateral">
     <div class="marca">Agente IA <span>Lima Retail</span></div>
     <nav>
-      <!-- Un solo módulo, y es a propósito: el producto hace una cosa. Aquí no hay permisos por
-           módulo que consultar porque no hay otro módulo al que entrar. -->
-      <a class="enlace activo" href="#conversaciones">Conversaciones</a>
+      <!-- Dos sitios, y no más: lo que pasa cada día y lo que se toca de vez en cuando. No hay
+           permisos por módulo que consultar porque no hay módulos: el producto hace una cosa.
+           La configuración no va apilada encima de la bandeja porque es larga —horarios, criterios,
+           quién dice ser el agente— y la empujaría fuera de la pantalla cada vez que se abre. -->
+      <a class="enlace activo" href="#conversaciones" data-vista="conversaciones">Conversaciones</a>
+      <a class="enlace" href="#configuracion" data-vista="configuracion">Configuración</a>
     </nav>
     <div class="lateral-pie">
       <div class="suave pequeno" id="cuentaNombre">—</div>
@@ -127,6 +130,38 @@
         <button class="boton" id="botonActualizar">Actualizar</button>
       </div>
     </header>
+
+    <!-- ── El medidor del ciclo ───────────────────────────────────────────
+         Se ve en las dos vistas y siempre, no escondido en una pestaña de facturación. Lo que
+         mide es lo que frena al agente: cuando cualquiera de las dos barras se llena, deja de
+         contestar. Que el cliente lo vea venir es la diferencia entre renovar y descubrir un
+         lunes que lleva tres días sin agente.
+         Sale de lr_agente_mi_consumo(), que no devuelve el costo en dólares: eso es nuestro. -->
+    <div id="medidor" class="medidor" hidden>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre">Leads del ciclo</span>
+          <span class="medida-cifra" id="medidaLeadsCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
+      </div>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre">Tokens del ciclo</span>
+          <span class="medida-cifra" id="medidaTokensCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
+      </div>
+      <div class="medida medida-corte">
+        <div class="medida-fila">
+          <span class="medida-nombre">Se renueva</span>
+          <span class="medida-cifra" id="medidaCorte">—</span>
+        </div>
+        <div class="suave pequeno" id="medidaCorteNota"></div>
+      </div>
+    </div>
+
+    <div id="vistaConversaciones" class="vista">
 
     <!-- Los dos pasos que separan una cuenta recién creada de un agente contestando. Se ocultan
          enteros cuando ya no hacen falta; no se quedan ahí tachados. -->
@@ -222,11 +257,157 @@
         </div>
       </section>
     </div>
+    </div><!-- /#vistaConversaciones -->
+
+    <!-- ── Configuración del agente ───────────────────────────────────────
+         Todo lo de aquí se lee y se guarda sin filtrar por tenant en el JavaScript: un `select`
+         devuelve una fila porque lo decide la política RLS, no este archivo. Escribir el filtro
+         aquí daría una falsa sensación de aislamiento, y el día que la política fallara nadie se
+         enteraría porque el filtro del navegador lo estaría tapando.
+         Los campos salen de tres tablas y se guardan juntos, con un solo botón: para el cliente
+         esto es «mi agente», no tres tablas. -->
+    <div id="vistaConfiguracion" class="vista vista-scroll" hidden>
+      <form id="formConfig" class="config" novalidate>
+
+        <section class="config-bloque">
+          <h2>El interruptor</h2>
+          <p class="suave pequeno">Apagarlo no borra nada ni cancela el plan: el agente deja de
+            contestar y las conversaciones te llegan a ti.</p>
+          <label class="interruptor">
+            <input type="checkbox" id="cfgBotActivo">
+            <span id="cfgBotActivoTexto">El agente contesta solo</span>
+          </label>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Tu negocio</h2>
+          <p class="suave pequeno">Lo que el agente dice ser cuando alguien escribe. Si lo dejas
+            vacío, usa las frases genéricas que trae de fábrica, y se nota.</p>
+          <div class="campos">
+            <label>Nombre del negocio
+              <input type="text" id="cfgNegocioNombre" maxlength="80" placeholder="Clínica Dental Sur">
+            </label>
+            <label>Nombre del asesor
+              <input type="text" id="cfgAsesorNombre" maxlength="60" placeholder="Ana">
+              <small class="suave">Con quién creen que hablan.</small>
+            </label>
+            <label class="campo-ancho">Qué vendes
+              <textarea id="cfgNegocioServicios" rows="3" maxlength="600"
+                placeholder="Ortodoncia, implantes y limpieza dental en San Isidro."></textarea>
+            </label>
+            <label>Cómo llamas a la cita
+              <input type="text" id="cfgCitaNombre" maxlength="40" placeholder="evaluación">
+              <small class="suave">«Agendamos una <em>evaluación</em>».</small>
+            </label>
+            <label>Por qué conviene la cita
+              <input type="text" id="cfgMotivoReunion" maxlength="160"
+                placeholder="Para verte la boca y darte un presupuesto exacto">
+              <small class="suave">Sin esto, «eso lo vemos en la cita» suena a negativa.</small>
+            </label>
+          </div>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Cómo habla</h2>
+          <div class="campos">
+            <label class="campo-ancho">Saludo
+              <input type="text" id="cfgSaludo" maxlength="200"
+                placeholder="¡Hola! Soy Ana, de Clínica Dental Sur.">
+            </label>
+            <label class="campo-ancho">Tono
+              <textarea id="cfgTono" rows="2" maxlength="400"
+                placeholder="Cercano y directo, de tú, sin tecnicismos."></textarea>
+            </label>
+            <label class="campo-ancho">Siempre
+              <textarea id="cfgSiempre" rows="3"
+                placeholder="Una frase por línea."></textarea>
+              <small class="suave">Una por línea.</small>
+            </label>
+            <label class="campo-ancho">Nunca
+              <textarea id="cfgNunca" rows="3"
+                placeholder="Una frase por línea."></textarea>
+              <small class="suave">Una por línea. Aquí van los precios que no quieras que dé por
+                chat, las promesas que no puedes cumplir y lo que sea delicado.</small>
+            </label>
+            <label class="campo-ancho">Qué dice cuando no sabe
+              <input type="text" id="cfgRespuestaSegura" maxlength="200">
+              <small class="suave">Mejor esto que inventarse una respuesta.</small>
+            </label>
+            <label class="campo-ancho">Cuándo te pasa la conversación
+              <textarea id="cfgDerivarSi" rows="3"
+                placeholder="Una situación por línea: reclamos, urgencias…"></textarea>
+              <small class="suave">Una por línea. La conversación te llega marcada y el agente se
+                calla.</small>
+            </label>
+          </div>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Horario de atención</h2>
+          <p class="suave pequeno">Las horas en las que puede ofrecer citas. Fuera de ellas sigue
+            contestando: lo que no hace es agendar.</p>
+          <div id="cfgHorario" class="horario"></div>
+          <div class="campos campos-cuatro">
+            <label>Zona horaria
+              <input type="text" id="cfgZona" maxlength="40" placeholder="America/Lima">
+            </label>
+            <label>Duración de la cita
+              <input type="number" id="cfgDuracion" min="10" max="480" step="5">
+              <small class="suave">minutos</small>
+            </label>
+            <label>Aviso mínimo
+              <input type="number" id="cfgAnticipacion" min="0" max="10080" step="15">
+              <small class="suave">minutos antes</small>
+            </label>
+            <label>Citas al día
+              <input type="number" id="cfgTopeDia" min="1" max="50" step="1">
+            </label>
+          </div>
+          <label class="campo-ancho">Días que no atiendes
+            <textarea id="cfgFeriados" rows="2" placeholder="2026-12-25, 2027-01-01"></textarea>
+            <small class="suave">Fechas en formato AAAA-MM-DD, separadas por comas.</small>
+          </label>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Criterios</h2>
+          <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres
+            que dé. Es lo que más cambia cómo contesta: una respuesta escrita aquí la usa tal cual,
+            en vez de deducirla.</p>
+          <div id="cfgCriterios" class="criterios"></div>
+          <button type="button" class="boton" id="botonAnadirCriterio">Añadir una pregunta</button>
+        </section>
+
+        <div class="config-pie">
+          <button type="submit" class="boton primario" id="botonGuardarConfig">Guardar</button>
+          <span class="pequeno" id="notaConfig"></span>
+        </div>
+      </form>
+
+      <!-- Fuera del formulario a propósito: esto no es un campo que se guarde, es el estado de algo
+           que vive en otro sitio. El estado sale de `lr_agente_tenants.numero_conectado` y no de
+           `lr_agente_numeros`, que guarda el token del cliente y está cerrada entera a la sesión
+           —ni un select—. El token no baja al navegador en ningún momento, y por eso aquí no se
+           puede enseñar el número: solo si está conectado o no. -->
+      <section class="config-bloque" id="bloqueWhatsApp">
+        <h2>WhatsApp</h2>
+        <div class="estado-wa">
+          <span class="punto" id="puntoWhatsApp"></span>
+          <div>
+            <div id="estadoWhatsApp">—</div>
+            <div class="suave pequeno" id="estadoWhatsAppNota"></div>
+          </div>
+        </div>
+        <div class="fila">
+          <button type="button" class="boton" id="botonConectarConfig" disabled>Conectar con Meta</button>
+        </div>
+      </section>
+    </div>
   </main>
 </div>
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

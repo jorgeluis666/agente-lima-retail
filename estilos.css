@@ -352,3 +352,108 @@ a { color: var(--azul); }
 /* El botón de verificar va debajo de los planes y en segundo plano: lo normal es que el aviso de
    Mercado Pago llegue solo, y esto es la red por si no llega. */
 .fila-verificar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ── El medidor del ciclo ──────────────────────────────────────────────── */
+/* Tres cifras en una tira bajo la cabecera. Se ve en las dos vistas porque es lo que decide si el
+   agente contesta: esconderlo en una pantalla de facturación lo convierte en una sorpresa. */
+/* Pegado arriba: la configuración es larga y se lee desplazándose, y un medidor que se va de la
+   pantalla al tercer bloque no avisa de nada. */
+.medidor {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 22px;
+  padding: 12px 22px; background: #fff; border-bottom: 1px solid var(--borde);
+  position: sticky; top: 0; z-index: 2;
+}
+.medida { min-width: 0; }
+.medida-fila { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.medida-nombre { font-size: 12px; color: var(--suave); }
+.medida-cifra { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.medida-corte { text-align: right; min-width: 150px; }
+.medida-corte .medida-fila { gap: 14px; }
+
+.barra { height: 6px; margin-top: 6px; border-radius: 999px; background: var(--fondo); overflow: hidden; }
+.barra-dentro { height: 100%; width: 0; border-radius: 999px; background: var(--azul); transition: width .25s; }
+/* El color es el aviso. Ámbar al 80 % deja margen para renovar; rojo al 100 % es el agente parado. */
+.barra-dentro.cerca { background: var(--ambar); }
+.barra-dentro.lleno { background: var(--rojo); }
+
+@media (max-width: 860px) {
+  .medidor { grid-template-columns: 1fr; gap: 12px; }
+  .medida-corte { text-align: left; }
+}
+
+/* ── Las dos vistas ────────────────────────────────────────────────────── */
+/* `#vistaConversaciones` tiene que seguir siendo una columna flexible o la bandeja pierde su
+   `flex: 1` y se queda sin alto. */
+.vista { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.vista[hidden] { display: none; }
+.vista-scroll { overflow-y: auto; }
+
+/* ── La configuración ──────────────────────────────────────────────────── */
+.config { padding: 20px 22px 32px; max-width: 880px; display: flex; flex-direction: column; gap: 18px; }
+.config-bloque {
+  padding: 18px 20px; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
+}
+.config-bloque h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.config-bloque > p { margin: 0 0 14px; }
+
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.campos-cuatro { grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+.campo-ancho { grid-column: 1 / -1; }
+.config label { display: block; font-size: 13px; font-weight: 550; }
+.config label small { display: block; font-weight: 400; margin-top: 3px; font-size: 12px; }
+.config input[type="text"], .config input[type="number"], .config textarea, .config select {
+  display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px;
+  padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px;
+  background: #fff; color: var(--tinta);
+}
+.config textarea { resize: vertical; line-height: 1.45; }
+.config input:focus, .config textarea:focus { outline: 0; border-color: var(--azul); }
+
+.interruptor { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 550; }
+.interruptor input { width: 18px; height: 18px; accent-color: var(--azul); }
+
+/* ── Horario ───────────────────────────────────────────────────────────── */
+.horario { display: flex; flex-direction: column; gap: 6px; }
+.horario-dia { display: grid; grid-template-columns: 110px auto 1fr; gap: 10px; align-items: center; }
+.horario-dia label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.horario-dia input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--azul); }
+.horario-dia input[type="time"] {
+  font: inherit; font-size: 13px; padding: 5px 8px;
+  border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--tinta);
+}
+.horario-dia[data-cerrado="si"] input[type="time"] { opacity: .4; }
+/* El botón ocupa la última columna, que es la que se estira. Sin esto queda un botón vacío de
+   cuatrocientos píxeles al lado de cada día. */
+.horario-dia > button { justify-self: start; }
+.horario-sep { color: var(--suave); font-size: 13px; }
+
+/* ── Criterios ─────────────────────────────────────────────────────────── */
+.criterios { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.criterio {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: start;
+  padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo);
+}
+.criterio label { font-size: 12px; font-weight: 500; color: var(--suave); }
+.criterio textarea { background: #fff; }
+/* Abajo, no arriba: arriba se alinearía con la etiqueta y no con el cuadro que borra. */
+.criterio > button { align-self: end; }
+.criterios-vacio { color: var(--suave); font-size: 13px; }
+
+.config-pie {
+  display: flex; align-items: center; gap: 12px;
+  position: sticky; bottom: 0; padding: 14px 0 0;
+}
+#notaConfig.malo { color: var(--rojo); }
+#notaConfig.bueno { color: var(--verde); }
+
+/* ── Estado de WhatsApp ────────────────────────────────────────────────── */
+.estado-wa { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; font-size: 14px; }
+.punto { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--suave); flex: none; }
+.punto.si { background: var(--verde); }
+.punto.no { background: var(--ambar); }
+
+@media (max-width: 860px) {
+  .campos, .campos-cuatro { grid-template-columns: 1fr; }
+  .criterio { grid-template-columns: 1fr; }
+  .horario-dia { grid-template-columns: 1fr; }
+}
