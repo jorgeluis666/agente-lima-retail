@@ -260,13 +260,53 @@ a { color: var(--azul); }
 .pasos span { display: block; font-size: 13px; }
 
 /* ── La disposición de la app ───────────────────────────────────────────── */
-.disposicion { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+/* 260 y no 220: las tarjetas de módulo llevan una línea de texto debajo del nombre. */
+.disposicion { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 
 .lateral {
   background: #fff; border-right: 1px solid var(--borde);
   padding: 18px 16px; display: flex; flex-direction: column;
 }
-.lateral nav { display: flex; flex-direction: column; gap: 2px; }
+.lateral nav { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── La marca y los módulos, al formato de LR Suite ─────────────────────── */
+.lateral-marca { display: flex; gap: 10px; align-items: center; margin-bottom: 22px; }
+.lateral-marca img { border-radius: 10px; flex: none; }
+.lateral-nombre { font-weight: 650; font-size: 15px; letter-spacing: -.01em; line-height: 1.2; }
+.lateral-sitio { font-size: 12px; color: var(--suave); text-decoration: none; }
+.lateral-sitio:hover { color: var(--azul); text-decoration: underline; }
+
+/* Tarjeta por módulo: icono, nombre y una línea que dice para qué sirve. La línea no es adorno —
+   «Agenda» a secas no distingue entre ver citas y conectar un calendario. */
+.modulo {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
+  padding: 10px; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
+  text-decoration: none; color: var(--tinta);
+}
+.modulo:hover { border-color: #cfd8e5; }
+.modulo.activo { border-color: #c7d9ff; background: #f5f8ff; }
+.modulo-icono {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 9px; background: var(--fondo); color: var(--azul);
+}
+.modulo.activo .modulo-icono { background: #e4edff; }
+.modulo-icono svg { width: 18px; height: 18px; }
+.modulo-texto { min-width: 0; }
+.modulo-nombre { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.modulo-pie {
+  display: block; font-size: 11.5px; color: var(--suave); line-height: 1.3; margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.modulo-flecha { color: var(--suave); font-size: 18px; line-height: 1; }
+
+/* ── Usuarios ───────────────────────────────────────────────────────────── */
+.usuarios { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.usuario {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo);
+  font-size: 14px;
+}
+.usuario-correo { font-weight: 550; word-break: break-all; }
 .enlace {
   display: block; padding: 8px 10px; border-radius: 8px;
   color: var(--tinta); text-decoration: none; font-size: 14px;
@@ -469,8 +509,10 @@ a { color: var(--azul); }
   display: flex; align-items: center; gap: 12px;
   position: sticky; bottom: 0; padding: 14px 0 0;
 }
-#notaConfig.malo { color: var(--rojo); }
-#notaConfig.bueno { color: var(--verde); }
+/* Las notas al pie de los formularios. Antes esto estaba atado al id de la de configuración, y
+   el segundo formulario que la copió se quedó sin color sin que nadie lo notara. */
+.pequeno.malo, #notaConfig.malo { color: var(--rojo); }
+.pequeno.bueno, #notaConfig.bueno { color: var(--verde); }
 
 /* ── Estado de WhatsApp ────────────────────────────────────────────────── */
 .estado-wa { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; font-size: 14px; }
@@ -482,4 +524,16 @@ a { color: var(--azul); }
   .campos, .campos-cuatro { grid-template-columns: 1fr; }
   .criterio { grid-template-columns: 1fr; }
   .horario-dia { grid-template-columns: 1fr; }
+}
+
+
+/* En móvil la barra lateral se pone en fila y cuatro tarjetas con descripción no caben: se quedan
+   el icono y el nombre, que es lo que hace falta para navegar. */
+@media (max-width: 860px) {
+  .disposicion { grid-template-columns: 1fr; }
+  .lateral { flex-wrap: wrap; }
+  .lateral-marca { margin-bottom: 0; }
+  .lateral nav { flex-direction: row; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .modulo { grid-template-columns: auto auto; padding: 7px 10px; }
+  .modulo-pie, .modulo-flecha { display: none; }
 }

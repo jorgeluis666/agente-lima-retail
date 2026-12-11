@@ -24,13 +24,13 @@
      `code` NO pasa por aquí: eso lo hace la Edge Function, que es la única que tiene el secreto. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://dnoifkzzmclwlrgthojn.supabase.co; font-src 'self'; connect-src 'self' https://dnoifkzzmclwlrgthojn.supabase.co wss://dnoifkzzmclwlrgthojn.supabase.co https://graph.facebook.com; frame-src https://www.facebook.com; media-src 'self' blob: https://dnoifkzzmclwlrgthojn.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 
-<title>Agente IA · Lima Retail</title>
+<title>Agente Lima Retail</title>
 <!-- El ?v= no es decorado. GitHub Pages no deja poner cabeceras de caché, así que el navegador se
      queda con el archivo viejo y lo ejecuta aunque el sitio ya sirva otro: pasó de verdad, y se
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=14">
+<link rel="stylesheet" href="estilos.css?v=15">
 </head>
 <body>
 
@@ -128,16 +128,85 @@
 <!-- ── La bandeja ────────────────────────────────────────────────────────── -->
 <div id="app" class="disposicion" hidden>
 
+  <!-- La barra lateral sigue el formato de LR Suite: marca arriba, módulos como tarjetas con su
+       icono y una línea que dice para qué sirve cada uno. Sin encabezados de sección: aquí no hay
+       familias de módulos que separar, hay cuatro cosas y se leen de un vistazo.
+       El orden no es decorativo. Primero lo que se mira cada día, después lo que se conecta una
+       vez, después lo que se afina de vez en cuando, y al final lo que se toca casi nunca. -->
   <aside class="lateral">
-    <div class="marca">Agente IA <span>Lima Retail</span></div>
+    <div class="lateral-marca">
+      <img src="./assets/lima-retail-logo-96.png" alt="" width="40" height="40">
+      <div>
+        <div class="lateral-nombre">Agente Lima Retail</div>
+        <!-- `rel="noopener"`: una pestaña abierta con target="_blank" puede manipular la que la
+             abrió si no se le quita el acceso. -->
+        <a class="lateral-sitio" href="https://www.limaretail.com" target="_blank"
+           rel="noopener noreferrer">www.limaretail.com</a>
+      </div>
+    </div>
+
     <nav>
-      <!-- Dos sitios, y no más: lo que pasa cada día y lo que se toca de vez en cuando. No hay
-           permisos por módulo que consultar porque no hay módulos: el producto hace una cosa.
-           La configuración no va apilada encima de la bandeja porque es larga —horarios, criterios,
-           quién dice ser el agente— y la empujaría fuera de la pantalla cada vez que se abre. -->
-      <a class="enlace activo" href="#conversaciones" data-vista="conversaciones">Conversaciones</a>
-      <a class="enlace" href="#configuracion" data-vista="configuracion">Configuración</a>
+      <a class="modulo activo" href="#agente" data-vista="agente">
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.3 8.3 0 0 1-3.9-.9L3 20.5l1.6-4.9A8.3 8.3 0 0 1 3.6 11 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z"></path>
+          </svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Agente WhatsApp</span>
+          <span class="modulo-pie">Las conversaciones y quién las atiende</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#agenda" data-vista="agenda">
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+            <path d="M8 3v4M16 3v4M3 11h18"></path>
+          </svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Agenda</span>
+          <span class="modulo-pie">El calendario donde el agente deja las citas</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#mejora" data-vista="mejora">
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l5-5 4 3 5-7"></path>
+            <path d="M14 8h4v4"></path>
+          </svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Mejora tu Agente</span>
+          <span class="modulo-pie">Quién dice ser, qué contesta y sus horarios</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#usuarios" data-vista="usuarios">
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 20v-1.5A3.5 3.5 0 0 0 12.5 15h-5A3.5 3.5 0 0 0 4 18.5V20"></path>
+            <circle cx="10" cy="8" r="3.2"></circle>
+            <path d="M19 20v-1.5a3.5 3.5 0 0 0-2.4-3.3M15.5 5.2a3.2 3.2 0 0 1 0 5.6"></path>
+          </svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Usuarios y Claves</span>
+          <span class="modulo-pie">Quién entra a esta cuenta</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
     </nav>
+
     <div class="lateral-pie">
       <div class="suave pequeno" id="cuentaNombre">—</div>
       <div class="suave pequeno" id="cuentaCorreo">—</div>
@@ -189,7 +258,7 @@
       </div>
     </div>
 
-    <div id="vistaConversaciones" class="vista">
+    <div id="vistaAgente" class="vista">
 
     <!-- Los dos pasos que separan una cuenta recién creada de un agente contestando. Se ocultan
          enteros cuando ya no hacen falta; no se quedan ahí tachados. -->
@@ -285,7 +354,7 @@
         </div>
       </section>
     </div>
-    </div><!-- /#vistaConversaciones -->
+    </div><!-- /#vistaAgente -->
 
     <!-- ── Configuración del agente ───────────────────────────────────────
          Todo lo de aquí se lee y se guarda sin filtrar por tenant en el JavaScript: un `select`
@@ -294,7 +363,7 @@
          enteraría porque el filtro del navegador lo estaría tapando.
          Los campos salen de tres tablas y se guardan juntos, con un solo botón: para el cliente
          esto es «mi agente», no tres tablas. -->
-    <div id="vistaConfiguracion" class="vista vista-scroll" hidden>
+    <div id="vistaMejora" class="vista vista-scroll" hidden>
       <form id="formConfig" class="config" novalidate>
 
         <section class="config-bloque">
@@ -435,11 +504,98 @@
         <p class="suave pequeno" id="notaDesconectar"></p>
       </section>
     </div>
+
+    <!-- ── Agenda ─────────────────────────────────────────────────────────
+         Un módulo pequeño a propósito: lo único que hay que decidir aquí es a qué calendario van
+         las citas que cierra el agente. Sin calendario no se rompe nada —la cita se guarda en la
+         agenda y el agente la confirma igual—; lo único que no ocurre es el evento en Google. -->
+    <div id="vistaAgenda" class="vista vista-scroll" hidden>
+      <div class="config">
+        <section class="config-bloque">
+          <h2>Tu Google Calendar</h2>
+          <p class="suave pequeno">Cuando alguien cierra una cita por WhatsApp, el agente la crea
+            aquí. Si lo dejas vacío, la cita se guarda igual y la ves en tus conversaciones, pero no
+            aparece en tu calendario.</p>
+
+          <div class="estado-wa">
+            <span class="punto" id="puntoAgenda"></span>
+            <div>
+              <div id="estadoAgenda">—</div>
+              <div class="suave pequeno" id="estadoAgendaNota"></div>
+            </div>
+          </div>
+
+          <form id="formAgenda" class="config" novalidate>
+            <label class="campo-ancho">Identificador del calendario
+              <input type="text" id="cfgCalendar" maxlength="200"
+                     placeholder="citas@tunegocio.com o algo@group.calendar.google.com">
+              <small class="suave">En Google Calendar: Configuración del calendario → Integrar
+                calendario → «ID del calendario». El tuyo personal suele ser tu propio correo.</small>
+            </label>
+            <div class="config-pie">
+              <button type="submit" class="boton primario" id="botonGuardarAgenda">Guardar</button>
+              <span class="pequeno" id="notaAgenda"></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Darle permiso a Google</h2>
+          <p class="suave pequeno">Poner el identificador no basta: Google tiene que dejar escribir
+            en ese calendario a la cuenta que usa el agente. En Google Calendar, abre la
+            configuración del calendario, baja a «Compartir con determinadas personas» y añade esa
+            dirección con permiso para <strong>hacer cambios en los eventos</strong>.</p>
+          <!-- La dirección sale de lr-config.js. Mientras esté vacía, el panel dice que la pida en
+               vez de enseñar un hueco: un cuadro de copiar que copia nada es peor que no estar. -->
+          <div class="correo-pago" id="cajaCuentaGoogle" hidden>
+            <span id="cuentaGoogle">—</span>
+            <button type="button" class="boton" id="copiarCuentaGoogle">Copiar</button>
+          </div>
+          <p class="suave pequeno" id="notaCuentaGoogle"></p>
+        </section>
+      </div>
+    </div>
+
+    <!-- ── Usuarios y Claves ──────────────────────────────────────────────
+         Dos cosas: quién entra y cambiar tu propia contraseña. Los correos salen de
+         `lr_agente_mis_usuarios()`, que cruza auth.users por dentro de la base: esa tabla no se
+         expone al navegador y no va a empezar a exponerse por una lista. -->
+    <div id="vistaUsuarios" class="vista vista-scroll" hidden>
+      <div class="config">
+        <section class="config-bloque">
+          <h2>Quién entra a esta cuenta</h2>
+          <div id="listaUsuarios" class="usuarios"></div>
+          <p class="suave pequeno">Para dar acceso a alguien más de tu equipo, escríbenos: lo
+            damos de alta nosotros y así nadie se queda fuera por una errata en el correo.</p>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Cambiar tu contraseña</h2>
+          <p class="suave pequeno">Cambia la de la cuenta con la que entraste ahora mismo. No hace
+            falta la anterior porque ya estás dentro.</p>
+          <form id="formClave" class="config" novalidate>
+            <div class="campos">
+              <label>Nueva contraseña
+                <input type="password" id="claveNueva" minlength="8" autocomplete="new-password">
+                <small class="suave">Ocho caracteres o más.</small>
+              </label>
+              <label>Repítela
+                <input type="password" id="claveNueva2" minlength="8" autocomplete="new-password">
+              </label>
+            </div>
+            <div class="config-pie">
+              <button type="submit" class="boton primario" id="botonCambiarClave">Cambiar</button>
+              <span class="pequeno" id="notaClave"></span>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
   </main>
 </div>
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

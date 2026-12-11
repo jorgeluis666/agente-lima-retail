@@ -591,25 +591,41 @@
   // encima de una bandeja escondida.
   function ponerBotonActualizar() {
     const listo = !!(cuenta && cuenta.planAlDia && cuenta.numero_conectado);
-    $("botonActualizar").hidden = vistaActual === "configuracion" || !listo;
+    $("botonActualizar").hidden = vistaActual !== "agente" || !listo;
   }
+
+  // Un módulo = una vista, un título y, si hace falta, algo que cargar la primera vez. Tenerlo en
+  // una tabla y no en una cadena de `if` es lo que hace que añadir el quinto módulo sea una línea.
+  const MODULOS = {
+    agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
+    agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
+    mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
+    usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
+  };
+  const cargados = new Set();
 
   function mostrarVista(cual) {
-    const esConfig = cual === "configuracion";
-    $("vistaConversaciones").hidden = esConfig;
-    $("vistaConfiguracion").hidden = !esConfig;
-    for (const a of document.querySelectorAll(".lateral nav .enlace")) {
+    if (!Object.hasOwn(MODULOS, cual)) cual = "agente";
+    for (const [nombre, modulo] of Object.entries(MODULOS)) {
+      $(modulo.vista).hidden = nombre !== cual;
+    }
+    for (const a of document.querySelectorAll(".lateral nav .modulo")) {
       a.classList.toggle("activo", a.dataset.vista === cual);
     }
-    $("tituloBandeja").textContent = esConfig ? "Configuración" : "Bandeja de entrada";
-    $("resumenBandeja").hidden = esConfig;
+    $("tituloBandeja").textContent = MODULOS[cual].titulo;
+    // El resumen de la bandeja solo tiene sentido sobre la bandeja.
+    $("resumenBandeja").hidden = cual !== "agente";
     vistaActual = cual;
     ponerBotonActualizar();
-    // Se pide una sola vez por sesión. Si hiciera falta recargarla, se recarga al guardar.
-    if (esConfig && !configCargada) cargarConfig();
+
+    // Cada módulo se pide una sola vez por sesión. Lo que cambie al guardar lo recarga quien guarda.
+    if (MODULOS[cual].cargar && !cargados.has(cual)) {
+      cargados.add(cual);
+      MODULOS[cual].cargar();
+    }
   }
 
-  for (const a of document.querySelectorAll(".lateral nav .enlace")) {
+  for (const a of document.querySelectorAll(".lateral nav .modulo")) {
     a.addEventListener("click", (ev) => {
       ev.preventDefault();
       location.hash = "#" + a.dataset.vista;
@@ -617,7 +633,7 @@
     });
   }
   window.addEventListener("hashchange", () => {
-    mostrarVista(location.hash === "#configuracion" ? "configuracion" : "conversaciones");
+    mostrarVista(location.hash.replace(/^#/, ""));
   });
 
   // ── El medidor del ciclo ────────────────────────────────────────────────
@@ -975,6 +991,161 @@
     criteriosOriginales = vivos;
   }
 
+  // ── Agenda: a qué calendario van las citas ──────────────────────────────
+
+  function ponerEstadoAgenda(id) {
+    const puesto = !!String(id || "").trim();
+    $("puntoAgenda").className = "punto" + (puesto ? " si" : " no");
+    $("estadoAgenda").textContent = puesto
+      ? "Las citas se crean en este calendario."
+      : "Todavía no has conectado un calendario.";
+    $("estadoAgendaNota").textContent = puesto
+      ? "Si el evento no aparece, suele ser que falta darle permiso: mira el bloque de abajo."
+      : "Sin calendario no se pierde ninguna cita: se guarda igual y la ves en tus conversaciones.";
+  }
+
+  async function cargarAgenda() {
+    // La dirección a la que hay que dar permiso. Vacía, se dice; no se enseña un cuadro de copiar
+    // que copiaría una raya.
+    const correoGoogle = window.LR_AGENTE_CONFIG?.google?.cuenta || "";
+    $("cajaCuentaGoogle").hidden = !correoGoogle;
+    $("cuentaGoogle").textContent = correoGoogle || "—";
+    $("notaCuentaGoogle").textContent = correoGoogle
+      ? ""
+      : "Escríbenos y te pasamos la dirección a la que tienes que dar permiso.";
+
+    try {
+      // Si la configuración ya está cargada se reutiliza, que es una consulta menos.
+      if (!configFila) {
+        const {data, error} = await db.from("lr_suite_agenda_config").select("*").maybeSingle();
+        if (error) throw error;
+        configFila = data || null;
+      }
+      $("cfgCalendar").value = configFila?.calendar_id || "";
+      ponerEstadoAgenda(configFila?.calendar_id);
+    } catch (e) {
+      $("notaAgenda").textContent = "No se pudo cargar: " + mensajeDeError(e);
+      $("notaAgenda").className = "pequeno malo";
+    }
+  }
+
+  $("copiarCuentaGoogle").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("cuentaGoogle").textContent);
+      $("notaCuentaGoogle").textContent = "Copiada.";
+    } catch {
+      // Sin permiso de portapapeles no se puede copiar, y decir «copiado» sin haber copiado es
+      // peor que no ofrecerlo: se queda seleccionable a la vista.
+      $("notaCuentaGoogle").textContent = "Cópiala a mano: tu navegador no nos deja hacerlo.";
+    }
+  });
+
+  $("formAgenda").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!cuenta) return;
+    const id = $("cfgCalendar").value.trim();
+    $("botonGuardarAgenda").disabled = true;
+    $("notaAgenda").textContent = "Guardando…";
+    $("notaAgenda").className = "pequeno";
+    try {
+      // Vacío se guarda como null, no como cadena vacía: el motor pregunta `if (config.calendar_id)`
+      // y "" ya es falso, pero null es lo que significa «no hay», y la columna lo admite.
+      const campos = {calendar_id: id || null};
+      if (configFila) {
+        const r = await db.from("lr_suite_agenda_config").update(campos)
+          .eq("app_id", configFila.app_id).select().maybeSingle();
+        if (r.error) throw r.error;
+        configFila = r.data || configFila;
+      } else {
+        const r = await db.from("lr_suite_agenda_config")
+          .insert({...campos, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
+          .select().maybeSingle();
+        if (r.error) throw r.error;
+        configFila = r.data;
+      }
+      ponerEstadoAgenda(id);
+      $("notaAgenda").textContent = "Guardado.";
+      $("notaAgenda").className = "pequeno bueno";
+    } catch (e) {
+      $("notaAgenda").textContent = "No se pudo guardar: " + mensajeDeError(e);
+      $("notaAgenda").className = "pequeno malo";
+    } finally {
+      $("botonGuardarAgenda").disabled = false;
+    }
+  });
+
+  // ── Usuarios y Claves ───────────────────────────────────────────────────
+
+  const ROLES = {
+    admin: "Administrador de la cuenta",
+    miembro: "Atiende conversaciones",
+    agencia: "Equipo de Lima Retail",
+  };
+
+  async function cargarUsuarios() {
+    const caja = $("listaUsuarios");
+    caja.textContent = "";
+    // Los correos salen de una función que cruza auth.users por dentro de la base. Esa tabla no se
+    // expone al navegador, y esta consulta no la expone: devuelve correo, rol y fecha.
+    const {data, error} = await db.rpc("lr_agente_mis_usuarios");
+    if (error) {
+      caja.appendChild(nodo("p", "aviso malo", "No se pudo cargar: " + mensajeDeError(error)));
+      return;
+    }
+    if (!data || !data.length) {
+      caja.appendChild(nodo("p", "criterios-vacio", "Todavía no hay nadie más."));
+      return;
+    }
+    for (const u of data) {
+      const fila = nodo("div", "usuario");
+      const izquierda = nodo("div");
+      izquierda.appendChild(nodo("div", "usuario-correo", u.correo + (u.soy_yo ? " · tú" : "")));
+      izquierda.appendChild(nodo("div", "suave pequeno",
+        (ROLES[u.rol] || u.rol) + (u.desde ? " · desde " + cuando(u.desde) : "")));
+      fila.appendChild(izquierda);
+      caja.appendChild(fila);
+    }
+  }
+
+  $("formClave").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nueva = $("claveNueva").value;
+    const repetida = $("claveNueva2").value;
+    const nota = $("notaClave");
+    nota.className = "pequeno";
+
+    // Se comprueba aquí para no gastar una llamada, pero quien manda es Supabase: si algún día
+    // exige más, el mensaje suyo es el que se enseña.
+    if (nueva.length < 8) {
+      nota.textContent = "La contraseña necesita ocho caracteres o más.";
+      nota.className = "pequeno malo";
+      return;
+    }
+    if (nueva !== repetida) {
+      nota.textContent = "Las dos no coinciden.";
+      nota.className = "pequeno malo";
+      return;
+    }
+
+    $("botonCambiarClave").disabled = true;
+    nota.textContent = "Cambiando…";
+    try {
+      const {error} = await db.auth.updateUser({password: nueva});
+      if (error) throw error;
+      // Se vacían los dos campos: dejar la contraseña nueva escrita en pantalla después de
+      // guardarla no aporta nada y se queda ahí si alguien se levanta.
+      $("claveNueva").value = "";
+      $("claveNueva2").value = "";
+      nota.textContent = "Cambiada. La próxima vez entra con la nueva.";
+      nota.className = "pequeno bueno";
+    } catch (e) {
+      nota.textContent = mensajeDeError(e);
+      nota.className = "pequeno malo";
+    } finally {
+      $("botonCambiarClave").disabled = false;
+    }
+  });
+
   // ── Estado de WhatsApp ──────────────────────────────────────────────────
   // Sale de `lr_agente_tenants.numero_conectado`. La tabla `lr_agente_numeros` guarda el token del
   // cliente y está cerrada entera a la sesión —ni un select—, así que desde aquí no se puede ni
@@ -1325,7 +1496,7 @@
     $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
     ponerActivacion(cuenta);
-    mostrarVista(location.hash === "#configuracion" ? "configuracion" : "conversaciones");
+    mostrarVista(location.hash.replace(/^#/, ""));
 
     // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
     // para que la base devuelva cero filas por política. Con el medidor igual: sin cuenta no hay

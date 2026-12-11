@@ -26,6 +26,14 @@ window.LR_AGENTE_CONFIG = {
     appId: "3806828459457916",
     configId: "1912109973553271",
   },
+
+  // La cuenta de Google desde la que el agente crea los eventos. El cliente tiene que compartir su
+  // calendario CON esta dirección, o el identificador que escriba en Agenda no sirve de nada.
+  // No es un secreto —es una dirección a la que hay que dar permiso—, pero mientras esté vacía el
+  // panel dice que la pidan en vez de enseñar un cuadro de copiar que no copia nada.
+  google: {
+    cuenta: "",
+  },
 };
 
 // ── Los planes ──────────────────────────────────────────────────────────────
