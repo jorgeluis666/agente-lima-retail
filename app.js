@@ -136,7 +136,12 @@
   }
 
   // ── La puerta: entrar y crear cuenta ────────────────────────────────────
+  const urlAuth = "https://agente.limaretail.com";
+  const urlRecuperacion = urlAuth + "/?recuperar=1";
+  const revisarCorreo = "Busca el mensaje de no-reply@limaretail.com en tu bandeja principal o en spam.";
   let modo = "entrar";
+  let recuperando = false;
+  let enviandoCorreo = false;
 
   // El mismo formulario sirve para entrar y para registrarse, y lo único que cambia es el texto del
   // botón y del enlace de abajo. Así la portada se queda igual que la de LR Suite: unas pestañas
@@ -150,7 +155,11 @@
   function ponerModo(nuevo, limpiarAviso = true) {
     modo = nuevo;
     const entrar = modo === "entrar";
-    $("botonAuth").textContent = entrar ? "Ingresar" : "Crear cuenta";
+    const recuperar = modo === "recuperar";
+    $("botonAuth").textContent = recuperar ? "Guardar contraseña" : entrar ? "Ingresar" : "Crear cuenta";
+    $("correo").hidden = recuperar;
+    $("enlaceModo").hidden = recuperar;
+    $("reenviar").hidden = true;
     $("enlaceModo").textContent = entrar ? "Crear una cuenta" : "Ya tengo cuenta";
     $("clave").autocomplete = entrar ? "current-password" : "new-password";
     $("ayudaClave").hidden = entrar;
@@ -200,6 +209,24 @@
     const correo = $("correo").value.trim();
     const clave = $("clave").value;
 
+    if (modo === "recuperar") {
+      if (clave.length < 8) return avisar("La contraseña necesita ocho caracteres o más.");
+      $("botonAuth").disabled = true;
+      try {
+        const {error} = await db.auth.updateUser({password: clave});
+        if (error) throw error;
+        $("clave").value = "";
+        recuperando = false;
+        window.history.replaceState(null, "", "/");
+        await enrutar();
+      } catch (e) {
+        avisar(mensajeDeError(e), "malo");
+      } finally {
+        $("botonAuth").disabled = false;
+      }
+      return;
+    }
+
     if (!correo || !clave) return avisar("Falta el correo o la contraseña.");
     if (modo === "crear" && clave.length < 8) {
       return avisar("La contraseña necesita ocho caracteres o más.");
@@ -223,7 +250,9 @@
         // Crear la cuenta no habilita el agente: nace sin cliente asociado, así que no hay número
         // conectado y no se gasta ni un token en IA hasta que alguien le conecte uno. Es lo que
         // permite tener el registro abierto sin dejar una billetera abierta.
-        const {data, error} = await db.auth.signUp({email: correo, password: clave});
+        const {data, error} = await db.auth.signUp({
+          email: correo, password: clave, options: {emailRedirectTo: urlAuth},
+        });
         if (error) throw error;
         if (!data.session) {
           // Se vacía la contraseña: el formulario cambia a «Ingresar» y dejarla escrita hace que
@@ -232,11 +261,14 @@
           // va a llegar.
           $("clave").value = "";
           ponerModo("entrar", false);
-          avisar("Cuenta creada. Te mandamos un correo a " + correo +
-                 " para confirmarla: ábrelo y vuelve a entrar aquí.", "bueno");
+          $("reenviar").hidden = false;
+          avisar("Si el registro quedó pendiente, recibirás un enlace de confirmación en " + correo +
+                 ". " + revisarCorreo, "bueno");
         }
       }
     } catch (e) {
+      if (modo === "entrar" && (e.code === "email_not_confirmed" ||
+          /email not confirmed/i.test(e.message))) $("reenviar").hidden = false;
       avisar(mensajeDeError(e), "malo");
     } finally {
       $("botonAuth").disabled = false;
@@ -249,30 +281,40 @@
     const m = String(e?.message || e || "");
     if (/invalid login credentials/i.test(m)) return "Ese correo y esa contraseña no coinciden.";
     if (/user already registered/i.test(m)) return "Ya hay una cuenta con ese correo. Entra en vez de crearla.";
-    if (/email not confirmed/i.test(m)) return "Falta confirmar la cuenta: busca el correo que te mandamos.";
-    // Este salió en la primera prueba real. El servicio de correo que Supabase trae de serie es el
-    // de desarrollo y tiene un límite bajísimo por hora; en cuanto se agota, nadie más puede
-    // registrarse. No es un fallo de quien lo intenta, así que no se le puede dejar un mensaje en
-    // inglés que parezca culpa suya.
-    if (/rate limit|too many requests/i.test(m)) {
-      // «En un rato» no dice nada y deja a alguien reintentando cada dos minutos. El servicio de
-      // correo que Supabase trae de serie admite 2 envíos por hora en TODO el proyecto, así que la
-      // espera es esa y conviene decirla. Cuando haya un SMTP propio, este mensaje sobra.
-      return "Ahora mismo no podemos mandar el correo de confirmación: el servicio de correo " +
-             "admite pocos envíos por hora y se agotaron. Vuelve a intentarlo dentro de una hora, " +
-             "o escríbenos y te creamos la cuenta nosotros. Tu cuenta NO quedó creada.";
+    if (e?.code === "email_not_confirmed" || /email not confirmed/i.test(m)) {
+      return "Confirma tu correo para ingresar. " + revisarCorreo;
+    }
+    if (e?.status === 429 || /rate limit|too many requests|after .* seconds/i.test(m)) {
+      return "Hay demasiadas solicitudes en este momento. Inténtalo más tarde.";
     }
     return m;
   }
 
-  $("enlaceReset").addEventListener("click", async (ev) => {
+  async function solicitarCorreo(ev, reenviar) {
     ev.preventDefault();
-    const correo = $("correo").value.trim();
-    if (!correo) return avisar("Escribe tu correo arriba y vuelve a pulsar.");
-    const {error} = await db.auth.resetPasswordForEmail(correo);
-    avisar(error ? mensajeDeError(error) : "Te mandamos un correo para cambiar la contraseña.",
-      error ? "malo" : "bueno");
-  });
+    if (enviandoCorreo) return;
+    const campo = $("correo");
+    const correo = campo.value.trim();
+    if (!correo || !campo.validity.valid) return avisar("Escribe un correo válido para continuar.");
+    enviandoCorreo = true;
+    try {
+      const {error} = reenviar
+        ? await db.auth.resend({type: "signup", email: correo, options: {emailRedirectTo: urlAuth}})
+        : await db.auth.resetPasswordForEmail(correo, {redirectTo: urlRecuperacion});
+      if (error) throw error;
+      const mensaje = reenviar
+        ? "Si tu cuenta está pendiente de confirmación, recibirás un nuevo enlace."
+        : "Si existe una cuenta con ese correo, recibirás un enlace para cambiar tu contraseña.";
+      avisar(mensaje + " " + revisarCorreo, "bueno");
+    } catch (e) {
+      avisar(mensajeDeError(e), "malo");
+    } finally {
+      enviandoCorreo = false;
+    }
+  }
+
+  $("enlaceReset").addEventListener("click", (ev) => solicitarCorreo(ev, false));
+  $("enlaceReenviar").addEventListener("click", (ev) => solicitarCorreo(ev, true));
 
   $("botonSalir").addEventListener("click", async () => { await db.auth.signOut(); });
 
@@ -1300,6 +1342,24 @@
     const {data} = await db.auth.getSession();
     sesion = data.session;
 
+    if (recuperando && sesion?.access_token) {
+      if (modo !== "recuperar") {
+        $("clave").value = "";
+        ponerModo("recuperar");
+        avisar("Escribe una nueva contraseña para tu cuenta.", "bueno");
+      }
+      mostrar("puerta");
+      return;
+    }
+
+    if (new URLSearchParams(window.location.search).get("recuperar") === "1") {
+      window.history.replaceState(null, "", "/");
+      ponerModo("entrar");
+      mostrar("puerta");
+      avisar("El enlace de recuperación no es válido o venció. Solicita uno nuevo.", "malo");
+      return;
+    }
+
     if (!sesion?.access_token) { ponerModo("entrar"); mostrar("puerta"); return; }
 
     const r = await cargarCuenta();
@@ -1337,10 +1397,14 @@
     }
   }
 
-  // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es
-  // `enrutarAhora`, y la lee en el momento de usarla. Que los dos avisen no molesta, porque el
-  // enrutado se serializa.
-  db.auth.onAuthStateChange(() => { enrutar(); });
+  // INITIAL_SESSION también pasa por aquí. Diferir el enrutado permite que Supabase
+  // termine de procesar la sesión antes de que volvamos a consultarla.
+  db.auth.onAuthStateChange((evento) => {
+    if (evento === "PASSWORD_RECOVERY") recuperando = true;
+    if (evento === "SIGNED_OUT") recuperando = false;
+    setTimeout(() => {
+      enrutar().catch((e) => fallaArranque(mensajeDeError(e)));
+    }, 0);
+  });
 
-  enrutar().catch((e) => fallaArranque(mensajeDeError(e)));
 })();
