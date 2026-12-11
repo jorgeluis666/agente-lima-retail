@@ -991,65 +991,192 @@
     criteriosOriginales = vivos;
   }
 
-  // ── Agenda: a qué calendario van las citas ──────────────────────────────
+  // ── Agenda: la cuenta de Google del cliente ─────────────────────────────
+  //
+  // El consentimiento de Google vuelve por la URL, con `?code=`. Eso obliga a que el redirect_uri
+  // sea exactamente el del sitio publicado: desde un servidor local esto no se puede probar, y es
+  // mejor saberlo que descubrirlo peleándose con un «redirect_uri_mismatch».
 
-  function ponerEstadoAgenda(id) {
-    const puesto = !!String(id || "").trim();
-    $("puntoAgenda").className = "punto" + (puesto ? " si" : " no");
-    $("estadoAgenda").textContent = puesto
-      ? "Las citas se crean en este calendario."
-      : "Todavía no has conectado un calendario.";
-    $("estadoAgendaNota").textContent = puesto
-      ? "Si el evento no aparece, suele ser que falta darle permiso: mira el bloque de abajo."
-      : "Sin calendario no se pierde ninguna cita: se guarda igual y la ves en tus conversaciones.";
+  const GOOGLE_AUTORIZA = "https://accounts.google.com/o/oauth2/v2/auth";
+  const GOOGLE_VUELTA = "https://agente.limaretail.com/";
+  // Los tres permisos mínimos y ni uno más. `calendar.readonly` es para ver qué horas están
+  // ocupadas y listar los calendarios; `calendar.events` para crear la cita; el correo, para poder
+  // enseñarle al cliente cuál de sus cuentas conectó. Nada de leer el contenido de sus reuniones.
+  const GOOGLE_PERMISOS = [
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/userinfo.email",
+  ].join(" ");
+
+  function notaAgenda(texto, tono) {
+    const n = $("notaAgenda");
+    n.textContent = texto;
+    n.className = "pequeno" + (tono ? " " + tono : "");
+  }
+
+  function ponerEstadoGoogle(correo, calendarId) {
+    const conectada = !!correo;
+    $("puntoAgenda").className = "punto" + (conectada ? " si" : " no");
+    $("estadoAgenda").textContent = conectada
+      ? "Conectado: " + correo
+      : "Todavía no has conectado tu calendario.";
+    $("estadoAgendaNota").textContent = conectada
+      ? (calendarId ? "Las citas se crean en el calendario que elegiste abajo."
+                    : "Falta elegir en qué calendario se crean las citas.")
+      : "Sin esto el agente agenda igual, pero la cita no aparece en tu calendario.";
+    $("botonConectarGoogle").textContent = conectada ? "Conectar otra cuenta" : "Conectar con Google";
+    $("botonDesconectarGoogle").hidden = !conectada;
+    $("bloqueCalendario").hidden = !conectada;
   }
 
   async function cargarAgenda() {
-    // La dirección a la que hay que dar permiso. Vacía, se dice; no se enseña un cuadro de copiar
-    // que copiaría una raya.
-    const correoGoogle = window.LR_AGENTE_CONFIG?.google?.cuenta || "";
-    $("cajaCuentaGoogle").hidden = !correoGoogle;
-    $("cuentaGoogle").textContent = correoGoogle || "—";
-    $("notaCuentaGoogle").textContent = correoGoogle
-      ? ""
-      : "Escríbenos y te pasamos la dirección a la que tienes que dar permiso.";
-
     try {
-      // Si la configuración ya está cargada se reutiliza, que es una consulta menos.
-      if (!configFila) {
-        const {data, error} = await db.from("lr_suite_agenda_config").select("*").maybeSingle();
-        if (error) throw error;
-        configFila = data || null;
-      }
-      $("cfgCalendar").value = configFila?.calendar_id || "";
-      ponerEstadoAgenda(configFila?.calendar_id);
+      const [google, config] = await Promise.all([
+        db.rpc("lr_agente_mi_google"),
+        configFila
+          ? Promise.resolve({data: configFila})
+          : db.from("lr_suite_agenda_config").select("*").maybeSingle(),
+      ]);
+      if (google.error) throw google.error;
+      if (config.error) throw config.error;
+      configFila = config.data || configFila;
+
+      const fila = Array.isArray(google.data) ? google.data[0] : google.data;
+      const correo = fila?.activo ? (fila.correo || "una cuenta de Google") : "";
+      ponerEstadoGoogle(correo, configFila?.calendar_id);
+
+      // La lista de calendarios la trae la Edge Function al conectar. Si se entra a la pantalla sin
+      // haber conectado en esta sesión, se enseña el que está guardado y ya está: pedir la lista
+      // exigiría el token, y el token no baja al navegador.
+      if (correo) ponerCalendarios([], configFila?.calendar_id);
     } catch (e) {
-      $("notaAgenda").textContent = "No se pudo cargar: " + mensajeDeError(e);
-      $("notaAgenda").className = "pequeno malo";
+      notaAgenda("No se pudo cargar: " + mensajeDeError(e), "malo");
     }
   }
 
-  $("copiarCuentaGoogle").addEventListener("click", async () => {
+  function ponerCalendarios(lista, elegido) {
+    const select = $("cfgCalendar");
+    select.textContent = "";
+    const opciones = [...lista];
+    // El guardado puede no estar en la lista —si no se acaba de conectar, la lista viene vacía—,
+    // así que se añade para que el select no enseñe otro distinto al que está en uso.
+    if (elegido && !opciones.some((c) => c.id === elegido)) {
+      opciones.unshift({id: elegido, nombre: elegido, puedeEscribir: true});
+    }
+    if (!opciones.length) {
+      select.appendChild(nodo("option", null, "Vuelve a conectar para ver tus calendarios"));
+      select.disabled = true;
+      return;
+    }
+    select.disabled = false;
+    for (const c of opciones) {
+      const o = nodo("option", null, c.nombre + (c.puedeEscribir ? "" : " (sin permiso para crear)"));
+      o.value = c.id;
+      o.disabled = !c.puedeEscribir;
+      if (c.id === elegido) o.selected = true;
+      select.appendChild(o);
+    }
+  }
+
+  async function llamarGoogle(cuerpo) {
+    const r = await fetch(cfg.url + "/functions/v1/conectar-google", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer " + sesion.access_token,
+      },
+      body: JSON.stringify(cuerpo),
+    });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok || !datos.ok) throw new Error(datos.error || "No se pudo completar la conexión.");
+    return datos;
+  }
+
+  $("botonConectarGoogle").addEventListener("click", () => {
+    const clientId = window.LR_AGENTE_CONFIG?.google?.clientId;
+    if (!clientId) {
+      return notaAgenda("La conexión con Google todavía no está configurada en este sitio.", "malo");
+    }
+    // `state` no es decoración: al volver, es lo que distingue nuestra vuelta de un `?code=` que
+    // alguien le haya pegado al cliente en un enlace.
+    const estado = crypto.randomUUID();
+    try { sessionStorage.setItem("lr_google_estado", estado); } catch { /* sin almacén, se sigue */ }
+
+    const u = new URL(GOOGLE_AUTORIZA);
+    u.searchParams.set("client_id", clientId);
+    u.searchParams.set("redirect_uri", GOOGLE_VUELTA);
+    u.searchParams.set("response_type", "code");
+    u.searchParams.set("scope", GOOGLE_PERMISOS);
+    // Los dos que hacen que Google entregue el refresh token. Sin ellos, la conexión dura una hora
+    // y el agente deja de agendar sin que nadie sepa por qué.
+    u.searchParams.set("access_type", "offline");
+    u.searchParams.set("prompt", "consent");
+    u.searchParams.set("include_granted_scopes", "true");
+    u.searchParams.set("state", estado);
+    location.href = u.toString();
+  });
+
+  $("botonDesconectarGoogle").addEventListener("click", async () => {
+    if (!confirm("El agente dejará de crear las citas en tu calendario. Las que ya están no se " +
+                 "borran. ¿Seguimos?")) return;
+    $("botonDesconectarGoogle").disabled = true;
+    notaAgenda("Desconectando…");
     try {
-      await navigator.clipboard.writeText($("cuentaGoogle").textContent);
-      $("notaCuentaGoogle").textContent = "Copiada.";
-    } catch {
-      // Sin permiso de portapapeles no se puede copiar, y decir «copiado» sin haber copiado es
-      // peor que no ofrecerlo: se queda seleccionable a la vista.
-      $("notaCuentaGoogle").textContent = "Cópiala a mano: tu navegador no nos deja hacerlo.";
+      await llamarGoogle({accion: "desconectar"});
+      if (configFila) configFila.calendar_id = null;
+      ponerEstadoGoogle("", null);
+      notaAgenda("Desconectado.", "bueno");
+    } catch (e) {
+      notaAgenda(mensajeDeError(e), "malo");
+    } finally {
+      $("botonDesconectarGoogle").disabled = false;
     }
   });
+
+  // La vuelta de Google. Se mira al arrancar, con sesión ya resuelta.
+  async function recogerVueltaDeGoogle() {
+    const params = new URLSearchParams(location.search);
+    const code = params.get("code");
+    if (!code) return;
+
+    let esperado = null;
+    try { esperado = sessionStorage.getItem("lr_google_estado"); } catch { /* nada */ }
+    // La URL se limpia siempre, salga bien o mal: un `code` en la barra se queda en el historial y
+    // se reenvía al recargar.
+    history.replaceState(null, "", location.pathname + location.hash);
+    try { sessionStorage.removeItem("lr_google_estado"); } catch { /* nada */ }
+
+    if (!esperado || params.get("state") !== esperado) {
+      // No salió de aquí. Puede ser un enlace que alguien le pasó al cliente para que autorice una
+      // cuenta que no es suya; ese `code` no se canjea.
+      return;
+    }
+    if (!sesion?.access_token) return;
+
+    location.hash = "#agenda";
+    mostrarVista("agenda");
+    notaAgenda("Conectando tu calendario…");
+    try {
+      const datos = await llamarGoogle({code});
+      ponerEstadoGoogle(datos.correo || "una cuenta de Google", configFila?.calendar_id);
+      ponerCalendarios(datos.calendarios || [], configFila?.calendar_id);
+      notaAgenda(datos.calendarios?.length
+        ? "Conectado. Elige abajo en qué calendario quieres las citas."
+        : "Conectado.", "bueno");
+    } catch (e) {
+      notaAgenda(mensajeDeError(e), "malo");
+    }
+  }
 
   $("formAgenda").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!cuenta) return;
-    const id = $("cfgCalendar").value.trim();
+    const id = $("cfgCalendar").value;
+    const nota = $("notaCalendario");
     $("botonGuardarAgenda").disabled = true;
-    $("notaAgenda").textContent = "Guardando…";
-    $("notaAgenda").className = "pequeno";
+    nota.textContent = "Guardando…";
+    nota.className = "pequeno";
     try {
-      // Vacío se guarda como null, no como cadena vacía: el motor pregunta `if (config.calendar_id)`
-      // y "" ya es falso, pero null es lo que significa «no hay», y la columna lo admite.
       const campos = {calendar_id: id || null};
       if (configFila) {
         const r = await db.from("lr_suite_agenda_config").update(campos)
@@ -1063,12 +1190,12 @@
         if (r.error) throw r.error;
         configFila = r.data;
       }
-      ponerEstadoAgenda(id);
-      $("notaAgenda").textContent = "Guardado.";
-      $("notaAgenda").className = "pequeno bueno";
+      nota.textContent = "Guardado.";
+      nota.className = "pequeno bueno";
+      $("estadoAgendaNota").textContent = "Las citas se crean en el calendario que elegiste abajo.";
     } catch (e) {
-      $("notaAgenda").textContent = "No se pudo guardar: " + mensajeDeError(e);
-      $("notaAgenda").className = "pequeno malo";
+      nota.textContent = "No se pudo guardar: " + mensajeDeError(e);
+      nota.className = "pequeno malo";
     } finally {
       $("botonGuardarAgenda").disabled = false;
     }
@@ -1505,6 +1632,8 @@
       const tareas = [cargarMedidor()];
       if (cuenta.numero_conectado) tareas.push(cargarConversaciones());
       await Promise.all(tareas);
+      // Al final: necesita la sesión resuelta y la cuenta cargada, y puede cambiar de vista.
+      await recogerVueltaDeGoogle();
     }
   }
 

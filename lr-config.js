@@ -27,12 +27,14 @@ window.LR_AGENTE_CONFIG = {
     configId: "1912109973553271",
   },
 
-  // La cuenta de Google desde la que el agente crea los eventos. El cliente tiene que compartir su
-  // calendario CON esta dirección, o el identificador que escriba en Agenda no sirve de nada.
-  // No es un secreto —es una dirección a la que hay que dar permiso—, pero mientras esté vacía el
-  // panel dice que la pidan en vez de enseñar un cuadro de copiar que no copia nada.
+  // El cliente OAuth de Google con el que cada cliente autoriza SU propia cuenta. El identificador
+  // es público —viaja en la URL de cualquier consentimiento de Google y se ve en el código de la
+  // página—; el `GOOGLE_CLIENT_SECRET` vive en los secretos de Supabase y es lo único que permite
+  // canjear el código por un token.
+  // Mientras esté vacío, el botón de Agenda lo dice en vez de mandar a una pantalla de Google que
+  // devolvería un error de configuración.
   google: {
-    cuenta: "",
+    clientId: "",
   },
 };
 

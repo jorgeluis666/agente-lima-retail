@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=15">
+<link rel="stylesheet" href="estilos.css?v=16">
 </head>
 <body>
 
@@ -509,13 +509,18 @@
          Un módulo pequeño a propósito: lo único que hay que decidir aquí es a qué calendario van
          las citas que cierra el agente. Sin calendario no se rompe nada —la cita se guarda en la
          agenda y el agente la confirma igual—; lo único que no ocurre es el evento en Google. -->
+    <!-- ── Agenda ─────────────────────────────────────────────────────────
+         El cliente conecta SU cuenta de Google. Antes esto era un cuadro donde escribir a mano un
+         `…@group.calendar.google.com` y, aparte, compartir el calendario con una cuenta nuestra:
+         dos pasos manuales, y una errata en cualquiera de los dos se manifestaba como «el agente
+         no me crea las citas». -->
     <div id="vistaAgenda" class="vista vista-scroll" hidden>
       <div class="config">
         <section class="config-bloque">
           <h2>Tu Google Calendar</h2>
-          <p class="suave pequeno">Cuando alguien cierra una cita por WhatsApp, el agente la crea
-            aquí. Si lo dejas vacío, la cita se guarda igual y la ves en tus conversaciones, pero no
-            aparece en tu calendario.</p>
+          <p class="suave pequeno">Cuando alguien cierra una cita por WhatsApp, el agente la crea en
+            tu calendario, con el enlace de Meet y con el prospecto invitado. Sin conectar, la cita
+            se guarda igual y la ves en tus conversaciones; lo único que no aparece es el evento.</p>
 
           <div class="estado-wa">
             <span class="punto" id="puntoAgenda"></span>
@@ -525,33 +530,31 @@
             </div>
           </div>
 
+          <div class="fila">
+            <button type="button" class="boton primario" id="botonConectarGoogle">Conectar con Google</button>
+            <button type="button" class="boton" id="botonDesconectarGoogle" hidden>Desconectar</button>
+            <span class="pequeno" id="notaAgenda"></span>
+          </div>
+
+          <p class="suave pequeno">Te pedirá permiso para ver tu disponibilidad y crear eventos. No
+            leemos el contenido de tus reuniones, y puedes quitarnos el acceso cuando quieras desde
+            tu propia cuenta de Google.</p>
+        </section>
+
+        <!-- Solo aparece con la cuenta conectada: elegir calendario sin cuenta no es una decisión,
+             es un cuadro vacío. -->
+        <section class="config-bloque" id="bloqueCalendario" hidden>
+          <h2>¿En qué calendario?</h2>
+          <p class="suave pequeno">Solo salen aquellos en los que puedes crear eventos.</p>
           <form id="formAgenda" class="config" novalidate>
-            <label class="campo-ancho">Identificador del calendario
-              <input type="text" id="cfgCalendar" maxlength="200"
-                     placeholder="citas@tunegocio.com o algo@group.calendar.google.com">
-              <small class="suave">En Google Calendar: Configuración del calendario → Integrar
-                calendario → «ID del calendario». El tuyo personal suele ser tu propio correo.</small>
+            <label class="campo-ancho">Calendario
+              <select id="cfgCalendar"></select>
             </label>
             <div class="config-pie">
               <button type="submit" class="boton primario" id="botonGuardarAgenda">Guardar</button>
-              <span class="pequeno" id="notaAgenda"></span>
+              <span class="pequeno" id="notaCalendario"></span>
             </div>
           </form>
-        </section>
-
-        <section class="config-bloque">
-          <h2>Darle permiso a Google</h2>
-          <p class="suave pequeno">Poner el identificador no basta: Google tiene que dejar escribir
-            en ese calendario a la cuenta que usa el agente. En Google Calendar, abre la
-            configuración del calendario, baja a «Compartir con determinadas personas» y añade esa
-            dirección con permiso para <strong>hacer cambios en los eventos</strong>.</p>
-          <!-- La dirección sale de lr-config.js. Mientras esté vacía, el panel dice que la pida en
-               vez de enseñar un hueco: un cuadro de copiar que copia nada es peor que no estar. -->
-          <div class="correo-pago" id="cajaCuentaGoogle" hidden>
-            <span id="cuentaGoogle">—</span>
-            <button type="button" class="boton" id="copiarCuentaGoogle">Copiar</button>
-          </div>
-          <p class="suave pequeno" id="notaCuentaGoogle"></p>
         </section>
       </div>
     </div>
@@ -596,6 +599,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

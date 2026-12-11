@@ -19,7 +19,7 @@ import {
   type Estandares,
   type Mensaje,
 } from "./datos.ts";
-import { borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
+import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 
@@ -87,6 +87,10 @@ export type Contexto = {
   cliente: Cliente;
   conversacion: Conversacion;
   config: Config;
+  // La cuenta de Google del cliente, si conectó una. `null` es lo normal mientras no la conecte, y
+  // el asistente sigue funcionando: la cita se guarda en la agenda y se confirma igual, lo único
+  // que no ocurre es el evento en Google.
+  google?: Acceso | null;
   estandares: Estandares;
   conocimiento: Conocimiento[];
   // Afinación de criterio: respuestas pulidas por el equipo, con la regla que las explica.
@@ -602,9 +606,10 @@ async function verHuecos(ctx: Contexto, entrada: Record<string, any>) {
   let libres = (data ?? []) as { inicio: string; fin: string }[];
 
   // Lo que ya está en Google Calendar no se ofrece, aunque no venga del asistente.
-  if (ctx.config.calendar_id && libres.length) {
+  if (ctx.config.calendar_id && ctx.google && libres.length) {
     try {
       const franjas = await ocupado(
+        ctx.google!,
         new Date(libres[0].inicio),
         new Date(libres[libres.length - 1].fin),
         ctx.config.calendar_id,
@@ -776,9 +781,9 @@ async function reservarCita(ctx: Contexto, entrada: Record<string, any>) {
   }
 
   // Última comprobación contra Calendar antes de comprometer la hora.
-  if (ctx.config.calendar_id) {
+  if (ctx.config.calendar_id && ctx.google) {
     try {
-      const franjas = await ocupado(new Date(inicio), new Date(fin), ctx.config.calendar_id);
+      const franjas = await ocupado(ctx.google!, new Date(inicio), new Date(fin), ctx.config.calendar_id);
       if (pisa(inicio, fin, franjas)) return { ok: false, motivo: "ocupado" };
     } catch (error) {
       await anotarDe(ctx)("error", "calendar", "freebusy falló antes de reservar", { error: String(error) });
@@ -811,7 +816,7 @@ async function reservarCita(ctx: Contexto, entrada: Record<string, any>) {
     await anotarDe(ctx)("error", "calendar", "sin calendar_id configurado", { cita: cita.id });
   } else {
     try {
-      const evento = await crearEvento({
+      const evento = await crearEvento(ctx.google!, {
         calendarId: ctx.config.calendar_id,
         inicio,
         fin,

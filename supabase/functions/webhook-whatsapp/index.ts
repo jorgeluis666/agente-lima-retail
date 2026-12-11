@@ -46,6 +46,7 @@ import {
   leerConocimiento,
   leerCriterios,
   leerEstandares,
+  leerGoogle,
   marcarConversacion,
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
@@ -203,10 +204,11 @@ async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
     return;
   }
 
-  const [estandares, conocimiento, criterios] = await Promise.all([
+  const [estandares, conocimiento, criterios, google] = await Promise.all([
     leerEstandares(cliente),
     leerConocimiento(cliente),
     leerCriterios(cliente),
+    config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
   ]);
 
   // Prueba controlada. Con números en la lista, el asistente solo contesta a esos; a los demás
@@ -228,6 +230,7 @@ async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
     cliente,
     conversacion: { ...conversacion, nombre: entrante.nombre ?? conversacion.nombre },
     config,
+    google,
     estandares,
     conocimiento,
     criterios,

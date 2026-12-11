@@ -147,6 +147,31 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
   };
 }
 
+// La cuenta de Google que conectó el cliente, si conectó alguna. Devuelve `null` cuando no hay, y
+// eso NO es un error: el agente agenda igual, la cita se guarda y se confirma, y lo único que no
+// ocurre es el evento en Google. Un cliente sin Calendar es un cliente normal.
+//
+// El refresh token vive en `lr_agente_google`, cerrada a cualquier sesión de navegador. Aquí se lee
+// con `service_role`, que es el único que puede.
+export async function leerGoogle(cliente: Cliente): Promise<{ refreshToken: string } | null> {
+  const { data, error } = await db()
+    .from("lr_agente_google")
+    .select("refresh_token, activo")
+    .eq("tenant_id", cliente.tenantId)
+    .maybeSingle();
+
+  // Un fallo leyendo esto no puede tumbar la conversación: se anota y se sigue sin Calendar, que
+  // es exactamente lo mismo que le pasa a quien no lo ha conectado.
+  if (error) {
+    await anotar("error", "calendar", "no se pudo leer la cuenta de Google del cliente", {
+      error: error.message,
+    }, null, cliente.tenantId);
+    return null;
+  }
+  if (!data?.activo || !data?.refresh_token) return null;
+  return { refreshToken: String(data.refresh_token) };
+}
+
 export async function leerEstandares(cliente: Cliente): Promise<Estandares> {
   const { data, error } = await db()
     .from("lr_suite_agenda_estandares")
