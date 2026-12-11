@@ -34,7 +34,7 @@ window.LR_AGENTE_CONFIG = {
   // Mientras esté vacío, el botón de Agenda lo dice en vez de mandar a una pantalla de Google que
   // devolvería un error de configuración.
   google: {
-    clientId: "",
+    clientId: "287144614475-nhk044c3j8dnfa38v9c3bp3mn0u6qsre.apps.googleusercontent.com",
   },
 };
 
