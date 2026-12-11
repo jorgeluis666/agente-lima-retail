@@ -142,7 +142,12 @@
   // botón y del enlace de abajo. Así la portada se queda igual que la de LR Suite: unas pestañas
   // encima del título romperían el formato, y este producto necesita las dos cosas donde la Suite
   // solo necesita una.
-  function ponerModo(nuevo) {
+  // `limpiarAviso` existe por un fallo que costó un usuario: al crear la cuenta se mostraba
+  // «te mandamos un correo» y acto seguido se llamaba a `ponerModo("entrar")`, que lo borraba. El
+  // formulario volvía solo a «Ingresar» sin decir nada, y desde fuera eso es «le doy a crear y me
+  // devuelve acá». No se arregla cambiando el orden de dos líneas: así el siguiente que las
+  // reordene lo rompe otra vez sin enterarse.
+  function ponerModo(nuevo, limpiarAviso = true) {
     modo = nuevo;
     const entrar = modo === "entrar";
     $("botonAuth").textContent = entrar ? "Ingresar" : "Crear cuenta";
@@ -151,7 +156,7 @@
     $("ayudaClave").hidden = entrar;
     $("olvide").hidden = !entrar;
     ponerOjo(false);
-    avisar("");
+    if (limpiarAviso) avisar("");
   }
 
   $("enlaceModo").addEventListener("click", (ev) => {
@@ -221,8 +226,14 @@
         const {data, error} = await db.auth.signUp({email: correo, password: clave});
         if (error) throw error;
         if (!data.session) {
-          avisar("Te mandamos un correo para confirmar la cuenta. Ábrelo y vuelve a entrar.", "bueno");
-          ponerModo("entrar");
+          // Se vacía la contraseña: el formulario cambia a «Ingresar» y dejarla escrita hace que
+          // parezca que no pasó nada. Y el correo va en el mensaje porque el error más común aquí
+          // es una errata al escribirlo, y así se ve antes de ponerse a esperar un correo que no
+          // va a llegar.
+          $("clave").value = "";
+          ponerModo("entrar", false);
+          avisar("Cuenta creada. Te mandamos un correo a " + correo +
+                 " para confirmarla: ábrelo y vuelve a entrar aquí.", "bueno");
         }
       }
     } catch (e) {

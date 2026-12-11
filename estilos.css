@@ -184,6 +184,15 @@ a { color: var(--azul); }
 
 .gate-aviso { min-height: 18px; margin: 12px 0 0; font-size: 12px; color: #dc2626; }
 .gate-aviso.bueno { color: var(--verde); }
+/* La confirmación del alta es el mensaje más importante de la portada: es lo único que dice que
+   hay que ir al correo. Como una línea de doce píxeles pasa desapercibida —y pasó—, cuando dice
+   algo se dibuja como un bloque. `:not(:empty)` para que el hueco vacío no deje una caja flotando,
+   porque el elemento está siempre ahí para que la página no dé un salto. */
+.gate-aviso.bueno:not(:empty) {
+  margin-top: 14px; padding: 10px 12px;
+  border: 1px solid #bbf7d0; border-radius: 8px; background: #f0fdf4;
+  font-size: 13px; line-height: 1.45; text-align: left;
+}
 .gate-pie { margin: 16px 0 0; text-align: center; font-size: 13px; color: var(--gate-suave); }
 .gate-pie a { color: inherit; }
 .gate-ayuda { margin: 8px 0 0; font-size: 12px; color: var(--gate-suave); text-align: center; }
