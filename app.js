@@ -378,20 +378,130 @@
     }
   });
 
-  $("botonConectar").addEventListener("click", () => {
+  // ── Conectar el número: Embedded Signup de Meta ─────────────────────────
+  //
+  // Tres piezas, y las tres tienen que encajar o no hay número conectado:
+  //
+  //   1. El SDK de Facebook, que se carga cuando alguien pulsa y no antes: es un script de otro
+  //      dominio y no hay razón para pedírselo a quien solo viene a leer su bandeja.
+  //   2. `FB.login` con el `config_id`, que abre la ventana donde el cliente entra con SU cuenta.
+  //      Devuelve un `code` de un solo uso. Aquí no se canjea: hacerlo exigiría el secreto de la
+  //      app en el navegador, y en el navegador no hay secretos.
+  //   3. Un `message` que Meta manda aparte con el `phone_number_id` y el `waba_id`. No viene en la
+  //      respuesta del login, así que hay que estar escuchando ANTES de abrir la ventana.
+
+  const META_VERSION = "v21.0";
+  let sdkPedido = null;
+  let datosDelAlta = null;   // lo que llega por `message`, que no viene en la respuesta del login
+
+  function cargarSdkDeMeta(appId) {
+    if (sdkPedido) return sdkPedido;
+    sdkPedido = new Promise((resolver, rechazar) => {
+      const s = document.createElement("script");
+      s.src = "https://connect.facebook.net/en_US/sdk.js";
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.onload = () => {
+        window.FB.init({appId, autoLogAppEvents: true, xfbml: false, version: META_VERSION});
+        resolver(window.FB);
+      };
+      // Un bloqueador de rastreadores se come este script sin decir nada, y entonces el botón se
+      // queda pensando para siempre. Mejor decirlo.
+      s.onerror = () => rechazar(new Error("bloqueado"));
+      document.head.appendChild(s);
+    });
+    return sdkPedido;
+  }
+
+  window.addEventListener("message", (ev) => {
+    if (!/^https:\/\/(www\.)?facebook\.com$/.test(ev.origin)) return;
+    try {
+      const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
+      if (d.event === "FINISH" || d.event === "FINISH_ONLY_WABA") {
+        datosDelAlta = {
+          phone_number_id: d.data?.phone_number_id || "",
+          waba_id: d.data?.waba_id || "",
+        };
+      }
+    } catch { /* un mensaje que no es nuestro; no es un error */ }
+  });
+
+  function notaConectar(texto, tono) {
+    for (const id of ["notaConectar"]) {
+      const n = $(id);
+      n.textContent = texto;
+      n.className = tono === "malo" ? "aviso malo" : "suave pequeno";
+    }
+    // La tarjeta de Configuración dice lo mismo, para que no haya que adivinar en cuál de las dos
+    // pasó algo.
+    $("estadoWhatsAppNota").textContent = texto || $("estadoWhatsAppNota").textContent;
+  }
+
+  async function conectarNumero() {
     const meta = window.LR_AGENTE_CONFIG?.meta;
     if (!meta?.appId || !meta?.configId) {
       // Decirlo en vez de abrir una ventana de Meta que no existe. Un botón que promete una
       // pantalla y no la da deja a la persona pensando que el fallo es suyo.
-      $("notaConectar").textContent =
-        "La conexión con Meta todavía no está configurada en este sitio.";
-      $("notaConectar").className = "aviso malo";
-      return;
+      return notaConectar("La conexión con Meta todavía no está configurada en este sitio.", "malo");
     }
-    // Aquí entra Embedded Signup cuando la app de Meta esté aprobada: FB.login con el configId.
-    $("notaConectar").textContent = "Abriendo la ventana de Meta…";
-    $("notaConectar").className = "suave pequeno";
-  });
+    if (!sesion?.access_token) return notaConectar("Entra de nuevo.", "malo");
+
+    $("botonConectar").disabled = true;
+    $("botonConectarConfig").disabled = true;
+    notaConectar("Abriendo la ventana de Meta…");
+    datosDelAlta = null;
+
+    try {
+      const FB = await cargarSdkDeMeta(meta.appId);
+
+      const respuesta = await new Promise((resolver) => {
+        FB.login(resolver, {
+          config_id: meta.configId,
+          response_type: "code",
+          override_default_response_type: true,
+          extras: {setup: {}, featureType: "", sessionInfoVersion: "3"},
+        });
+      });
+
+      const code = respuesta?.authResponse?.code;
+      if (!code) {
+        // Cancelar no es un fallo: es alguien que cerró la ventana. No se le riñe por eso.
+        return notaConectar("No se completó la conexión. Puedes intentarlo cuando quieras.");
+      }
+      if (!datosDelAlta?.phone_number_id || !datosDelAlta?.waba_id) {
+        return notaConectar(
+          "Meta no nos dijo qué número elegiste. Vuelve a intentarlo y llega hasta el final.", "malo");
+      }
+
+      notaConectar("Conectando tu número…");
+      const r = await fetch(cfg.url + "/functions/v1/conectar-whatsapp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: "Bearer " + sesion.access_token,
+        },
+        body: JSON.stringify({code, ...datosDelAlta}),
+      });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok || !cuerpo.ok) throw new Error(cuerpo.error || "No se pudo conectar el número.");
+
+      notaConectar(cuerpo.aviso || "Listo: tu número está conectado.");
+      // Se vuelve a leer la cuenta en vez de dar por hecho que ya está: lo que manda es la base.
+      await enrutar();
+    } catch (e) {
+      notaConectar(
+        e.message === "bloqueado"
+          ? "No se pudo cargar la ventana de Meta. Suele ser un bloqueador de anuncios: desactívalo para este sitio."
+          : mensajeDeError(e),
+        "malo");
+    } finally {
+      $("botonConectar").disabled = false;
+      ponerEstadoWhatsApp(cuenta);
+    }
+  }
+
+  $("botonConectar").addEventListener("click", conectarNumero);
 
   // Qué paso toca. El plan manda: sin plan activo no se conecta ningún número, porque el número es
   // justo donde empieza a correr el gasto.

@@ -18,7 +18,10 @@ name: Desplegar funciones de Supabase
 #   MP_ACCESS_TOKEN       el token de producción de Mercado Pago
 #   MP_WEBHOOK_SECRET     la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
 #   ANTHROPIC_API_KEY     para el asistente
-#   META_APP_SECRET       con el que se comprueba la firma de Meta en cada aviso
+#   META_APP_SECRET       con el que se comprueba la firma de Meta en cada aviso, y con el que
+#                         conectar-whatsapp canjea el `code` del alta por el token del cliente
+#   META_APP_ID           el identificador de la app de Meta. Es público —va también en
+#                         lr-config.js—, pero el canje lo exige junto al secreto
 #   WHATSAPP_VERIFY_TOKEN el que se escribe al dar de alta el webhook en Meta
 #   GEMINI_API_KEY        opcional: sin él las notas de voz se derivan al equipo sin transcribir
 #
@@ -39,7 +42,8 @@ on:
           - todas
           - webhook-mercadopago
           - verificar-suscripcion
-          - whatsapp
+          - webhook-whatsapp
+          - conectar-whatsapp
 
 permissions:
   contents: read
@@ -71,7 +75,7 @@ jobs:
       # Y las del motor, que vigilan que ninguna llamada se deje el cliente por el camino: ese
       # fallo no da error, solo guarda en la cuenta de otro.
       - name: Pruebas
-        run: node --test tests/firma-mercadopago.test.mjs tests/motor-multicliente.test.mjs
+        run: node --test tests/firma-mercadopago.test.mjs tests/motor-multicliente.test.mjs tests/conectar-whatsapp.test.mjs
 
       - name: Deno
         uses: denoland/setup-deno@v2
@@ -86,7 +90,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check whatsapp/index.ts webhook-mercadopago/index.ts verificar-suscripcion/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts
 
       - name: Comprobar el token
         env:
@@ -115,7 +119,7 @@ jobs:
         #   verificar-suscripcion  CON verificación de JWT. La llama el navegador de un cliente que
         #                        ya entró, y el JWT es justamente lo que dice quién es. Desplegarla
         #                        con --no-verify-jwt la dejaría abierta a cualquiera.
-        #   whatsapp             --no-verify-jwt. La llama Meta, igual que el webhook de pagos. Su
+        #   webhook-whatsapp     --no-verify-jwt. La llama Meta, igual que el webhook de pagos. Su
         #                        autenticidad se comprueba con la firma del App Secret.
         #
         # --remote sustituye a --project-ref, que la CLI v3 deprecó. --yes porque en un runner no
@@ -123,12 +127,14 @@ jobs:
         run: |
           desplegar_webhook() { supabase functions deploy webhook-mercadopago --remote="$REF" --yes --no-verify-jwt; }
           desplegar_verificar() { supabase functions deploy verificar-suscripcion --remote="$REF" --yes; }
-          desplegar_whatsapp() { supabase functions deploy whatsapp --remote="$REF" --yes --no-verify-jwt; }
+          desplegar_whatsapp() { supabase functions deploy webhook-whatsapp --remote="$REF" --yes --no-verify-jwt; }
+          desplegar_conectar() { supabase functions deploy conectar-whatsapp --remote="$REF" --yes; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
             verificar-suscripcion) desplegar_verificar ;;
-            whatsapp)              desplegar_whatsapp ;;
-            *)                     desplegar_webhook; desplegar_verificar; desplegar_whatsapp ;;
+            webhook-whatsapp)      desplegar_whatsapp ;;
+            conectar-whatsapp)     desplegar_conectar ;;
+            *)                     desplegar_webhook; desplegar_verificar; desplegar_whatsapp; desplegar_conectar ;;
           esac
 
       - name: Comprobar que responden
@@ -152,10 +158,11 @@ jobs:
             case "$1:$codigo" in
               webhook-mercadopago:200|webhook-mercadopago:401) ;;
               verificar-suscripcion:401) ;;
+              conectar-whatsapp:401) ;;
               # El motor contesta 403 a un POST sin la firma de Meta, que es lo correcto. Un 200
               # aquí querría decir que está aceptando cualquier cosa que le llegue.
-              whatsapp:403) ;;
-              whatsapp:200) echo "Acepta un aviso sin firma de Meta: revisa META_APP_SECRET."; return 1 ;;
+              webhook-whatsapp:403) ;;
+              webhook-whatsapp:200) echo "Acepta un aviso sin firma de Meta: revisa META_APP_SECRET."; return 1 ;;
               *:404) echo "No quedó publicada."; return 1 ;;
               *:500) echo "Publicada, pero le faltan secretos en Supabase → Edge Functions → Secrets."; return 1 ;;
               verificar-suscripcion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -165,6 +172,7 @@ jobs:
           case "$ELEGIDA" in
             webhook-mercadopago)   mirar webhook-mercadopago ;;
             verificar-suscripcion) mirar verificar-suscripcion ;;
-            whatsapp)              mirar whatsapp ;;
-            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion && mirar whatsapp ;;
+            webhook-whatsapp)      mirar webhook-whatsapp ;;
+            conectar-whatsapp)     mirar conectar-whatsapp ;;
+            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp ;;
           esac

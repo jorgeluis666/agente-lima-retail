@@ -17,9 +17,14 @@ window.LR_AGENTE_CONFIG = {
   // Embedded Signup de Meta. Mientras estén vacíos, el botón de conectar el número lo dice en vez
   // de abrir una ventana que no existe: prometer una pantalla de Meta que no va a aparecer es la
   // peor primera impresión que puede dar el producto.
+  //
+  // Los dos son públicos y van aquí a propósito: el identificador de la app viaja en la URL de
+  // cualquier login de Facebook y el de la configuración se ve en el código de la página. Lo que no
+  // está aquí ni puede estarlo es `META_APP_SECRET`, que vive en los secretos de Supabase y es lo
+  // único que permite canjear el `code` por un token.
   meta: {
-    appId: "",
-    configId: "",
+    appId: "3806828459457916",
+    configId: "1912109973553271",
   },
 };
 

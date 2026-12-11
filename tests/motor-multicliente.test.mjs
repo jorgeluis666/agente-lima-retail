@@ -18,7 +18,7 @@ const leer = (ruta) => readFileSync(aqui(ruta), 'utf8');
 const COMPARTIDOS = readdirSync(aqui('../supabase/functions/_shared'))
   .filter((n) => n.endsWith('.ts'))
   .map((n) => [n, leer(`../supabase/functions/_shared/${n}`)]);
-const MOTOR = leer('../supabase/functions/whatsapp/index.ts');
+const MOTOR = leer('../supabase/functions/webhook-whatsapp/index.ts');
 const TODO = [...COMPARTIDOS, ['whatsapp/index.ts', MOTOR]];
 
 test('las RPC de la agenda llevan su cliente', () => {
