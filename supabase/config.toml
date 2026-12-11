@@ -19,3 +19,9 @@ verify_jwt = true
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]
 verify_jwt = false
+
+# La llama Supabase Auth cada vez que hay que mandar un correo, y no lleva JWT: se autentica con la
+# firma de SEND_EMAIL_HOOK_SECRET, que la propia función comprueba antes de mirar nada más. Con el
+# JWT activo el gancho se rompe entero y nadie recibe ni la confirmación de su cuenta.
+[functions.send-auth-email]
+verify_jwt = false
