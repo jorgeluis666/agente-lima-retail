@@ -255,8 +255,12 @@
     // registrarse. No es un fallo de quien lo intenta, así que no se le puede dejar un mensaje en
     // inglés que parezca culpa suya.
     if (/rate limit|too many requests/i.test(m)) {
-      return "Ahora mismo no podemos mandar el correo de confirmación (límite de envíos). " +
-             "Inténtalo en un rato o avísanos.";
+      // «En un rato» no dice nada y deja a alguien reintentando cada dos minutos. El servicio de
+      // correo que Supabase trae de serie admite 2 envíos por hora en TODO el proyecto, así que la
+      // espera es esa y conviene decirla. Cuando haya un SMTP propio, este mensaje sobra.
+      return "Ahora mismo no podemos mandar el correo de confirmación: el servicio de correo " +
+             "admite pocos envíos por hora y se agotaron. Vuelve a intentarlo dentro de una hora, " +
+             "o escríbenos y te creamos la cuenta nosotros. Tu cuenta NO quedó creada.";
     }
     return m;
   }
