@@ -150,12 +150,44 @@
     $("clave").autocomplete = entrar ? "current-password" : "new-password";
     $("ayudaClave").hidden = entrar;
     $("olvide").hidden = !entrar;
+    ponerOjo(false);
     avisar("");
   }
 
   $("enlaceModo").addEventListener("click", (ev) => {
     ev.preventDefault();
     ponerModo(modo === "entrar" ? "crear" : "entrar");
+  });
+
+  // Ver lo que se está escribiendo. Sirve para las dos cosas que pasan aquí: comprobar una
+  // contraseña larga antes de pulsar, y al crear la cuenta, escribirla bien a la primera —que es
+  // justo donde no hay campo de confirmación y un error se descubre al día siguiente—.
+  function ponerOjo(mostrar) {
+    const campo = $("clave");
+    const boton = $("verClave");
+    campo.type = mostrar ? "text" : "password";
+    $("ojoAbierto").hidden = mostrar;
+    $("ojoCerrado").hidden = !mostrar;
+
+    const etiqueta = mostrar ? "Ocultar la contraseña" : "Mostrar la contraseña";
+    boton.setAttribute("aria-pressed", String(mostrar));
+    boton.setAttribute("aria-label", etiqueta);
+    boton.title = etiqueta;
+  }
+
+  $("verClave").addEventListener("click", () => {
+    const campo = $("clave");
+    // Cambiar el `type` manda el cursor al final en casi todos los navegadores, y eso se nota
+    // cuando alguien está corrigiendo una letra en medio. Se guarda y se devuelve.
+    // `selectionStart` es null en un campo de contraseña en algunos navegadores, de ahí la guarda.
+    const donde = typeof campo.selectionStart === "number" ? campo.selectionStart : null;
+
+    ponerOjo(campo.type === "password");
+
+    campo.focus();
+    if (donde !== null) {
+      try { campo.setSelectionRange(donde, donde); } catch { /* el navegador no lo permite */ }
+    }
   });
 
   $("formAuth").addEventListener("submit", async (ev) => {

@@ -155,6 +155,23 @@ a { color: var(--azul); }
   transition: border-color .15s;
 }
 .gate-form input::placeholder { color: var(--gate-suave); }
+
+/* El ojo de la contraseña. Va dentro del cuadro, no al lado, para que el formulario siga siendo una
+   columna de cuadros iguales: un botón suelto a la derecha rompería la rejilla de la portada. */
+.gate-campo { position: relative; }
+/* Sitio para el ojo, o el texto pasaría por debajo con una contraseña larga. */
+.gate-campo input { padding-right: 46px; }
+/* Dos clases, no una: `.gate-form button` es el botón azul de enviar y es más específico que
+   `.gate-ojo` a secas, así que ganaría él y esto saldría como un segundo botón de ingresar. */
+.gate-form .gate-ojo {
+  position: absolute; top: 50%; right: 7px; transform: translateY(-50%);
+  width: auto; padding: 6px; border-radius: 6px;
+  background: none; color: var(--gate-suave);
+  display: flex; align-items: center;
+}
+.gate-form .gate-ojo:hover { background: rgba(6, 19, 43, .07); color: var(--gate-tinta); }
+.gate-form .gate-ojo:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+.gate-ojo svg { width: 19px; height: 19px; display: block; }
 .gate-form input:focus { border-color: var(--azul); }
 .gate-form button {
   width: 100%; padding: 12px; border: 0; border-radius: 8px;
