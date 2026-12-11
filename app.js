@@ -82,7 +82,15 @@
 
   function avisarAlmacenBloqueado() {
     const n = $("avisoAlmacen");
-    if (n) n.hidden = false;
+    if (!n) return;
+    n.hidden = false;
+    // La franja es `position: fixed` y se pone encima de todo, así que tapaba el título de la
+    // bandeja y el botón de actualizar. Se le hace sitio empujando la página hacia abajo, y la
+    // altura se mide en vez de escribirla: con la pantalla estrecha el texto ocupa dos líneas y un
+    // valor fijo volvería a tapar justo lo mismo.
+    const hacerSitio = () => { document.body.style.paddingTop = n.offsetHeight + "px"; };
+    hacerSitio();
+    window.addEventListener("resize", hacerSitio);
   }
 
   const db = window.supabase.createClient(cfg.url, cfg.anonKey, {
@@ -392,6 +400,12 @@
     const conNumero = !!(c && c.numero_conectado);
 
     $("activacion").hidden = planActivo && conNumero;
+
+    // Mientras falte el plan o el número no puede entrar ni un mensaje, así que la bandeja no está
+    // vacía: está de adorno. Y con los filtros puestos encima parece que algo se está filtrando.
+    // Se esconde entera, y lo que queda en pantalla son los dos pasos que sí hay que dar.
+    $("bandeja").hidden = !(planActivo && conNumero);
+    ponerBotonActualizar();
     $("pasoPlan").hidden = planActivo;
     $("pasoPlan").dataset.estado = planActivo ? "hecho" : "ahora";
     $("pasoNumero").dataset.estado = planActivo ? "ahora" : "espera";
@@ -412,6 +426,16 @@
   // ── Las dos vistas ──────────────────────────────────────────────────────
   // El `hidden` lo gobierna una sola función, igual que con las tres pantallas: dos sitios que
   // esconden cosas acaban dejando las dos visibles a la vez, y eso ya pasó una vez.
+  let vistaActual = "conversaciones";
+
+  // La vista y el estado de la cuenta deciden los dos, así que deciden en el mismo sitio. Repartir
+  // esto entre `mostrarVista` y `ponerActivacion` es como se acaba con un botón de actualizar
+  // encima de una bandeja escondida.
+  function ponerBotonActualizar() {
+    const listo = !!(cuenta && cuenta.planAlDia && cuenta.numero_conectado);
+    $("botonActualizar").hidden = vistaActual === "configuracion" || !listo;
+  }
+
   function mostrarVista(cual) {
     const esConfig = cual === "configuracion";
     $("vistaConversaciones").hidden = esConfig;
@@ -421,7 +445,8 @@
     }
     $("tituloBandeja").textContent = esConfig ? "Configuración" : "Bandeja de entrada";
     $("resumenBandeja").hidden = esConfig;
-    $("botonActualizar").hidden = esConfig;
+    vistaActual = cual;
+    ponerBotonActualizar();
     // Se pide una sola vez por sesión. Si hiciera falta recargarla, se recarga al guardar.
     if (esConfig && !configCargada) cargarConfig();
   }
@@ -1102,7 +1127,11 @@
     // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
     // para que la base devuelva cero filas por política. Con el medidor igual: sin cuenta no hay
     // ciclo que medir.
-    if (cuenta) await Promise.all([cargarConversaciones(), cargarMedidor()]);
+    if (cuenta) {
+      const tareas = [cargarMedidor()];
+      if (cuenta.numero_conectado) tareas.push(cargarConversaciones());
+      await Promise.all(tareas);
+    }
   }
 
   // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es
