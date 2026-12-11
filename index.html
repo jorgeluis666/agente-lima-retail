@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=10">
+<link rel="stylesheet" href="estilos.css?v=11">
 </head>
 <body>
 
@@ -404,7 +404,11 @@
         </div>
         <div class="fila">
           <button type="button" class="boton" id="botonConectarConfig" disabled>Conectar con Meta</button>
+          <!-- Se ve solo cuando hay algo que desconectar. Un botón de deshacer siempre visible
+               invita a pulsarlo por curiosidad, y aquí deshacer es dejar al negocio sin agente. -->
+          <button type="button" class="boton" id="botonDesconectar" hidden>Desconectar</button>
         </div>
+        <p class="suave pequeno" id="notaDesconectar"></p>
       </section>
     </div>
   </main>
@@ -412,6 +416,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

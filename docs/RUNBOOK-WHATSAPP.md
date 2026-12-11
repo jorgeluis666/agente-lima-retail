@@ -195,3 +195,89 @@ Ha pasado una vez. El token deja mandar mensajes en nombre del cliente, así que
    ```
 
    Tiene que dar **0**.
+
+---
+
+## 7. Embedded Signup: que el cliente se conecte solo
+
+Lo de la sección 4 es el alta a mano. Esto es lo que la sustituye: el cliente pulsa un botón en
+`agente.limaretail.com` → Configuración → WhatsApp, entra en una ventana de Meta con **su** cuenta,
+elige su número, y queda conectado. Nadie del equipo toca SQL ni ve su token.
+
+### Qué hay que tener configurado en Meta Developers
+
+1. En la app → **WhatsApp → Configuración (Embedded Signup)**, crear una **configuración de
+   registro incrustado**. Lo que devuelve es un identificador largo: ese es el
+   `META_EMBEDDED_CONFIG_ID`.
+2. En **Configuración de la app → Básica → Dominios de la app**, añadir `agente.limaretail.com`.
+3. En **Inicio de sesión con Facebook → Configuración**, añadir
+   `https://agente.limaretail.com/` a los **URI de redireccionamiento de OAuth válidos** y dejar
+   activado *Inicio de sesión con el SDK de JavaScript*.
+4. **Acceso avanzado** para `whatsapp_business_management` y `whatsapp_business_messaging`. Hasta
+   que Meta lo apruebe, el botón **solo funciona para administradores y testers de la app**. Para
+   un cliente cualquiera, no. Es la diferencia entre «no funciona» y «todavía no está aprobado», y
+   desde el navegador se ven igual.
+
+### Dónde va cada identificador
+
+| Valor | Dónde se escribe | ¿Es secreto? |
+|---|---|---|
+| App ID | `lr-config.js` → `meta.appId`, y el secreto `META_APP_ID` | No |
+| Config ID del registro incrustado | `lr-config.js` → `meta.configId` | No |
+| App Secret | Solo el secreto `META_APP_SECRET` de Supabase | **Sí** |
+
+Los dos primeros viajan en la URL de cualquier login de Facebook y se leen en el código de la
+página: están en el repositorio a propósito. El tercero es lo único que permite canjear el `code`
+por un token, y por eso no sale de Supabase.
+
+### Qué pasa cuando el cliente pulsa
+
+1. El panel carga `https://connect.facebook.net/en_US/sdk.js` —al pulsar, no antes— y lo inicializa
+   con el App ID y `v21.0`.
+2. `FB.login` con el `config_id`, `response_type: "code"` y `override_default_response_type: true`.
+   Devuelve un `code` de un solo uso.
+3. En paralelo, Meta manda un `message` al panel con el `phone_number_id` y el `waba_id`. **No
+   viene en la respuesta del login**, así que el panel escucha antes de abrir la ventana, y filtra
+   por origen: `www.facebook.com`, `web.facebook.com` o `facebook.com`.
+4. El panel llama a la Edge Function `conectar-whatsapp` con el JWT de la sesión y
+   `{code, phone_number_id, waba_id, pin?}`. El `pin` solo hace falta si el número tiene
+   verificación en dos pasos; si no, vale `000000`.
+5. La función, que es la única que tiene el App Secret:
+   - saca el cliente del JWT, nunca del cuerpo;
+   - comprueba el plan;
+   - canjea el `code`;
+   - **pregunta a Meta por los números de esa WABA y comprueba que el elegido está** — sin esto,
+     alguien podría reclamar el número de otro cliente, porque el motor enruta por
+     `phone_number_id`;
+   - suscribe la app a la WABA;
+   - escribe en `lr_agente_numeros` y marca `numero_conectado`;
+   - da de alta el número en Cloud API.
+
+**No se escribe nada hasta que el canje y la suscripción han salido bien.** Una fila con
+`phone_number_id` y sin token deja al motor descartando los mensajes de ese cliente en silencio.
+
+La respuesta al navegador es `{ok, numero, verified_name, phone_number_id}`. **El token no sale
+nunca**, ni en la respuesta ni en la bitácora.
+
+### Desconectar
+
+El mismo endpoint con `{accion: "desconectar"}`: le dice a Meta que deje de mandar mensajes de esa
+WABA, **borra el token** de la fila y pone `numero_conectado = false`. Se puede hacer aunque el plan
+esté vencido: atar la salida al pago es de las cosas que hacen que un cliente no vuelva.
+
+### El número que ve el cliente
+
+Sale de la función `lr_agente_mi_numero()`, no de la tabla. `lr_agente_numeros` sigue cerrada a
+cualquier sesión de navegador, porque ahí está el token; la función devuelve el número, la WABA y la
+fecha, y nada más.
+
+### Si el botón no hace nada
+
+| Qué se ve | Qué es |
+|---|---|
+| «La conexión con Meta todavía no está configurada» | Falta `meta.appId` o `meta.configId` en `lr-config.js` |
+| «No se pudo cargar la ventana de Meta» | Un bloqueador se comió `connect.facebook.net`, o la CSP no lo permite |
+| La ventana abre y al cerrar no pasa nada | El cliente no llegó al final: sin `FINISH` no hay `phone_number_id` |
+| «La conexión con Meta no está configurada. Avísanos» | Falta el secreto `META_APP_ID` o `META_APP_SECRET` en Supabase |
+| «Ese número ya está conectado a otra cuenta» | Literal. Hay que soltarlo de la otra cuenta primero |
+| Error de Meta sobre permisos | Acceso avanzado sin aprobar, y quien pulsó no es tester de la app |

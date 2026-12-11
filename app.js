@@ -414,7 +414,8 @@
   }
 
   window.addEventListener("message", (ev) => {
-    if (!/^https:\/\/(www\.)?facebook\.com$/.test(ev.origin)) return;
+    if (!/^https:\/\/(www|web)\.facebook\.com$/.test(ev.origin) &&
+        ev.origin !== "https://facebook.com") return;
     try {
       const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
       if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
@@ -944,12 +945,57 @@
     $("estadoWhatsAppNota").textContent = conectado
       ? "Los mensajes de WhatsApp los pagas tú a Meta, con tu propia cuenta."
       : "Se conecta en una ventana de Meta, con tu cuenta: no vemos tu contraseña.";
-    $("botonConectarConfig").disabled = !planActivo || conectado;
+    // Conectado, el botón dice «Conectar otro número»: reconectar es el mismo camino, y un botón
+    // apagado sin explicación deja a quien cambió de número sin saber qué hacer.
+    $("botonConectarConfig").textContent = conectado ? "Conectar otro número" : "Conectar con Meta";
+    $("botonConectarConfig").disabled = !planActivo;
+    $("botonDesconectar").hidden = !conectado;
+    if (conectado) cargarNumeroConectado();
+  }
+
+  // El número sale de `lr_agente_mi_numero()`, no de la tabla: `lr_agente_numeros` guarda el token
+  // y está cerrada a cualquier sesión de navegador. La función devuelve el número y nada más.
+  async function cargarNumeroConectado() {
+    const {data, error} = await db.rpc("lr_agente_mi_numero");
+    const fila = Array.isArray(data) ? data[0] : data;
+    if (error || !fila?.numero) return;
+    $("estadoWhatsApp").textContent = "Conectado: " + fila.numero;
   }
 
   // El mismo camino que el botón del paso 2, para que no haya dos formas distintas de conectar un
   // número que luego se comporten distinto.
   $("botonConectarConfig").addEventListener("click", () => $("botonConectar").click());
+
+  $("botonDesconectar").addEventListener("click", async () => {
+    // Se pregunta porque esto apaga el agente del negocio: deja de contestar a todo el mundo, y
+    // volver atrás es rehacer la conexión en Meta. No es un botón del que se vuelva solo.
+    if (!confirm("Tu agente dejará de recibir y contestar mensajes de WhatsApp. " +
+                 "Para volver a activarlo tendrás que conectar el número otra vez. ¿Seguimos?")) return;
+    if (!sesion?.access_token) return;
+
+    $("botonDesconectar").disabled = true;
+    $("notaDesconectar").textContent = "Desconectando…";
+    $("notaDesconectar").className = "suave pequeno";
+    try {
+      const r = await fetch(cfg.url + "/functions/v1/conectar-whatsapp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: "Bearer " + sesion.access_token,
+        },
+        body: JSON.stringify({accion: "desconectar"}),
+      });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok || !cuerpo.ok) throw new Error(cuerpo.error || "No se pudo desconectar.");
+      $("notaDesconectar").textContent = "Desconectado.";
+      await enrutar();
+    } catch (e) {
+      $("notaDesconectar").textContent = mensajeDeError(e);
+      $("notaDesconectar").className = "aviso malo";
+    } finally {
+      $("botonDesconectar").disabled = false;
+    }
+  });
 
   // ── De quién es esta sesión ─────────────────────────────────────────────
 

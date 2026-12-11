@@ -46,8 +46,10 @@ test('no se escribe nada hasta que Meta ha confirmado', () => {
 test('el número que se guarda es uno que Meta dice que es suyo', () => {
   // Sin esto, alguien podría reclamar el phone_number_id de otro cliente. Y como el motor enruta
   // por ese identificador, se quedaría con sus conversaciones.
-  assert.match(FUNCION, /\/phone_numbers\?fields=/,
+  assert.match(FUNCION, /\/phone_numbers`/,
     'se le piden a Meta los números de esa WABA');
+  assert.match(FUNCION, /\?fields=id,display_phone_number/,
+    'con el id, que es por lo que se comprueba, y el número para enseñarlo');
   assert.match(FUNCION, /lista\.find\(\(n\) => String\(n\.id\) === phoneNumberId\)/,
     'el número elegido tiene que estar en la lista que devuelve Meta');
   assert.match(FUNCION, /yaEsta\.tenant_id !== tenantId/,
@@ -107,4 +109,50 @@ test('los dos identificadores de Meta están puestos y son los públicos', () =>
     assert.doesNotMatch(linea, /sb_secret_|service_role|secret/i,
       `esta línea de lr-config.js asigna algo que parece un secreto: ${linea.trim()}`);
   }
+});
+
+// ── Lo que se añadió al hacerlo autoservicio del todo ──────────────────────
+
+const SQL_NUMERO = leer('../supabase/sql/70-numero.sql');
+
+test('la ventana que enseña el número no enseña el token', () => {
+  // `lr_agente_numeros` está cerrada a cualquier sesión de navegador porque ahí vive el token. La
+  // función es la única rendija, así que lo que devuelve se mira con lupa.
+  const devuelve = SQL_NUMERO.match(/returns table \(([^)]*)\)/s)[1];
+  assert.doesNotMatch(devuelve, /token/i, 'la lista de columnas que devuelve no incluye el token');
+  // Sin los comentarios: uno de ellos habla del token justo para advertir de esto, y la prueba
+  // tiene que mirar el SQL que se ejecuta, no lo que está escrito al lado.
+  const cuerpo = SQL_NUMERO.match(/\$mio\$(.*?)\$mio\$/s)[1]
+    .split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+  assert.doesNotMatch(cuerpo, /\btoken\b/, 'y tampoco lo selecciona');
+  assert.match(cuerpo, /lr_agente_mis_tenants\(\)/, 'filtra por las cuentas de quien llama');
+  assert.match(SQL_NUMERO, /revoke all on function public\.lr_agente_mi_numero\(\) from public, anon/,
+    'anon no puede llamarla');
+});
+
+test('desconectar borra el token y no espera a que el plan esté al día', () => {
+  const desconectar = FUNCION.indexOf('accion === "desconectar"');
+  const plan = FUNCION.indexOf('Activa tu plan antes de conectar');
+  assert.ok(desconectar > 0 && plan > 0, 'las dos ramas están');
+  assert.ok(desconectar < plan,
+    'se puede soltar el número sin plan: atar la salida al pago es como se pierde a un cliente');
+
+  const rama = FUNCION.slice(desconectar, plan);
+  assert.match(rama, /token: null/, 'el token se borra, no se guarda «por si acaso»');
+  assert.match(rama, /numero_conectado: false/, 'y la cuenta deja de constar como conectada');
+  assert.match(rama, /method: "DELETE"/, 'se le avisa a Meta que deje de mandar mensajes');
+});
+
+test('el pin del cliente llega a Meta', () => {
+  // Si el número tiene verificación en dos pasos, 000000 no sirve y el alta falla sin decir por qué.
+  assert.match(FUNCION, /const pin = String\(cuerpo\.pin \?\? ""\)\.trim\(\) \|\| "000000"/,
+    'se acepta el pin del cliente y 000000 es solo el respaldo');
+  assert.match(FUNCION, /messaging_product: "whatsapp", pin\b/,
+    'y es ese el que se manda, no una constante');
+});
+
+test('se escucha a los dos dominios desde los que Meta sirve la ventana', () => {
+  const escucha = APP.slice(APP.indexOf('window.addEventListener("message"'));
+  assert.match(escucha.slice(0, 400), /web\\?\.facebook\\?\.com|\(www\|web\)/,
+    'web.facebook.com también vale: según el país, Meta sirve desde ese');
 });

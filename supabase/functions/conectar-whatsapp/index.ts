@@ -34,7 +34,10 @@
 // El alta del número en Meta (`/register`) se intenta después, y si falla NO se deshace lo
 // anterior: el número ya es suyo y está suscrito. Se devuelve el aviso para que el panel lo diga.
 
-import {createClient} from "jsr:@supabase/supabase-js@2";
+// Por el alias de deno.json, que es npm, y no por jsr: este archivo ya importa base.ts, que usa
+// el alias. Con las dos formas se empaquetarían dos copias del cliente en la misma función.
+import {createClient} from "@supabase/supabase-js";
+import {anotar} from "../_shared/base.ts";
 
 const GRAFO = "https://graph.facebook.com/v21.0";
 const registrar = (...partes: unknown[]) => console.log("[conectar-whatsapp]", ...partes);
@@ -78,17 +81,27 @@ Deno.serve(async (peticion) => {
   const jwt = (peticion.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return responder({error: "Entra de nuevo."}, 401);
 
-  let cuerpo: {code?: string; phone_number_id?: string; waba_id?: string};
+  let cuerpo: {
+    accion?: string;
+    code?: string;
+    phone_number_id?: string;
+    waba_id?: string;
+    // El PIN de verificación en dos pasos del número. Si el cliente nunca puso uno, Meta acepta
+    // 000000; si lo puso, hay que dárselo o el alta falla y el número no puede enviar.
+    pin?: string;
+  };
   try {
     cuerpo = await peticion.json();
   } catch {
     return responder({error: "Petición ilegible."}, 400);
   }
 
+  const accion = String(cuerpo.accion ?? "conectar").trim();
   const code = String(cuerpo.code ?? "").trim();
   const phoneNumberId = String(cuerpo.phone_number_id ?? "").trim();
   const wabaId = String(cuerpo.waba_id ?? "").trim();
-  if (!code || !phoneNumberId || !wabaId) {
+  const pin = String(cuerpo.pin ?? "").trim() || "000000";
+  if (accion === "conectar" && (!code || !phoneNumberId || !wabaId)) {
     return responder({error: "La ventana de Meta no devolvió los datos del número. Vuelve a intentarlo."}, 400);
   }
 
@@ -113,6 +126,48 @@ Deno.serve(async (peticion) => {
       return responder({error: "Tu cuenta todavía no está activada."}, 403);
     }
     const tenantId = miembros[0].tenant_id as string;
+
+    // ── 1.bis Desconectar ───────────────────────────────────────────────────
+    // Va antes de mirar el plan a propósito: quien se queda sin plan tiene que poder soltar su
+    // número igual. Atar la salida al pago es de las cosas que hacen que un cliente no vuelva.
+    if (accion === "desconectar") {
+      const {data: fila} = await db.from("lr_agente_numeros")
+        .select("phone_number_id, waba_id, token")
+        .eq("tenant_id", tenantId).eq("activo", true).maybeSingle();
+
+      // Primero se le dice a Meta que deje de mandarnos los mensajes de esa cuenta. Si esto falla
+      // —token caducado, permisos retirados— se sigue igual: dejar la fila activa porque Meta no
+      // contestó sería peor, porque el cliente cree que desconectó y el agente sigue contestando.
+      if (fila?.waba_id && fila?.token) {
+        try {
+          await pedirAMeta(`${GRAFO}/${encodeURIComponent(String(fila.waba_id))}/subscribed_apps`, {
+            method: "DELETE",
+            headers: {Authorization: `Bearer ${String(fila.token)}`},
+          });
+        } catch (e) {
+          registrar("aviso: Meta no aceptó la baja de la suscripción:",
+            e instanceof Error ? e.message : String(e));
+        }
+      }
+
+      // El token se borra, no se guarda «por si acaso». Un token que nadie usa es un token que
+      // alguien encuentra.
+      const {error: errorBaja} = await db.from("lr_agente_numeros")
+        .update({activo: false, token: null, updated_at: new Date().toISOString()})
+        .eq("tenant_id", tenantId);
+      if (errorBaja) throw errorBaja;
+
+      const {error: errorTenant2} = await db.from("lr_agente_tenants")
+        .update({numero_conectado: false}).eq("id", tenantId);
+      if (errorTenant2) throw errorTenant2;
+
+      await anotar("info", "panel", "número de WhatsApp desconectado", {
+        phone_number_id: String(fila?.phone_number_id ?? ""),
+      }, null, tenantId);
+
+      registrar("desconectado", {tenantId});
+      return responder({ok: true, desconectado: true});
+    }
 
     // ── 2. El plan, que es lo que autoriza a empezar a gastar ───────────────
     // Conectar el número es justo el momento en que el agente puede empezar a contestar, así que
@@ -153,7 +208,8 @@ Deno.serve(async (peticion) => {
     // Se pregunta CON el token recién canjeado: si el cliente no manda sobre esa WABA, Meta
     // contesta un error y aquí se acaba. Es la comprobación que impide reclamar el número de otro.
     const numeros = await pedirAMeta(
-      `${GRAFO}/${encodeURIComponent(wabaId)}/phone_numbers?fields=id,display_phone_number,verified_name`,
+      `${GRAFO}/${encodeURIComponent(wabaId)}/phone_numbers` +
+      `?fields=id,display_phone_number,verified_name,code_verification_status`,
       {headers: {Authorization: `Bearer ${token}`}},
     );
     const lista = Array.isArray(numeros.data) ? numeros.data as Record<string, unknown>[] : [];
@@ -203,7 +259,7 @@ Deno.serve(async (peticion) => {
       await pedirAMeta(`${GRAFO}/${encodeURIComponent(phoneNumberId)}/register`, {
         method: "POST",
         headers: {Authorization: `Bearer ${token}`, "content-type": "application/json"},
-        body: JSON.stringify({messaging_product: "whatsapp", pin: "000000"}),
+        body: JSON.stringify({messaging_product: "whatsapp", pin}),
       });
     } catch (e) {
       const texto = e instanceof Error ? e.message : String(e);
@@ -216,7 +272,23 @@ Deno.serve(async (peticion) => {
     }
 
     registrar("conectado", {tenantId, phoneNumberId, wabaId});
-    return responder({ok: true, numero: String(suyo.display_phone_number ?? ""), aviso});
+    // En la bitácora del negocio, no solo en la de la función: es un hecho de su cuenta y quien lo
+    // mira después es él o nosotros desde el panel, no la consola de Supabase. Sin el token, que
+    // aquí no pinta nada.
+    await anotar("info", "panel", "número de WhatsApp conectado", {
+      phone_number_id: phoneNumberId,
+      waba_id: wabaId,
+      numero: String(suyo.display_phone_number ?? ""),
+      verificacion: String(suyo.code_verification_status ?? ""),
+    }, null, tenantId);
+
+    return responder({
+      ok: true,
+      numero: String(suyo.display_phone_number ?? ""),
+      verified_name: String(suyo.verified_name ?? ""),
+      phone_number_id: phoneNumberId,
+      aviso,
+    });
   } catch (e) {
     const texto = e instanceof Error ? e.message : String(e);
     registrar("ERROR:", texto);
