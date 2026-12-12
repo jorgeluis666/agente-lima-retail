@@ -79,8 +79,33 @@ Deno.serve(async (peticion) => {
     const { data: miembros, error: errorMiembro } = await db
       .from("lr_agente_miembros").select("tenant_id").eq("user_id", user.id).limit(2);
     if (errorMiembro) throw errorMiembro;
-    if (!miembros?.length) return responder({ error: "Tu cuenta todavía no está activada." }, 403);
-    const tenantId = miembros[0].tenant_id as string;
+
+    // ── 1 bis. Y si todavía no tiene cuenta, se le hace aquí ────────────────
+    //
+    // Registrarse solo crea un usuario: no hay nada que cree la cuenta de cliente. Antes esto
+    // contestaba «tu cuenta todavía no está activada» y ahí se acababa el autoservicio — el cliente
+    // no podía comprar hasta que alguien de Lima Retail le creara una fila a mano.
+    //
+    // Se crea aquí y no al registrarse a propósito: así solo nacen cuentas de quien de verdad va a
+    // pagar, en vez de llenar la base de registros que no volvieron.
+    //
+    // Lo hace la base, en `lr_agente_crear_mi_cuenta`, y no tres consultas desde aquí: dos
+    // pulsaciones casi a la vez crearían dos cuentas, y el cliente acabaría pagando la que no está
+    // mirando. Esa función tiene un candado por usuario que lo impide.
+    let tenantId: string;
+    if (miembros?.length) {
+      tenantId = miembros[0].tenant_id as string;
+    } else {
+      const { data: nueva, error: errorAlta } = await db.rpc("lr_agente_crear_mi_cuenta", {
+        p_user: user.id,
+        p_correo: user.email,
+      });
+      if (errorAlta) throw errorAlta;
+      if (!nueva) throw new Error("el alta automática no devolvió cuenta");
+      tenantId = String(nueva);
+      await anotar("info", "panel", "cuenta creada al ir a pagar", { correo: user.email }, null, tenantId);
+      registrar("cuenta creada para", user.email, "|", tenantId);
+    }
 
     const { data: cuenta, error: errorCuenta } = await db
       .from("lr_agente_tenants")

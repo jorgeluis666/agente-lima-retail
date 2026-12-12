@@ -12,6 +12,7 @@ El cliente pulsa «Activar Negocio»
         │
         ▼
 crear-suscripcion  (JWT: la cuenta y el correo salen de ahí, no del cuerpo)
+        │  0. ¿no tiene cuenta de cliente? se le crea aquí mismo (alta automática)
         │  1. ¿ya tiene una suscripción cobrando?  → 409, que lo arreglemos nosotros
         │  2. cancela las que dejó a medias
         │  3. POST /preapproval  ──────────────────────────► Mercado Pago
@@ -176,6 +177,32 @@ tope y la base le aplica otro, y el que se entera es él.
 
 ---
 
+## 5 bis. El alta automática
+
+Registrarse solo crea un usuario en `auth.users`: no hay ningún disparador allí. La cuenta de
+cliente (`lr_agente_tenants` + `lr_agente_miembros`) nace cuando el cliente pulsa **Activar**, en
+`lr_agente_crear_mi_cuenta`, que llama `crear-suscripcion` con la clave de servicio.
+
+- La `clave` sale del correo: `jorge.perez@tienda.com` → `jorge-perez`, y si ya existe, `-2`, `-3`…
+  El nombre es ese mismo texto capitalizado, y se cambia después en Configuración.
+- Hay un **candado por usuario** (`pg_advisory_xact_lock`): dos pulsaciones casi a la vez no crean
+  dos cuentas. La segunda espera, ve la cuenta ya hecha y la devuelve.
+- La función es `security definer` y **no la puede llamar el navegador**. Con permiso para
+  `authenticated` sería una fábrica de cuentas.
+
+Para ver quién se registró y todavía no ha pasado por caja:
+
+```sql
+select u.email, u.created_at, u.email_confirmed_at
+  from auth.users u
+ where not exists (select 1 from public.lr_agente_miembros m where m.user_id = u.id)
+ order by u.created_at desc;
+```
+
+Que haya filas ahí es normal: son registros que no llegaron a pagar.
+
+---
+
 ## 6. Lo que queda pendiente
 
 - **Los tres planes y los tres enlaces `mpago.la` viejos siguen vivos** en Mercado Pago. No se
@@ -183,6 +210,9 @@ tope y la base le aplica otro, y el que se entera es él.
   suscripción hecha por ahí se sigue reconociendo (camino 2 del webhook).
 - **`MP_WEBHOOK_SECRET` todavía no está comprobado contra una notificación real.** Mientras no lo
   esté, el webhook avisa en cada llamada de que no está verificando la firma.
+- **Los otros módulos siguen sin saber qué hacer con un usuario sin cuenta.** El alta ocurre al ir
+  a pagar, así que quien se registra y se va a Agenda o a Usuarios antes de pagar no tiene dónde
+  guardar nada. Hoy ve el armazón vacío; conviene que lo diga mejor.
 - **Cambiar de plan no está automatizado.** `crear-suscripcion` devuelve 409 a quien ya paga, a
   propósito: dos suscripciones autorizadas son dos cargos al mes. Se cambia dando de baja la
   anterior en Mercado Pago y volviendo a contratar.

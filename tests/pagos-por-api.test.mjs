@@ -25,6 +25,7 @@ const webhook = leer("../supabase/functions/webhook-mercadopago/index.ts");
 const verificar = leer("../supabase/functions/verificar-suscripcion/index.ts");
 const activar = leer("../supabase/functions/_compartido/activar.ts");
 const sql = leer("../supabase/sql/100-suscripciones.sql");
+const alta = leer("../supabase/sql/110-alta-automatica.sql");
 const app = leer("../app.js");
 const html = leer("../index.html");
 const css = leer("../estilos.css");
@@ -223,6 +224,57 @@ test("una cuenta que ya paga no puede abrir una segunda suscripción", () => {
     "las pendientes se cancelan ANTES de crear la nueva");
   assert.match(crear, /\.eq\("estado", "pending"\)/,
     "solo se cancelan las pendientes: una autorizada es alguien que paga");
+});
+
+test("quien no tiene cuenta la consigue al ir a pagar", () => {
+  const limpio = sinComentarios(crear);
+
+  // Antes esto contestaba «tu cuenta todavía no está activada» y ahí se acababa el autoservicio.
+  assert.doesNotMatch(limpio, /todavía no está activada/);
+  assert.match(limpio, /db\.rpc\("lr_agente_crear_mi_cuenta"/);
+  assert.match(limpio, /p_user: user\.id/);
+  assert.match(limpio, /p_correo: user\.email/);
+
+  // Y la Edge Function no crea cuentas por su cuenta: si insertara el tenant desde aquí, dos
+  // pulsaciones a la vez crearían dos.
+  assert.doesNotMatch(limpio, /from\("lr_agente_tenants"\)\s*\n?\s*\.insert/);
+  assert.doesNotMatch(limpio, /from\("lr_agente_miembros"\)\s*\n?\s*\.insert/);
+
+  // Un alta que falla no puede seguir adelante y acabar cobrando sin cuenta donde aplicar el plan.
+  assert.match(limpio, /if \(errorAlta\) throw errorAlta/);
+});
+
+test("el alta automática no la puede llamar un navegador", () => {
+  // Con permiso para `authenticated`, cualquiera con sesión se fabricaría cuentas a voluntad.
+  assert.match(alta, /revoke all on function public\.lr_agente_crear_mi_cuenta\(uuid, text\) from public, anon, authenticated/);
+  assert.match(alta, /grant execute on function public\.lr_agente_crear_mi_cuenta\(uuid, text\) to service_role/);
+  assert.match(alta, /security definer/);
+
+  // El candado. Sin él la función compila igual y falla solo cuando dos pulsaciones coinciden.
+  assert.match(alta, /pg_advisory_xact_lock\(hashtext\(p_user::text\)\)/);
+  // Y la relectura después del candado, que es lo que lo hace servir de algo.
+  const candado = alta.indexOf("pg_advisory_xact_lock");
+  const relectura = alta.indexOf("from public.lr_agente_miembros m");
+  assert.ok(relectura > candado, "hay que volver a mirar si ya tiene cuenta DESPUÉS del candado");
+
+  // El panel no la nombra: no es suya.
+  assert.doesNotMatch(app, /lr_agente_crear_mi_cuenta/);
+});
+
+test("la clave que se inventa el alta cumple lo que exige la tabla", () => {
+  // El CHECK de `clave` es ^[a-z0-9-]{2,40}$. Pasarse de largo o colar un carácter raro rompería
+  // el alta justo al final, con el cliente ya decidido a pagar.
+  assert.match(alta, /regexp_replace\(v_base, '\[\^a-z0-9-\]\+', '-', 'g'\)/);
+  assert.match(alta, /left\(v_base, 36\)/);
+  assert.match(alta, /if length\(v_base\) < 2 then/);
+
+  // Y la clave viaja como `app_id` al sembrar la configuración, con `on conflict do nothing`: si
+  // chocara con uno que ya existe, la cuenta se quedaría sin configuración y sin un solo error.
+  assert.match(alta, /from public\.lr_suite_agenda_config c where c\.app_id = v_candidata/);
+
+  // El rol tiene que ser uno de los que admite el CHECK de la tabla.
+  assert.match(alta, /values \(p_user, v_tenant, 'admin'\)/);
+  assert.doesNotMatch(sinComentarios(alta), /'owner'/);
 });
 
 test("el diálogo de confirmar el correo ya no existe en ninguna parte", () => {
