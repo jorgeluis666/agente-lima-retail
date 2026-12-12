@@ -251,6 +251,24 @@ test("en prueba paga un usuario de prueba, y eso no cambia de quién es el pago"
   assert.match(limpio, /external_reference: tenantId/);
 });
 
+test("verificar no pregunta por las canceladas ni se rinde con la primera que falle", () => {
+  const limpio = sinComentarios(verificar);
+
+  // Pulsar «Activar» varias veces deja canceladas detrás. Preguntar por ellas gasta consultas de
+  // las pocas seguidas que Mercado Pago deja, y acaba en 429: el botón se vuelve más propenso a
+  // fallar cuanto más lo ha intentado el cliente.
+  assert.match(limpio, /if \(String\(fila\.estado\) === "cancelled"\) continue/);
+  assert.match(limpio, /\.select\("mp_preapproval_id, plan, precio, entorno, estado"\)/);
+
+  // Y que una falle no puede tapar a las demás, ni convertirse en «no vemos tu pago», que es
+  // mentira y manda al cliente a escribirnos.
+  assert.match(limpio, /falloPreguntar = e/);
+  assert.match(limpio, /if \(falloPreguntar\) throw falloPreguntar/);
+  const guardado = limpio.indexOf("if (falloPreguntar) throw falloPreguntar");
+  const sinPago = limpio.indexOf('estado: "sin_pago"');
+  assert.ok(guardado > 0 && sinPago > guardado, "primero se descarta el fallo, luego el sin_pago");
+});
+
 test("una cuenta que ya paga no puede abrir una segunda suscripción", () => {
   // Dos suscripciones autorizadas son dos cargos al mes. Un cambio de plan pasa por nosotros, que
   // tenemos que dar de baja la anterior en Mercado Pago.

@@ -87,17 +87,35 @@ Deno.serve(async (peticion) => {
     // ── 1. Las suscripciones que pidió esta cuenta ──────────────────────────
     const {data: filas, error: errorFilas} = await db
       .from("lr_agente_suscripciones")
-      .select("mp_preapproval_id, plan, precio, entorno")
+      .select("mp_preapproval_id, plan, precio, entorno, estado")
       .eq("tenant_id", tenantId)
       .order("created_at", {ascending: false})
       .limit(10);
     if (errorFilas) throw errorFilas;
 
+    // Si falla preguntar por una, se guarda y se sigue con las demás: la buena puede ser la
+    // siguiente, y una caída de Mercado Pago no puede convertirse en «todavía no vemos tu pago»,
+    // que es mentira y manda al cliente a escribirnos.
+    let falloPreguntar: unknown = null;
+
     for (const fila of filas ?? []) {
       const token = tokenDe(String(fila.entorno));
       if (!token) continue;
 
-      const sus = await pedirSuscripcion(String(fila.mp_preapproval_id), token);
+      // Una cancelada no resucita, y preguntar por ella gasta una de las pocas consultas seguidas
+      // que Mercado Pago deja. Pulsar «Activar» varias veces deja canceladas detrás, así que sin
+      // esto el botón de verificar se vuelve más propenso al 429 cuanto más lo ha intentado el
+      // cliente. Que es justo al revés de lo que hace falta.
+      if (String(fila.estado) === "cancelled") continue;
+
+      let sus: Suscripcion | null;
+      try {
+        sus = await pedirSuscripcion(String(fila.mp_preapproval_id), token);
+      } catch (e) {
+        registrar("no se pudo preguntar por", fila.mp_preapproval_id, "|", e instanceof Error ? e.message : e);
+        falloPreguntar = e;
+        continue;
+      }
       if (!sus) continue;
       await anotarEstado(db, sus.id, sus.estado);
       if (!activaSegunEstado(sus.estado)) continue;
@@ -141,6 +159,9 @@ Deno.serve(async (peticion) => {
         return await aplicar(db, tenantId, viejo, plan);
       }
     }
+
+    // Si no pudimos ni preguntar, no se dice «no vemos tu pago»: no lo sabemos.
+    if (falloPreguntar) throw falloPreguntar;
 
     return responder({
       estado: "sin_pago",
