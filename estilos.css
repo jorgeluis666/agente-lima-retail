@@ -389,31 +389,10 @@ a { color: var(--azul); }
   .hilo { border-top: 1px solid var(--borde); }
 }
 
-/* ── La confirmación del correo antes de pagar ───────────────────────────── */
-/* Es un paso de más camino al pago y por eso tiene que leerse en dos segundos: el correo grande,
-   el aviso de lo que pasa si usa otro, y dos botones. Nada más. */
-.dialogo {
-  border: 1px solid var(--borde);
-  border-radius: 12px;
-  padding: 20px 22px;
-  max-width: 420px;
-  color: var(--tinta);
-  box-shadow: 0 10px 30px rgba(6, 19, 43, .18);
-}
-.dialogo::backdrop { background: rgba(6, 19, 43, .45); }
-.dialogo h2 { margin: 0 0 8px; font-size: 17px; }
-.dialogo p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
-
-.correo-pago {
-  display: flex; align-items: center; gap: 10px; justify-content: space-between;
-  padding: 10px 12px; margin-bottom: 12px;
-  background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px;
-}
-/* El correo es lo único que importa de esta pantalla, así que se ve entero aunque sea largo. */
-.correo-pago span { font-weight: 600; font-size: 14px; word-break: break-all; }
-.correo-pago .boton { flex: none; }
-
-.dialogo-botones { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+/* Aquí estaban los estilos del diálogo que pedía confirmar el correo antes de pagar. Se fueron con
+   él: la suscripción la crea el servidor con la cuenta dentro, así que no hay nada que confirmar.
+   No queda ni un <dialog> en el index, y una regla sin elemento es una regla que alguien copiará
+   mañana creyendo que hace algo. */
 
 /* El botón de verificar va debajo de los planes y en segundo plano: lo normal es que el aviso de
    Mercado Pago llegue solo, y esto es la red por si no llega. */

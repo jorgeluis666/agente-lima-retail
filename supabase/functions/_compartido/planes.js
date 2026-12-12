@@ -1,28 +1,58 @@
-// Los planes y lo que significa cada estado. Lo usan las dos funciones —el webhook y la
-// verificación del panel— y por eso vive aquí: dos copias acabarían diciendo cosas distintas
-// sobre quién tiene qué, y la que se equivoque regala servicio o lo quita sin motivo.
+// Los planes y lo que significa cada estado. Lo usan las tres funciones del cobro —crear la
+// suscripción, el webhook y la verificación del panel— y por eso vive aquí: tres copias acabarían
+// diciendo cosas distintas sobre quién tiene qué, y la que se equivoque regala servicio o lo quita
+// sin motivo.
 //
 // Está en .js para que `node --test` pueda importarlo tal cual. Lo que prueban las pruebas es este
 // archivo, no una copia suya.
-
-// El mapa va por `preapproval_plan_id`, NO por el importe. Mapear por importe funciona hasta el día
-// que subes precios, haces un descuento o Mercado Pago informa el neto en vez del bruto: entonces
-// deja de reconocer el plan y el cliente paga sin que se le active nada, sin un solo error.
 //
-// Los topes están aquí y tienen que coincidir con los de lr-config.js, que es lo que ve el cliente.
-// Si no coinciden, compra un tope y la base le aplica otro.
+// ── El precio está aquí porque lo decide el servidor ──────────────────────────
+//
+// `crear-suscripcion` recibe del navegador la clave del plan y nada más: ni el importe, ni el
+// correo, ni la cuenta. El importe que se le pide cobrar a Mercado Pago sale de aquí. Si viniera
+// del navegador, cualquiera podría contratar «escala» por un sol cambiando un número en las
+// herramientas de desarrollo, y el cobro saldría perfecto.
+//
+// Estos números tienen que coincidir con los de lr-config.js, que es el escaparate que ve el
+// cliente. Hay una prueba que lo comprueba, porque dos sitios con el precio es un sitio de más.
 export const PLANES = {
-  "8aa493e559154fc4a3d1fb8f7d81a801": {clave: "emprendedor", limite_leads: 150, limite_tokens: 3000000},
-  "ebe244dcf7c3473782ddd8fe4d59d28c": {clave: "negocio", limite_leads: 500, limite_tokens: 10000000},
-  "cb545f547cec4fba805875d87cbc2a01": {clave: "escala", limite_leads: 1500, limite_tokens: 30000000},
+  emprendedor: {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 3000000},
+  negocio: {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 10000000},
+  escala: {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 30000000},
 };
 
+/** El plan que pidió el navegador, o null si pidió algo que no existe. */
+export function planPorClave(clave) {
+  return PLANES[String(clave ?? "")] || null;
+}
+
+// ── Los planes viejos de Mercado Pago ────────────────────────────────────────
+//
+// Antes se pagaba por tres enlaces `mpago.la` hechos a mano, cada uno colgado de un plan creado en
+// el panel de Mercado Pago. Esas suscripciones sí traen `preapproval_plan_id`, y este mapa es lo
+// único que las sabe traducir.
+//
+// Siguen aquí porque los enlaces siguen vivos: no se puede descartar que alguien tenga uno
+// guardado, o que lo haya recibido por WhatsApp hace un mes. El día que se borren los planes en
+// Mercado Pago, esto se borra con ellos y no antes.
+//
+// Va por identificador y NO por importe. Mapear por importe funciona hasta el día que subes
+// precios, haces un descuento o Mercado Pago informa el neto en vez del bruto: entonces deja de
+// reconocer el plan y el cliente paga sin que se le active nada, sin un solo error.
+export const PLANES_VIEJOS_DE_MERCADOPAGO = {
+  "8aa493e559154fc4a3d1fb8f7d81a801": "emprendedor",
+  "ebe244dcf7c3473782ddd8fe4d59d28c": "negocio",
+  "cb545f547cec4fba805875d87cbc2a01": "escala",
+};
+
+/** El plan de una suscripción vieja, por el identificador del plan de Mercado Pago. */
 export function planDe(preapprovalPlanId) {
-  return PLANES[preapprovalPlanId] || null;
+  return planPorClave(PLANES_VIEJOS_DE_MERCADOPAGO[String(preapprovalPlanId ?? "")]);
 }
 
 // `pending` es una suscripción creada y todavía no pagada. Si activara, bastaría con empezar a
-// suscribirse y abandonar a medias para tener el producto gratis.
+// suscribirse y abandonar a medias para tener el producto gratis. Y ahora todas nacen `pending`,
+// porque es así como se crean por la API: esto es lo que separa «pidió» de «pagó».
 export function activaSegunEstado(estado) {
   return estado === "authorized";
 }

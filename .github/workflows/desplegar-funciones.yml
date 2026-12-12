@@ -16,6 +16,9 @@ name: Desplegar funciones de Supabase
 # Y en Supabase → Edge Functions → Secrets, del proyecto del producto (NO aquí, NO en el
 # repositorio, que es público):
 #   MP_ACCESS_TOKEN       el token de producción de Mercado Pago
+#   MP_ACCESS_TOKEN_TEST  opcional: el token `TEST-...` de la misma aplicación. Solo lo usan las
+#                         cuentas marcadas con `mp_prueba = true` por SQL, así que ponerlo no
+#                         cambia nada para un cliente. Sin él no se pueden probar cobros
 #   MP_WEBHOOK_SECRET     la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
 #   ANTHROPIC_API_KEY     para el asistente
 #   META_APP_SECRET       con el que se comprueba la firma de Meta en cada aviso, y con el que
@@ -47,6 +50,7 @@ on:
         options:
           - todas
           - webhook-mercadopago
+          - crear-suscripcion
           - verificar-suscripcion
           - webhook-whatsapp
           - conectar-whatsapp
@@ -83,7 +87,7 @@ jobs:
       # Y las del motor, que vigilan que ninguna llamada se deje el cliente por el camino: ese
       # fallo no da error, solo guarda en la cuenta de otro.
       - name: Pruebas
-        run: node --test tests/firma-mercadopago.test.mjs tests/motor-multicliente.test.mjs tests/conectar-whatsapp.test.mjs tests/portada.test.mjs tests/google-por-cliente.test.mjs
+        run: node --test tests/firma-mercadopago.test.mjs tests/motor-multicliente.test.mjs tests/conectar-whatsapp.test.mjs tests/portada.test.mjs tests/google-por-cliente.test.mjs tests/pagos-por-api.test.mjs
 
       - name: Deno
         uses: denoland/setup-deno@v2
@@ -98,7 +102,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts
 
       - name: Comprobar el token
         env:
@@ -127,6 +131,9 @@ jobs:
         #   verificar-suscripcion  CON verificación de JWT. La llama el navegador de un cliente que
         #                        ya entró, y el JWT es justamente lo que dice quién es. Desplegarla
         #                        con --no-verify-jwt la dejaría abierta a cualquiera.
+        #   crear-suscripcion    CON verificación de JWT, y por la misma razón: de ese JWT salen la
+        #                        cuenta y el correo con los que se crea la suscripción. Abierta,
+        #                        cualquiera podría crear suscripciones a nombre de otro.
         #   send-auth-email      --no-verify-jwt. La llama Supabase Auth al mandar un correo, y no
         #                        lleva JWT: se autentica con la firma de SEND_EMAIL_HOOK_SECRET, que
         #                        la propia función comprueba. Con JWT, el gancho se rompe entero y
@@ -138,6 +145,7 @@ jobs:
         # hay terminal que conteste la confirmación.
         run: |
           desplegar_webhook() { supabase functions deploy webhook-mercadopago --remote="$REF" --yes --no-verify-jwt; }
+          desplegar_crear() { supabase functions deploy crear-suscripcion --remote="$REF" --yes; }
           desplegar_verificar() { supabase functions deploy verificar-suscripcion --remote="$REF" --yes; }
           desplegar_whatsapp() { supabase functions deploy webhook-whatsapp --remote="$REF" --yes --no-verify-jwt; }
           desplegar_conectar() { supabase functions deploy conectar-whatsapp --remote="$REF" --yes; }
@@ -145,12 +153,13 @@ jobs:
           desplegar_google() { supabase functions deploy conectar-google --remote="$REF" --yes; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
+            crear-suscripcion)     desplegar_crear ;;
             verificar-suscripcion) desplegar_verificar ;;
             webhook-whatsapp)      desplegar_whatsapp ;;
             conectar-whatsapp)     desplegar_conectar ;;
             send-auth-email)       desplegar_correo ;;
             conectar-google)       desplegar_google ;;
-            *)                     desplegar_webhook; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google ;;
           esac
 
       - name: Comprobar que responden
@@ -174,6 +183,7 @@ jobs:
             case "$1:$codigo" in
               webhook-mercadopago:200|webhook-mercadopago:401) ;;
               verificar-suscripcion:401) ;;
+              crear-suscripcion:401) ;;
               conectar-whatsapp:401) ;;
               send-auth-email:401) ;;
               conectar-google:401) ;;
@@ -184,15 +194,17 @@ jobs:
               *:404) echo "No quedó publicada."; return 1 ;;
               *:500) echo "Publicada, pero le faltan secretos en Supabase → Edge Functions → Secrets."; return 1 ;;
               verificar-suscripcion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              crear-suscripcion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               *) echo "Código inesperado."; return 1 ;;
             esac
           }
           case "$ELEGIDA" in
             webhook-mercadopago)   mirar webhook-mercadopago ;;
+            crear-suscripcion)     mirar crear-suscripcion ;;
             verificar-suscripcion) mirar verificar-suscripcion ;;
             webhook-whatsapp)      mirar webhook-whatsapp ;;
             conectar-whatsapp)     mirar conectar-whatsapp ;;
             send-auth-email)       mirar send-auth-email ;;
             conectar-google)       mirar conectar-google ;;
-            *)                     mirar webhook-mercadopago && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google ;;
           esac

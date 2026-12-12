@@ -45,46 +45,18 @@ window.LR_AGENTE_CONFIG = {
 // en la base: lo de aquí es el escaparate y lo de allí es lo que de verdad corta. Si los dos no
 // coinciden, el cliente paga por un tope y la base le aplica otro — y el que se entera es él.
 //
-// `enlace` es el Payment Link externo (Culqi, Mercado Pago, el que sea). Mientras esté vacío, el
-// botón lo dice en vez de no hacer nada al pulsarlo.
+// ── Aquí ya no hay enlaces de pago, y eso es el arreglo ────────────────────
 //
-// ── El correo del pago, que es lo frágil de todo esto ───────────────────────
+// Hubo tres `mpago.la` hechos a mano. Un enlace corto no puede llevar el correo ni una referencia
+// —redirige, y lo que se le añade se pierde—, así que el cobro había que emparejarlo por el correo
+// del pagador. Y el caso normal, no el raro, es pagar con el Mercado Pago personal habiéndose
+// registrado con el del negocio: el dinero entraba y la cuenta no se activaba.
 //
-// Estos enlaces cortos de Mercado Pago no admiten llevar el correo ni una referencia por parámetro:
-// redirigen, y lo que se les añade se pierde por el camino. La forma de llevar una referencia es
-// `external_reference`, y eso se fija al CREAR la suscripción por la API, no pegándoselo a un
-// enlace ya hecho.
-//
-// Así que el webhook que activa el plan tendrá que emparejar por el correo del pagador. Y el caso
-// normal —no el raro— es que alguien pague con su Mercado Pago personal habiéndose registrado con
-// el del negocio: entonces el pago entra y la cuenta no se activa. Cobras y el cliente no puede
-// usar nada, que es la peor combinación posible.
-//
-// Por eso el botón no abre el enlace directamente: antes enseña el correo de la cuenta y hay que
-// confirmarlo. Es la única defensa que tenemos de este lado, y por eso está.
+// Ahora la suscripción la crea `crear-suscripcion` por la API, con el `tenant_id` dentro, y el
+// precio sale de `_compartido/planes.js`, en el servidor. `clave` es lo único que el navegador le
+// manda, y tiene que coincidir con la de allí.
 window.LR_AGENTE_PLANES = [
-  {
-    clave: "emprendedor",
-    nombre: "Emprendedor",
-    precio: 139,
-    leads: 150,
-    tokens: 3000000,
-    enlace: "https://mpago.la/2MNJ8gF",
-  },
-  {
-    clave: "negocio",
-    nombre: "Negocio",
-    precio: 249,
-    leads: 500,
-    tokens: 10000000,
-    enlace: "https://mpago.la/31CUzZV",
-  },
-  {
-    clave: "escala",
-    nombre: "Escala",
-    precio: 499,
-    leads: 1500,
-    tokens: 30000000,
-    enlace: "https://mpago.la/2eSryeZ",
-  },
+  {clave: "emprendedor", nombre: "Emprendedor", precio: 139, leads: 150, tokens: 3000000},
+  {clave: "negocio", nombre: "Negocio", precio: 249, leads: 500, tokens: 10000000},
+  {clave: "escala", nombre: "Escala", precio: 499, leads: 1500, tokens: 30000000},
 ];

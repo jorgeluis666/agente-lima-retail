@@ -102,7 +102,7 @@
   let cuenta = null;         // { tenant_id, rol, nombre }
   let conversaciones = [];
   let elegida = null;        // wa_id
-  let correoSesion = "";     // el de la cuenta, que es con el que hay que pagar
+  let correoSesion = "";     // el de la cuenta, para enseñarlo en la cabecera
   let filtro = "todas";
 
   // ── Texto, sin HTML ─────────────────────────────────────────────────────
@@ -308,80 +308,67 @@
       tarjeta.appendChild(topes);
 
       const boton = nodo("button", "boton primario", "Activar " + p.nombre);
-      if (p.enlace) {
-        boton.addEventListener("click", () => pedirConfirmacion(p));
-      } else {
-        boton.disabled = true;
-        boton.title = "Falta el enlace de pago de este plan en lr-config.js";
-      }
+      boton.addEventListener("click", () => irAPagar(p, boton));
       tarjeta.appendChild(boton);
 
       caja.appendChild(tarjeta);
     }
 
-    // Que falte un enlace de pago no puede quedarse solo en el `title` de un botón gris: quien
-    // configura esto no pasa el ratón por encima, y quien viene a pagar tampoco. Se dice en voz
-    // alta, aunque lo vea un cliente — porque si lo ve un cliente, es que está mal y hay que
-    // enterarse ya, no por una venta perdida en silencio.
-    const sinEnlace = planes.filter((p) => !p.enlace).map((p) => p.nombre);
+    $("avisoPlanes").hidden = true;
+  }
+
+  // ── Ir a pagar ──────────────────────────────────────────────────────────
+  //
+  // Aquí había un diálogo que pedía confirmar el correo antes de abrir el enlace de pago. Era la
+  // única defensa que teníamos: los enlaces `mpago.la` no podían llevar una referencia, así que el
+  // cobro se emparejaba por el correo del pagador, y pagar con el Mercado Pago personal habiéndose
+  // registrado con el del negocio —el caso normal, no el raro— acababa en dinero cobrado y cuenta
+  // sin activar.
+  //
+  // Ya no hace falta. La suscripción la crea el servidor con el `tenant_id` dentro, así que da
+  // igual con qué correo se pague.
+  //
+  // Lo único que manda el navegador es la clave del plan: ni el precio, ni el correo, ni la cuenta.
+  // Si el importe saliera de aquí, se podría contratar «escala» por un sol cambiando un número en
+  // las herramientas de desarrollo, y el cobro saldría perfecto.
+  async function irAPagar(p, boton) {
     const aviso = $("avisoPlanes");
-    aviso.hidden = !sinEnlace.length;
-    aviso.textContent = sinEnlace.length
-      ? "Falta el enlace de pago de: " + sinEnlace.join(", ") +
-        ". Se configura en lr-config.js, en LR_AGENTE_PLANES."
-      : "";
-  }
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Preparando el pago…";
+    aviso.hidden = true;
 
-  // ── La confirmación del correo, antes de abrir el pago ──────────────────
-  //
-  // Un paso de más camino al pago, puesto a propósito. El enlace corto de Mercado Pago no admite
-  // llevar el correo ni una referencia, así que el webhook que activa el plan tendrá que emparejar
-  // por el correo del pagador. Pagar con el Mercado Pago personal habiéndose registrado con el del
-  // negocio no es el caso raro: es el normal. Y acaba en que el dinero entra y la cuenta sigue
-  // igual, que es lo peor que puede pasarle a este producto.
-  //
-  // Esta pantalla es la única defensa que tenemos de este lado. Cuando las suscripciones se creen
-  // por la API con `external_reference`, el emparejamiento dejará de depender del correo y esto se
-  // podrá quitar.
-  let planPendiente = null;
-  const dialogoPago = $("dialogoPago");
-
-  function pedirConfirmacion(p) {
-    planPendiente = p;
-    $("dialogoTitulo").textContent = "Antes de pagar el plan " + p.nombre;
-    $("dialogoCorreo").textContent = correoSesion || "No sabemos tu correo: vuelve a entrar.";
-    $("copiarCorreo").textContent = "Copiar";
-    $("copiarCorreo").disabled = !correoSesion;
-    $("irAPagar").disabled = !correoSesion;
-    dialogoPago.showModal();
-  }
-
-  $("copiarCorreo").addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(correoSesion);
-      $("copiarCorreo").textContent = "Copiado";
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/crear-suscripcion", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + (session?.access_token || ""),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({plan: p.clave}),
+      });
+      const respuesta = await r.json().catch(() => ({}));
+
+      if (respuesta.init_point) {
+        // En esta misma pestaña, no en una nueva. `window.open` después de un `await` ya no cuenta
+        // como gesto del usuario y el bloqueador de ventanas se lo come sin decir nada: el botón
+        // parecería roto. Mercado Pago devuelve al cliente aquí cuando acaba.
+        window.location.assign(respuesta.init_point);
+        return;
+      }
+
+      aviso.hidden = false;
+      aviso.textContent = respuesta.error ||
+        "No pudimos iniciar el pago ahora. Inténtalo en unos minutos.";
     } catch {
-      // El portapapeles puede estar denegado, y entonces no hay nada que hacer salvo decirlo: el
-      // correo está a la vista y se puede seleccionar. Un botón que no responde y no explica nada
-      // deja a la persona pensando que la rota es ella.
-      $("copiarCorreo").textContent = "Cópialo a mano";
+      aviso.hidden = false;
+      aviso.textContent = "No pudimos iniciar el pago ahora. Inténtalo en unos minutos.";
+    } finally {
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
     }
-  });
-
-  $("cancelarPago").addEventListener("click", () => {
-    planPendiente = null;
-    dialogoPago.close();
-  });
-
-  $("irAPagar").addEventListener("click", () => {
-    const p = planPendiente;
-    planPendiente = null;
-    dialogoPago.close();
-    if (!p?.enlace) return;
-    // `noopener` no es ceremonia: sin él, la página de pago puede manipular la nuestra desde
-    // `window.opener`, y esa es precisamente la pestaña donde hay una sesión abierta.
-    window.open(p.enlace, "_blank", "noopener,noreferrer");
-  });
+  }
 
   // ── «Ya pagué, verificar mi plan» ───────────────────────────────────────
   //

@@ -22,6 +22,7 @@ import {
   activaSegunEstado,
   vigenteHasta,
   PLANES,
+  PLANES_VIEJOS_DE_MERCADOPAGO,
 } from "../supabase/functions/_compartido/planes.js";
 
 const SECRETO = "un-secreto-de-prueba";
@@ -109,12 +110,15 @@ test("una firma auténtica pero vieja no sirve para reenviarla", async () => {
 });
 
 test("cada identificador de Mercado Pago lleva a su plan y a sus topes", () => {
+  // Los tres enlaces `mpago.la` viejos siguen vivos y sus suscripciones son las únicas que traen
+  // `preapproval_plan_id`. Mientras alguien pueda tener uno guardado, esto tiene que seguir
+  // traduciéndolos.
   assert.deepEqual(planDe("8aa493e559154fc4a3d1fb8f7d81a801"),
-    {clave: "emprendedor", limite_leads: 150, limite_tokens: 3000000});
+    {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 3000000});
   assert.deepEqual(planDe("ebe244dcf7c3473782ddd8fe4d59d28c"),
-    {clave: "negocio", limite_leads: 500, limite_tokens: 10000000});
+    {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 10000000});
   assert.deepEqual(planDe("cb545f547cec4fba805875d87cbc2a01"),
-    {clave: "escala", limite_leads: 1500, limite_tokens: 30000000});
+    {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 30000000});
 
   // Un plan que no conocemos devuelve null y NO un plan por defecto: activar el más barato «por si
   // acaso» le daría servicio a quien pagó otra cosa, y al revés sería regalar el caro.
@@ -126,9 +130,16 @@ test("cada identificador de Mercado Pago lleva a su plan y a sus topes", () => {
 test("los tres identificadores son distintos entre sí", () => {
   // Un copiar y pegar mal haría que dos planes apunten al mismo sitio, y el cliente pagaría 499
   // para recibir los topes de 139 sin que nada diera error.
-  const ids = Object.keys(PLANES);
+  const ids = Object.keys(PLANES_VIEJOS_DE_MERCADOPAGO);
   assert.equal(new Set(ids).size, 3);
+  assert.equal(new Set(Object.values(PLANES_VIEJOS_DE_MERCADOPAGO)).size, 3);
   assert.equal(new Set(Object.values(PLANES).map((p) => p.clave)).size, 3);
+
+  // Y cada uno apunta a un plan que existe. Un identificador que lleve a una clave mal escrita
+  // devolvería null, o sea «plan desconocido», o sea un cobro que no activa nada.
+  for (const clave of Object.values(PLANES_VIEJOS_DE_MERCADOPAGO)) {
+    assert.ok(PLANES[clave], `el plan viejo apunta a «${clave}», que no está en PLANES`);
+  }
 });
 
 test("solo 'authorized' activa un plan", () => {

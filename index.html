@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=17">
+<link rel="stylesheet" href="estilos.css?v=18">
 </head>
 <body>
 
@@ -272,7 +272,10 @@
             <p class="suave">Elige con cuántos leads al mes cuentas. Puedes cambiarlo después.</p>
           </div>
         </div>
-        <!-- Lo pinta app.js desde lr-config.js, que es donde están los precios y los topes. -->
+        <!-- Lo pinta app.js desde lr-config.js, que es donde están los precios y los topes. El
+             precio que se muestra aquí es escaparate: el que se le pide cobrar a Mercado Pago sale
+             de _compartido/planes.js, en el servidor, y hay una prueba que comprueba que los dos
+             dicen lo mismo. -->
         <div class="planes" id="planes"></div>
         <p class="aviso malo" id="avisoPlanes" hidden></p>
 
@@ -304,25 +307,12 @@
 
     </div>
 
-    <!-- Lo que separa un pago correcto de uno que entra sin activar nada. El enlace corto de
-         Mercado Pago no puede llevar el correo por parámetro, así que el webhook tendrá que
-         emparejar por el correo del pagador: si paga con otro, cobramos y su cuenta se queda
-         igual. Por eso el enlace no se abre hasta que vea cuál es y lo confirme. -->
-    <dialog id="dialogoPago" class="dialogo">
-      <h2 id="dialogoTitulo">Antes de pagar</h2>
-      <p>Paga con <strong>este mismo correo</strong>, el de tu cuenta. Es por donde reconocemos tu
-        pago y activamos el plan.</p>
-      <div class="correo-pago">
-        <span id="dialogoCorreo">—</span>
-        <button type="button" class="boton" id="copiarCorreo">Copiar</button>
-      </div>
-      <p class="aviso malo">Si pagas con otro correo, el pago entra pero tu cuenta no se activa y
-        hay que arreglarlo a mano.</p>
-      <div class="dialogo-botones">
-        <button type="button" class="boton" id="cancelarPago">Cancelar</button>
-        <button type="button" class="boton primario" id="irAPagar">Ir a pagar</button>
-      </div>
-    </dialog>
+    <!-- Aquí estaba el diálogo que pedía confirmar el correo antes de ir a pagar. Existía porque
+         los enlaces `mpago.la` no podían llevar una referencia y el cobro había que emparejarlo por
+         el correo del pagador: quien pagaba con su Mercado Pago personal habiéndose registrado con
+         el del negocio nos dejaba el dinero cobrado y la cuenta sin activar. Ahora la suscripción
+         la crea `crear-suscripcion` con el `tenant_id` dentro, así que da igual con qué correo se
+         pague y no hay nada que confirmar. -->
 
     <div class="bandeja" id="bandeja">
       <section class="lista" id="lista" aria-label="Conversaciones">
@@ -599,6 +589,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

@@ -9,10 +9,13 @@ project_id = "dnoifkzzmclwlrgthojn"
 [functions.webhook-mercadopago]
 verify_jwt = false
 
-# Esta al revés, y es importante que se quede así: la llama el navegador de un cliente que ya
+# Estas dos al revés, y es importante que se queden así: las llama el navegador de un cliente que ya
 # entró, y el JWT es justamente lo que dice quién es. Con verify_jwt = false, cualquiera podría
-# pedir que se le active un plan.
+# pedir que se le active un plan, o crear una suscripción a nombre de otro.
 [functions.verificar-suscripcion]
+verify_jwt = true
+
+[functions.crear-suscripcion]
 verify_jwt = true
 
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
