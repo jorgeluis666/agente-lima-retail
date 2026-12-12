@@ -144,6 +144,29 @@ Deno.serve(async (peticion) => {
       return responder({ error: "Ahora mismo no podemos iniciar el pago. Inténtalo en un rato." }, 500);
     }
 
+    // ── 3 bis. Y con qué correo paga ────────────────────────────────────────
+    //
+    // En producción, el de su cuenta. Da igual con cuál pague después —la suscripción lleva el
+    // `tenant_id` dentro—, pero es el que Mercado Pago le propone y el que tiene sentido.
+    //
+    // En prueba no vale: Mercado Pago exige que el pagador y el cobrador sean los dos del mismo
+    // mundo. Con un correo real contra la aplicación de prueba contesta «Both payer and collector
+    // must be real or test users» y un 400, que es un mensaje que no dice dónde mirar. Así que en
+    // prueba se usa el correo del usuario de prueba, que vive en los secretos junto al token.
+    let correoPagador = user.email;
+    if (cuenta.mp_prueba) {
+      const correoDePrueba = Deno.env.get("MP_PAYER_EMAIL_TEST");
+      if (!correoDePrueba) {
+        registrar("ERROR: cuenta en modo prueba y no hay MP_PAYER_EMAIL_TEST");
+        return responder({
+          error: "Esta cuenta está en modo prueba y falta el correo del comprador de prueba. " +
+            "Se pone en Supabase, en MP_PAYER_EMAIL_TEST.",
+        }, 500);
+      }
+      correoPagador = correoDePrueba;
+      registrar("modo prueba: el pagador es", correoDePrueba);
+    }
+
     // ── 4. Las que dejó a medias ────────────────────────────────────────────
     //
     // Quien pulsa «Activar» tres veces deja tres suscripciones esperando tarjeta. Si luego autoriza
@@ -155,7 +178,7 @@ Deno.serve(async (peticion) => {
     const peticionMp = {
       reason: `Agente Lima Retail — plan ${plan.clave}`,
       external_reference: tenantId,
-      payer_email: user.email,
+      payer_email: correoPagador,
       back_url: VUELTA,
       // Nace `pending`: es lo que hace que Mercado Pago devuelva un `init_point` donde el cliente
       // pone su tarjeta, en vez de pedirnos el token de una tarjeta que no tenemos.

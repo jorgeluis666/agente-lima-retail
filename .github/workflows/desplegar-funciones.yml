@@ -19,6 +19,9 @@ name: Desplegar funciones de Supabase
 #   MP_ACCESS_TOKEN_TEST  opcional: el token `TEST-...` de la misma aplicación. Solo lo usan las
 #                         cuentas marcadas con `mp_prueba = true` por SQL, así que ponerlo no
 #                         cambia nada para un cliente. Sin él no se pueden probar cobros
+#   MP_PAYER_EMAIL_TEST   opcional, y va con el anterior: el correo del usuario de prueba que
+#                         paga. Mercado Pago exige que pagador y cobrador sean los dos del mismo
+#                         mundo, y con un correo real contesta 400 sin decir dónde mirar
 #   MP_WEBHOOK_SECRET     la clave de firma de Webhooks de esa misma aplicación de Mercado Pago
 #   ANTHROPIC_API_KEY     para el asistente
 #   META_APP_SECRET       con el que se comprueba la firma de Meta en cada aviso, y con el que

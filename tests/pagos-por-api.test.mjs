@@ -212,6 +212,25 @@ test("el modo prueba no lo elige el cliente", () => {
   assert.doesNotMatch(app, /mp_prueba/);
 });
 
+test("en prueba paga un usuario de prueba, y eso no cambia de quién es el pago", () => {
+  const limpio = sinComentarios(crear);
+
+  // Mercado Pago exige que pagador y cobrador sean del mismo mundo: un correo real contra la
+  // aplicación de prueba se rechaza con un 400 que no dice dónde mirar.
+  assert.match(limpio, /let correoPagador = user\.email/);
+  assert.match(limpio, /payer_email: correoPagador/);
+
+  // Y el correo de prueba solo entra si la cuenta está marcada: en producción paga quien paga.
+  const marca = limpio.indexOf("if (cuenta.mp_prueba)");
+  const secreto = limpio.indexOf('Deno.env.get("MP_PAYER_EMAIL_TEST")');
+  assert.ok(marca > 0, "el correo de prueba tiene que ir dentro del if de mp_prueba");
+  assert.ok(secreto > marca, "el correo de prueba no puede leerse fuera del modo prueba");
+
+  // Lo que no cambia: de quién es el dinero lo dice el tenant, no el correo. Si el correo mandara,
+  // cambiarlo en prueba desviaría el pago.
+  assert.match(limpio, /external_reference: tenantId/);
+});
+
 test("una cuenta que ya paga no puede abrir una segunda suscripción", () => {
   // Dos suscripciones autorizadas son dos cargos al mes. Un cambio de plan pasa por nosotros, que
   // tenemos que dar de baja la anterior en Mercado Pago.
