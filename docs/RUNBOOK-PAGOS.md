@@ -54,6 +54,7 @@ En Supabase → Edge Functions → Secrets, del proyecto del producto:
 | --- | --- |
 | `MP_ACCESS_TOKEN` | el token de producción. Lo usan las tres funciones |
 | `MP_ACCESS_TOKEN_TEST` | opcional, el `TEST-…` de la misma aplicación. Solo lo usan las cuentas con `mp_prueba = true` |
+| `MP_WEBHOOK_SECRET_TEST` | la clave de firma del **modo pruebas**. Mercado Pago da una por modo y firma cada aviso con la del suyo; con una sola, los del otro se rechazan con `el hash no coincide` |
 | `MP_PAYER_EMAIL_TEST` | va con el anterior: el correo del usuario de prueba que paga. Sin él, Mercado Pago contesta `Both payer and collector must be real or test users` |
 | `MP_WEBHOOK_SECRET` | la clave de firma de los webhooks. Mientras falte, el webhook trabaja sin comprobar la firma y lo dice en cada llamada |
 

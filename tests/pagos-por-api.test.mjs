@@ -141,6 +141,26 @@ test("el plan de un cobro sale de nuestra fila, en el orden documentado", () => 
   assert.ok(correo > referencia, "el correo del pagador es el último recurso, no el primero");
 });
 
+test("la firma admite los dos modos, y el que firma manda", () => {
+  const limpio = sinComentarios(webhook);
+
+  // Cada modo de la aplicación firma con su propia clave. Con una sola, las del otro modo se
+  // rechazan todas con «el hash no coincide», que no insinúa que la clave sea la equivocada.
+  assert.match(limpio, /Deno\.env\.get\("MP_WEBHOOK_SECRET"\)/);
+  assert.match(limpio, /Deno\.env\.get\("MP_WEBHOOK_SECRET_TEST"\)/);
+
+  // Lo que sostiene la seguridad: el modo que firmó decide con qué cuenta se pregunta. Sin esta
+  // línea, la clave de pruebas serviría para activar la cuenta de un cliente que no ha pagado.
+  assert.match(limpio, /tokens = tokens\.filter\(\(t\) => t\.entorno === firmante\)/);
+
+  const filtro = limpio.indexOf("tokens.filter");
+  const pregunta = limpio.indexOf("idDeSuscripcion(tipo, dataId, tokens)");
+  assert.ok(filtro > 0 && pregunta > filtro, "el filtro tiene que ir ANTES de preguntar a la API");
+
+  // Y un 401 sigue sin decir qué falló.
+  assert.doesNotMatch(limpio, /return new Response\(porque/);
+});
+
 test("ni el webhook ni el panel deducen el plan del importe", () => {
   // La trampa: mapear por importe funciona hasta el día que subes precios, haces un descuento o
   // Mercado Pago informa el neto. Entonces deja de reconocer el plan y el cliente paga sin que se

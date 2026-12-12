@@ -63,13 +63,33 @@ function accesos(): Acceso[] {
   return lista;
 }
 
+/**
+ * Las claves con las que Mercado Pago firma.
+ *
+ * También son dos, y esto no está en la documentación: cada modo de la aplicación —producción y
+ * pruebas— tiene su propia clave en el panel de Webhooks, y cada notificación va firmada con la
+ * del modo del que sale. Con una sola configurada, las del otro modo se rechazan todas con «el
+ * hash no coincide», que es un mensaje que no insinúa en ningún momento que el problema sea tener
+ * la clave equivocada. Así se perdió el primer cobro de prueba.
+ */
+type Firmante = {entorno: string; secreto: string};
+
+function secretosDeFirma(): Firmante[] {
+  const lista: Firmante[] = [];
+  const produccion = Deno.env.get("MP_WEBHOOK_SECRET");
+  const prueba = Deno.env.get("MP_WEBHOOK_SECRET_TEST");
+  if (produccion) lista.push({entorno: "produccion", secreto: produccion});
+  if (prueba) lista.push({entorno: "prueba", secreto: prueba});
+  return lista;
+}
+
 Deno.serve(async (peticion) => {
   if (peticion.method !== "POST") {
     return new Response("solo POST", {status: 405});
   }
 
-  const secretoFirma = Deno.env.get("MP_WEBHOOK_SECRET");
-  const tokens = accesos();
+  const secretos = secretosDeFirma();
+  let tokens = accesos();
   if (!tokens.length) {
     // 500 a propósito: sin token no se puede preguntar nada, y el reintento de Mercado Pago es
     // justo lo que recupera los pagos que entren mientras falte.
@@ -93,30 +113,48 @@ Deno.serve(async (peticion) => {
 
   // ── La firma, cuando la hay ───────────────────────────────────────────────
   //
-  // Mercado Pago todavía no ha dado la clave de firma. Mientras no esté, esto trabaja sin ella, y
-  // la razón por la que se puede es la misma por la que la firma nunca fue lo que sostenía esto:
-  // de la notificación solo se toma un identificador, y quien la manda NO elige a quién se le
-  // activa el plan —eso lo decide la fila que escribimos al crear la suscripción—. Un impostor
-  // tendría que acertar un identificador de 32 hexadecimales, y al acertarlo conseguiría que
-  // volvamos a activar a quien ya había pagado. Es decir, nada.
+  // Se prueba contra la clave de cada modo y vale la primera que cuadre. Dos claves no debilitan
+  // nada: las dos son de Mercado Pago, y una notificación auténtica solo cuadra con la del modo
+  // que la emitió.
   //
-  // Lo que sí consigue sin firma es hacernos consultar la API de Mercado Pago a voluntad. Eso es
-  // abuso de recursos, no de dinero, y se nota en la factura de nadie: por eso se acepta el riesgo
-  // mientras llega la clave, y no después.
+  // Lo que sí importa es lo de después: el modo que firmó decide con qué cuenta se pregunta. Sin
+  // esa atadura, quien tuviera la clave de pruebas —que se reparte con más alegría, y de hecho
+  // aparece en cualquier panel de pruebas— podría mandar el identificador de una suscripción real
+  // y hacernos activar la cuenta de un cliente que no ha pagado.
   //
-  // El día que el secreto exista, la firma vuelve a ser obligatoria sin tocar una línea.
-  if (secretoFirma) {
-    const firma = await firmaValida({
-      cabeceraFirma: peticion.headers.get("x-signature"),
-      requestId: peticion.headers.get("x-request-id") ?? "",
-      dataId,
-      secreto: secretoFirma,
-    });
-    if (!firma.ok) {
+  // Sin ninguna clave configurada esto trabaja sin firma, y se puede: de la notificación solo se
+  // toma un identificador, y quien la manda NO elige a quién se le activa el plan —eso lo dice la
+  // fila que escribimos al crear la suscripción—. Un impostor tendría que acertar 32 hexadecimales
+  // para conseguir que reactivemos a quien ya pagó. Lo que sí lograría es hacernos consultar la
+  // API a voluntad, que es abuso de recursos, no de dinero.
+  if (secretos.length) {
+    let firmante: string | null = null;
+    let porque = "ninguna clave cuadra";
+    for (const candidato of secretos) {
+      const firma = await firmaValida({
+        cabeceraFirma: peticion.headers.get("x-signature"),
+        requestId: peticion.headers.get("x-request-id") ?? "",
+        dataId,
+        secreto: candidato.secreto,
+      });
+      if (firma.ok) {
+        firmante = candidato.entorno;
+        break;
+      }
+      porque = firma.porque ?? porque;
+    }
+    if (!firmante) {
       // El motivo se registra pero no se contesta: decirle a quien prueba firmas si falló el
       // formato, el hash o la fecha es ayudarle a acertar en el siguiente intento.
-      registrar("firma rechazada:", firma.porque, "| tipo:", tipo, "| id:", dataId);
+      registrar("firma rechazada:", porque, "| tipo:", tipo, "| id:", dataId);
       return new Response("no", {status: 401});
+    }
+    tokens = tokens.filter((t) => t.entorno === firmante);
+    if (!tokens.length) {
+      // Firma buena de un modo del que no tenemos token. 500 para que Mercado Pago lo reintente
+      // cuando esté puesto, en vez de dar el pago por perdido.
+      registrar("ERROR: firmó el modo", firmante, "y no hay token de ese modo");
+      return new Response("sin configurar", {status: 500});
     }
   } else {
     registrar("AVISO: sin MP_WEBHOOK_SECRET, no se comprueba la firma. Ponlo en cuanto lo tengas.");
