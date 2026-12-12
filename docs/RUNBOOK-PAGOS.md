@@ -184,6 +184,49 @@ tope y la base le aplica otro, y el que se entera es él.
 
 ---
 
+## 4 bis. Repetir el cobro de prueba
+
+Una cuenta que ya pagó no puede volver a pagar: `crear-suscripcion` contesta 409 para no cobrar
+dos veces. Para repetir la prueba hay que deshacer la activación.
+
+**Primero, en Mercado Pago**, con el usuario de prueba comprador: *Mis suscripciones* → la de
+«Agente Lima Retail» → cancelar. Si no se cancela, sigue viva y autorizada, y el botón de
+verificar la encontraría otra vez. Además cobraría cada mes, lo cual en pruebas no duele pero
+ensucia los avisos.
+
+**Después, en la base:**
+
+```sql
+-- Deja la cuenta de prueba como estaba antes de pagar.
+-- `and mp_prueba` es el seguro: sobre una cuenta de cliente de verdad, esto no hace nada.
+update public.lr_agente_tenants
+   set plan_activo = false,
+       plan = 'sin_plan',
+       limite_leads = 0,
+       limite_tokens = 0,
+       vigente_hasta = null,
+       mp_preapproval_id = null
+ where clave = 'bujorgeluis'
+   and mp_prueba;
+
+-- Y que las viejas no vuelvan a activarla: verificar-suscripcion se salta las canceladas.
+update public.lr_agente_suscripciones s
+   set estado = 'cancelled'
+  from public.lr_agente_tenants t
+ where t.id = s.tenant_id
+   and t.clave = 'bujorgeluis'
+   and t.mp_prueba
+   and s.estado <> 'cancelled';
+```
+
+Cuando la prueba termine del todo, lo que devuelve la cuenta al mundo real:
+
+```sql
+update public.lr_agente_tenants set mp_prueba = false where clave = 'bujorgeluis';
+```
+
+---
+
 ## 5 bis. El alta automática
 
 Registrarse solo crea un usuario en `auth.users`: no hay ningún disparador allí. La cuenta de
