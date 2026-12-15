@@ -69,6 +69,7 @@ on:
           - canjear-cupon
           - cambiar-modo
           - asistente-catalogo
+          - gestionar-pedidos
 
 permissions:
   contents: read
@@ -115,7 +116,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts
 
       - name: Comprobar el token
         env:
@@ -171,6 +172,7 @@ jobs:
           desplegar_cupon() { supabase functions deploy canjear-cupon --remote="$REF" --yes; }
           desplegar_modo() { supabase functions deploy cambiar-modo --remote="$REF" --yes; }
           desplegar_catalogo() { supabase functions deploy asistente-catalogo --remote="$REF" --yes; }
+          desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
           desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
@@ -185,7 +187,8 @@ jobs:
             canjear-cupon)         desplegar_cupon ;;
             cambiar-modo)          desplegar_modo ;;
             asistente-catalogo)    desplegar_catalogo ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo ;;
+            gestionar-pedidos)     desplegar_pedidos ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos ;;
           esac
 
       - name: Comprobar que responden
@@ -217,6 +220,8 @@ jobs:
               canjear-cupon:401) ;;
               cambiar-modo:401) ;;
               asistente-catalogo:401) ;;
+              gestionar-pedidos:401) ;;
+              gestionar-pedidos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               cambiar-modo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               canjear-cupon:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -249,5 +254,6 @@ jobs:
             canjear-cupon)         mirar canjear-cupon ;;
             cambiar-modo)          mirar cambiar-modo ;;
             asistente-catalogo)    mirar asistente-catalogo ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo ;;
+            gestionar-pedidos)     mirar gestionar-pedidos ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos ;;
           esac
