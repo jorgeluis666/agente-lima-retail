@@ -77,3 +77,14 @@ test("la franja de aviso no deja la página más alta que la ventana", () => {
   assert.match(app, /setProperty\("--franja"/);
   assert.match(css, /\.disposicion \{ min-height: calc\(100vh - var\(--franja, 0px\)\); \}/);
 });
+
+test("la sesión se guarda con una clave propia y con sessionStorage de respaldo", () => {
+  assert.match(app, /const CLAVE_SESION = "lr_agente_s"/);
+  assert.match(app, /storageKey: CLAVE_SESION/);
+  assert.doesNotMatch(CLAVE_DE(app), /auth|token|sb-/, "la clave no se parece a lo que bloquean las extensiones");
+  // la franja solo sale tras fallar localStorage Y sessionStorage
+  const set = app.slice(app.indexOf("setItem(k, v) {"), app.indexOf("removeItem(k) {"));
+  assert.ok(set.indexOf("window.localStorage") < set.indexOf("window.sessionStorage"));
+  assert.ok(set.indexOf("window.sessionStorage") < set.indexOf("avisarAlmacenBloqueado"));
+});
+function CLAVE_DE(src) { return src.match(/const CLAVE_SESION = "([^"]+)"/)?.[1] ?? ""; }

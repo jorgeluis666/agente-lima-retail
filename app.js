@@ -56,18 +56,37 @@
   // Así que no nos fiamos de que escribir haya funcionado: se relee. Si no quedó, se sigue en
   // memoria —la sesión dura lo que dure la pestaña, pero se puede trabajar— y se avisa, porque una
   // sesión que no sobrevive a recargar es algo que la persona tiene que saber de antemano.
+  //
+  // Dos defensas antes de rendirse a la memoria, y la franja amarilla solo sale si fallan las dos:
+  //
+  //  1. La clave. La librería guarda por omisión en `sb-<proyecto>-auth-token`, y justo ese patrón
+  //     es el que las extensiones de bloqueo descartan. Con una clave propia, que no se parece a
+  //     nada de eso, lo normal es que se guarde sin más.
+  //  2. Otro almacén. Si localStorage no la retiene, se prueba sessionStorage: la sesión sobrevive
+  //     a recargar la pestaña aunque no a cerrar el navegador, que es mucho mejor que nada.
+  const CLAVE_SESION = "lr_agente_s";
   let enMemoria = null;
+
+  // Escribe y relee: que setItem no lance no quiere decir que el valor haya quedado.
+  function guardarEn(almacenNavegador, k, v) {
+    try {
+      almacenNavegador.setItem(k, v);
+      return almacenNavegador.getItem(k) === v;
+    } catch { return false; }
+  }
+
+  function leerDe(almacenNavegador, k) {
+    try { return almacenNavegador.getItem(k); } catch { return null; }
+  }
 
   const almacen = {
     getItem(k) {
-      if (enMemoria) return enMemoria.has(k) ? enMemoria.get(k) : null;
-      try { return window.localStorage.getItem(k); } catch { return null; }
+      if (enMemoria && enMemoria.has(k)) return enMemoria.get(k);
+      return leerDe(window.localStorage, k) ?? leerDe(window.sessionStorage, k);
     },
     setItem(k, v) {
-      try {
-        window.localStorage.setItem(k, v);
-        if (window.localStorage.getItem(k) === v) return;
-      } catch { /* abajo se recoge */ }
+      if (guardarEn(window.localStorage, k, v)) return;
+      if (guardarEn(window.sessionStorage, k, v)) return;
       if (!enMemoria) {
         enMemoria = new Map();
         avisarAlmacenBloqueado();
@@ -76,7 +95,9 @@
     },
     removeItem(k) {
       if (enMemoria) enMemoria.delete(k);
-      try { window.localStorage.removeItem(k); } catch { /* nada que hacer */ }
+      for (const a of [window.localStorage, window.sessionStorage]) {
+        try { a.removeItem(k); } catch { /* nada que hacer */ }
+      }
     },
   };
 
@@ -100,7 +121,7 @@
   }
 
   const db = window.supabase.createClient(cfg.url, cfg.anonKey, {
-    auth: {storage: almacen, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
+    auth: {storage: almacen, storageKey: CLAVE_SESION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
   });
 
   // ── Estado ──────────────────────────────────────────────────────────────
