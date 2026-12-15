@@ -47,7 +47,10 @@ export function saldoTokens(t) {
  * propia agencia, y sumarla inflaría el ingreso y el número de clientes con algo que nadie paga.
  * Su consumo SÍ cuenta en los tokens y el costo, porque eso lo paga la agencia de verdad.
  *
- * @param tipoCambio soles por dólar, o null si no está configurado: entonces no se inventa.
+ * @param {Record<string, any>[]} cuentas
+ * @param {number | null} [tipoCambio] soles por dólar, o null si no está configurado: entonces no se
+ *   inventa.
+ * @param {number} [ahora]
  */
 export function calcularKpis(cuentas, tipoCambio = null, ahora = Date.now()) {
   const kpis = {
