@@ -588,11 +588,14 @@
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
     usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
+    superadmin: {vista: "vistaSuperAdmin", titulo: "Super Admin", cargar: () => cargarAdmin()},
   };
   const cargados = new Set();
 
   function mostrarVista(cual) {
     if (!Object.hasOwn(MODULOS, cual)) cual = "agente";
+    // Quien no es super admin no llega a esa vista ni escribiendo #superadmin en la barra.
+    if (cual === "superadmin" && !soyAdmin) cual = "agente";
     for (const [nombre, modulo] of Object.entries(MODULOS)) {
       $(modulo.vista).hidden = nombre !== cual;
     }
@@ -1221,6 +1224,323 @@
     }
   }
 
+  // ── Super Admin ─────────────────────────────────────────────────────────────
+  //
+  // La sección solo se enseña si `es_super_admin()` dice que sí, pero eso es comodidad, no
+  // seguridad: cada acción la vuelve a comprobar `admin-acciones` en el servidor, y quien no esté en
+  // `lr_agente_super_admins` recibe 403 aunque abra la sección a mano desde las herramientas de
+  // desarrollo.
+  //
+  // Todo lo que se pinta aquí lo escribió alguien —nombre del negocio, correo, el último error de la
+  // bitácora—: `textContent` siempre, `innerHTML` nunca.
+  let soyAdmin = false;
+  let adminDatos = {kpis: null, cuentas: []};
+  let adminFiltro = "todos";
+  let adminElegida = null;
+
+  const ESTADOS_ADMIN = {
+    active: "Activo", trial: "En prueba", past_due: "Cobro atrasado",
+    suspended: "Suspendido", inactive: "Sin plan",
+  };
+  const FILTROS_ADMIN = [
+    ["todos", "Todos", () => true],
+    ["active", "Activos", (c) => c.estado === "active"],
+    ["trial", "En prueba", (c) => c.estado === "trial"],
+    ["por_vencer", "Por vencer", (c) => c.por_vencer],
+    ["suspended", "Suspendidos", (c) => c.estado === "suspended"],
+    ["error", "Con errores", (c) => !!c.error_at],
+  ];
+
+  const solesAdmin = (n) => "S/ " + Number(n || 0).toLocaleString("es-PE", {maximumFractionDigits: 2});
+  const fechaLarga = (iso) => iso
+    ? new Date(iso).toLocaleDateString("es-PE", {day: "2-digit", month: "short", year: "numeric"})
+    : "—";
+  const aFechaInput = (iso) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
+
+  async function averiguarSiSoyAdmin() {
+    try {
+      const {data, error} = await db.rpc("es_super_admin");
+      return !error && data === true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function llamarAdmin(accion, tenantId, payload, nota) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/admin-acciones", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + (session?.access_token || ""),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({accion, tenant_id: tenantId, payload: payload || {}, nota: nota || ""}),
+    });
+    const cuerpo = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(cuerpo.error || "No se pudo completar la acción.");
+    return cuerpo;
+  }
+
+  async function cargarAdmin() {
+    const aviso = $("adminAvisoLista");
+    aviso.hidden = true;
+    try {
+      const r = await llamarAdmin("listar_dashboard");
+      adminDatos = {kpis: r.kpis, cuentas: r.cuentas || []};
+      pintarAdmin();
+    } catch (e) {
+      aviso.hidden = false;
+      aviso.textContent = "No se pudo cargar: " + mensajeDeError(e);
+    }
+  }
+
+  function tarjetaKpi(nombre, cifra, pie) {
+    const t = nodo("div", "admin-kpi");
+    t.appendChild(nodo("div", "admin-kpi-nombre", nombre));
+    t.appendChild(nodo("div", "admin-kpi-cifra", cifra));
+    t.appendChild(nodo("div", "admin-kpi-pie", pie));
+    return t;
+  }
+
+  function pintarAdmin() {
+    const k = adminDatos.kpis;
+    const cuentas = adminDatos.cuentas;
+
+    const cajaKpis = $("adminKpis");
+    cajaKpis.textContent = "";
+    if (k) {
+      const costo = "US$ " + Number(k.costo_usd).toFixed(2) +
+        (k.costo_pen !== null && k.costo_pen !== undefined
+          ? " · " + solesAdmin(k.costo_pen)
+          : " · sin tipo de cambio para soles");
+      cajaKpis.appendChild(tarjetaKpi("Ingreso mensual activo", solesAdmin(k.ingreso_mensual_pen),
+        "Sin contar a Lima Retail"));
+      cajaKpis.appendChild(tarjetaKpi("Clientes",
+        k.activos + " activos · " + k.en_prueba + " en prueba",
+        k.por_vencer + " vencen en 3 días o menos"));
+      cajaKpis.appendChild(tarjetaKpi("Consumo del ciclo", miles(k.tokens_usados) + " tokens",
+        "Costo de la API: " + costo));
+      cajaKpis.appendChild(tarjetaKpi("Alertas", String(k.con_error + k.saldo_bajo),
+        k.con_error + " con error esta semana · " + k.saldo_bajo + " con menos del 10 % de tokens"));
+    }
+
+    const cajaFiltros = $("adminFiltros");
+    cajaFiltros.textContent = "";
+    for (const [clave, nombre, regla] of FILTROS_ADMIN) {
+      const b = nodo("button", "chip" + (clave === adminFiltro ? " activa" : ""),
+        nombre + " " + cuentas.filter(regla).length);
+      b.type = "button";
+      b.addEventListener("click", () => { adminFiltro = clave; pintarAdmin(); });
+      cajaFiltros.appendChild(b);
+    }
+
+    const regla = FILTROS_ADMIN.find((f) => f[0] === adminFiltro)[2];
+    const buscado = $("adminBuscar").value.trim().toLowerCase();
+    const visibles = cuentas.filter(regla).filter((c) => !buscado ||
+      [c.owner_email, c.nombre, c.clave].some((v) => String(v || "").toLowerCase().includes(buscado)));
+
+    const lista = $("adminLista");
+    lista.textContent = "";
+    if (!visibles.length) {
+      lista.appendChild(nodo("p", "suave admin-vacio", "No hay cuentas con ese filtro."));
+      return;
+    }
+    for (const c of visibles) lista.appendChild(filaAdmin(c));
+  }
+
+  function nombreDePlan(clave) {
+    if (clave === "prueba") return "Prueba";
+    const p = (window.LR_AGENTE_PLANES || []).find((x) => x.clave === clave);
+    return p ? p.nombre : (clave === "sin_plan" ? "Sin plan" : clave);
+  }
+
+  function celda(principal, secundario, claseSecundario) {
+    const d = nodo("div");
+    d.appendChild(nodo("div", "", principal));
+    if (secundario) d.appendChild(nodo("div", "suave pequeno " + (claseSecundario || ""), secundario));
+    return d;
+  }
+
+  function filaAdmin(c) {
+    const fila = nodo("div", "admin-fila");
+
+    const negocio = nodo("div");
+    negocio.appendChild(nodo("div", "admin-negocio", c.nombre || c.clave));
+    negocio.appendChild(nodo("div", "suave pequeno", c.owner_email || "sin dueño"));
+    fila.appendChild(negocio);
+
+    const plan = nodo("div");
+    plan.appendChild(nodo("div", "", nombreDePlan(c.plan)));
+    plan.appendChild(nodo("span", "admin-insignia " + c.estado, ESTADOS_ADMIN[c.estado] || c.estado));
+    fila.appendChild(plan);
+
+    fila.appendChild(celda(fechaLarga(c.vigente_hasta),
+      c.dias_bono ? "incluye " + c.dias_bono + " días de bono" : "vence"));
+
+    const tokens = nodo("div");
+    tokens.appendChild(nodo("div", "pequeno", miles(c.tokens_usados) + " / " + miles(c.limite_tokens)));
+    const barra = nodo("div", "barra");
+    const dentro = nodo("div", "barra-dentro");
+    const pct = c.limite_tokens > 0 ? Math.min(100, (c.tokens_usados / c.limite_tokens) * 100) : 0;
+    dentro.style.width = pct.toFixed(1) + "%";
+    dentro.className = "barra-dentro" + (pct >= 100 ? " lleno" : pct >= 80 ? " cerca" : "");
+    barra.appendChild(dentro);
+    tokens.appendChild(barra);
+    fila.appendChild(tokens);
+
+    const ws = nodo("div");
+    ws.appendChild(nodo("div", "pequeno", c.numero || "Sin número"));
+    if (c.error_at) ws.appendChild(nodo("div", "pequeno malo", "Error: " + (c.error_evento || "")));
+    fila.appendChild(ws);
+
+    const gestionar = nodo("button", "boton pequeno", "Gestionar");
+    gestionar.type = "button";
+    gestionar.addEventListener("click", () => abrirCajon(c.id));
+    fila.appendChild(gestionar);
+    return fila;
+  }
+
+  $("adminBuscar").addEventListener("input", () => pintarAdmin());
+
+  // ── El cajón de gestión ─────────────────────────────────────────────────────
+
+  const adminCuenta = () => adminDatos.cuentas.find((c) => c.id === adminElegida) || null;
+
+  function verPestana(nombre) {
+    for (const b of $("adminPestanas").querySelectorAll("[data-pestana]")) {
+      b.classList.toggle("activa", b.dataset.pestana === nombre);
+    }
+    for (const s of $("adminCajon").querySelectorAll("[data-panel]")) {
+      s.hidden = s.dataset.panel !== nombre;
+    }
+  }
+
+  function avisoAdmin(texto, tono) {
+    const a = $("adminAviso");
+    a.hidden = !texto;
+    a.className = "aviso" + (tono ? " " + tono : "");
+    a.textContent = texto || "";
+  }
+
+  function abrirCajon(id, conservarPestana) {
+    const c = adminDatos.cuentas.find((x) => x.id === id);
+    if (!c) return;
+    adminElegida = id;
+    $("adminCajonTitulo").textContent = c.nombre || c.clave;
+    $("adminCajonSub").textContent = (c.owner_email || "sin dueño") + " · " + c.clave;
+
+    if ([...$("adminPlan").options].some((o) => o.value === c.plan)) $("adminPlan").value = c.plan;
+    $("adminMeses").value = c.meses_contratados || 1;
+    $("adminInicio").value = aFechaInput(c.fecha_inicio) || aFechaInput(new Date().toISOString());
+    $("adminPago").value = aFechaInput(c.fecha_pago);
+    $("adminTarifa").value = c.tarifa_personalizada_pen ?? "";
+
+    $("adminTokensTexto").textContent = miles(c.tokens_usados) + " / " + miles(c.limite_tokens);
+    pintarBarra("adminTokensBarra", c.tokens_usados, c.limite_tokens);
+    $("adminLeadsTexto").textContent = miles(c.leads_usados) + " / " + miles(c.limite_leads);
+    pintarBarra("adminLeadsBarra", c.leads_usados, c.limite_leads);
+    $("adminCostoTexto").textContent = "Costo de la API en este ciclo: US$ " + Number(c.costo_usd).toFixed(4);
+
+    $("adminWhatsapp").textContent = c.numero
+      ? "Conectado: " + c.numero + " · número " + c.phone_number_id + " · cuenta " + c.waba_id
+      : "Sin número conectado.";
+    $("adminUltimoError").textContent = c.error_at
+      ? "Último error (" + fechaLarga(c.error_at) + "): " + (c.error_evento || "")
+      : "Sin errores en los últimos 7 días.";
+
+    $("adminSuspender").hidden = !c.activo;
+    $("adminReactivar").hidden = c.activo;
+    $("adminDesvincular").disabled = !c.numero;
+
+    $("adminNota").value = "";
+    $("adminConfirmar").value = "";
+    avisoAdmin("");
+    if (!conservarPestana) verPestana("plan");
+    $("adminVelo").hidden = false;
+    $("adminCajon").hidden = false;
+  }
+
+  function cerrarCajon() {
+    adminElegida = null;
+    $("adminVelo").hidden = true;
+    $("adminCajon").hidden = true;
+  }
+
+  $("adminCerrar").addEventListener("click", cerrarCajon);
+  $("adminVelo").addEventListener("click", cerrarCajon);
+  $("adminPestanas").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-pestana]");
+    if (b) verPestana(b.dataset.pestana);
+  });
+
+  // Todas las acciones pasan por aquí: se bloquea el botón, se llama, se recarga el tablero y se
+  // vuelve a pintar el cajón con lo que quedó. Lo que se enseña es lo que hay en la base, no lo que
+  // el panel cree haber pedido.
+  async function ejecutarAdmin(boton, accion, payload, confirmacion) {
+    const c = adminCuenta();
+    if (!c) return;
+    if (confirmacion && !window.confirm(confirmacion)) return;
+    avisoAdmin("");
+    boton.disabled = true;
+    try {
+      const r = await llamarAdmin(accion, c.id, payload, $("adminNota").value);
+      await cargarAdmin();
+      if (accion === "eliminar_cuenta_completa") { cerrarCajon(); return; }
+      abrirCajon(c.id, true);
+      avisoAdmin("Hecho." + (r.aviso ? " " + r.aviso : ""), "bueno");
+    } catch (e) {
+      avisoAdmin(mensajeDeError(e), "malo");
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
+  $("adminActivarPlan").addEventListener("click", (ev) => {
+    const c = adminCuenta();
+    if (!c) return;
+    const tarifa = $("adminTarifa").value.trim();
+    ejecutarAdmin(ev.currentTarget, "activar_plan_manual", {
+      plan: $("adminPlan").value,
+      meses: Number($("adminMeses").value),
+      fecha_inicio: $("adminInicio").value || undefined,
+      fecha_pago: $("adminPago").value || undefined,
+      tarifa: tarifa === "" ? null : Number(tarifa),
+    }, "¿Activar el plan " + nombreDePlan($("adminPlan").value) + " a " + (c.nombre || c.clave) + "?");
+  });
+
+  for (const b of $("adminCajon").querySelectorAll("[data-trial]")) {
+    b.addEventListener("click", (ev) => {
+      ejecutarAdmin(ev.currentTarget, "activar_trial", {dias: Number(b.dataset.trial)},
+        "¿Activar " + b.dataset.trial + " días de prueba? Si la cuenta tenía otro plan sin suscripción, se sustituye.");
+    });
+  }
+
+  $("adminDarBono").addEventListener("click", (ev) => {
+    ejecutarAdmin(ev.currentTarget, "regalar_bono_dias", {dias: Number($("adminBono").value)});
+  });
+  $("adminRecargar").addEventListener("click", (ev) => {
+    ejecutarAdmin(ev.currentTarget, "recargar_tokens", {tokens: Number($("adminRecarga").value)});
+  });
+  $("adminSuspender").addEventListener("click", (ev) => {
+    ejecutarAdmin(ev.currentTarget, "cambiar_estado_y_config", {estado: "suspended"},
+      "¿Suspender la cuenta? El agente deja de contestar de inmediato.");
+  });
+  $("adminReactivar").addEventListener("click", (ev) => {
+    ejecutarAdmin(ev.currentTarget, "cambiar_estado_y_config", {estado: "active"});
+  });
+  $("adminDesvincular").addEventListener("click", (ev) => {
+    ejecutarAdmin(ev.currentTarget, "desvincular_whatsapp", {},
+      "¿Desvincular el WhatsApp de esta cuenta? El agente deja de recibir mensajes.");
+  });
+  $("adminEliminar").addEventListener("click", (ev) => {
+    const c = adminCuenta();
+    if (!c) return;
+    ejecutarAdmin(ev.currentTarget, "eliminar_cuenta_completa",
+      {confirmar_correo: $("adminConfirmar").value},
+      "Se eliminará " + (c.nombre || c.clave) + " con todos sus datos. No se puede deshacer. ¿Seguro?");
+  });
+
+
   $("formClave").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const nueva = $("claveNueva").value;
@@ -1585,7 +1905,17 @@
     const {data} = await db.auth.getSession();
     sesion = data.session;
 
-    if (!sesion?.access_token) { ponerModo("entrar"); mostrar("puerta"); return; }
+    if (!sesion?.access_token) {
+      // Al salir no queda nada de lo que veía el administrador: ni el menú ni los datos.
+      soyAdmin = false;
+      adminDatos = {kpis: null, cuentas: []};
+      cargados.delete("superadmin");
+      $("moduloSuperAdmin").hidden = true;
+      cerrarCajon();
+      ponerModo("entrar");
+      mostrar("puerta");
+      return;
+    }
 
     const r = await cargarCuenta();
 
@@ -1610,6 +1940,9 @@
     $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
     ponerActivacion(cuenta);
+    // Antes de elegir la vista: si la dirección trae #superadmin, hay que saberlo ya.
+    soyAdmin = await averiguarSiSoyAdmin();
+    $("moduloSuperAdmin").hidden = !soyAdmin;
     mostrarVista(location.hash.replace(/^#/, ""));
 
     // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
