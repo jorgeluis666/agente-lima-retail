@@ -735,8 +735,17 @@
     caja.hidden = false;
     $("medidaLeadsCifra").textContent = miles(fila.leads) + " / " + miles(fila.limite_leads);
     pintarBarra("medidaLeadsBarra", fila.leads, fila.limite_leads);
-    $("medidaTokensCifra").textContent = miles(fila.tokens) + " / " + miles(fila.limite_tokens);
-    pintarBarra("medidaTokensBarra", fila.tokens, fila.limite_tokens);
+    // Para el dueño es un porcentaje que queda, no una cifra de tokens: «82 % disponible» se
+    // entiende sin saber qué es un token. Las cifras exactas quedan en el texto que sale al pasar el
+    // mouse. La barra enseña lo que queda, y se pone ámbar cuando baja del 20 %.
+    const tope = Number(fila.limite_tokens || 0);
+    const quedan = Math.max(0, tope - Number(fila.tokens || 0));
+    const libre = tope > 0 ? Math.max(0, Math.min(100, Math.round((quedan / tope) * 100))) : 0;
+    $("medidaTokensCifra").textContent = libre + " % disponible";
+    $("medidaTokensCifra").title = miles(quedan) + " de " + miles(tope) + " Tokens LR disponibles";
+    const barraTokens = $("medidaTokensBarra");
+    barraTokens.style.width = libre + "%";
+    barraTokens.className = "barra-dentro" + (libre === 0 ? " lleno" : libre <= 20 ? " cerca" : "");
 
     const fin = fila.periodo_fin ? new Date(fila.periodo_fin) : null;
     $("medidaCorte").textContent = fin
@@ -2103,7 +2112,7 @@
       // tapándolo con un filtro aquí que daría una falsa sensación de aislamiento.
       const {data, error} = await db
         .from("lr_suite_agenda_conversaciones")
-        .select("wa_id, nombre, estado, etapa, resumen, atencion, mensajes_count, ultimo_mensaje_at")
+        .select("wa_id, nombre, estado, etapa, resumen, atencion, semaforo, mensajes_count, ultimo_mensaje_at")
         .order("ultimo_mensaje_at", {ascending: false})
         .limit(50);
 
@@ -2120,6 +2129,9 @@
   }
 
   function visibles() {
+    if (filtro === "verde" || filtro === "amarillo") {
+      return conversaciones.filter((c) => c.semaforo === filtro);
+    }
     if (filtro === "atencion") return conversaciones.filter((c) => c.atencion);
     if (filtro === "humano") return conversaciones.filter((c) => c.estado === "humano");
     return conversaciones;
@@ -2149,14 +2161,23 @@
       fila.dataset.wa = c.wa_id;
 
       const arriba = nodo("div", "conversacion-fila");
+      const quien = nodo("span", "conversacion-nombre");
+      // El semáforo va antes del nombre. Gris no pinta nada: «sin señal» no es una etiqueta que
+      // haya que leer en cada fila.
+      if (c.semaforo === "verde" || c.semaforo === "amarillo") {
+        const punto = nodo("span", "punto " + c.semaforo);
+        punto.title = c.semaforo === "verde" ? "Listo para cerrar" : "Interesado";
+        quien.append(punto);
+      }
+      quien.append(c.nombre || c.wa_id);
       arriba.append(
-        nodo("span", "conversacion-nombre", c.nombre || c.wa_id),
+        quien,
         nodo("span", "suave pequeno", cuando(c.ultimo_mensaje_at)));
 
       const abajo = nodo("div", "fila");
       abajo.style.marginTop = "6px";
       abajo.append(nodo("span", "etiqueta " + (c.estado === "humano" ? "humano" : "bot"),
-        c.estado === "humano" ? "La atiendes tú" : "Contesta el asistente"));
+        c.estado === "humano" ? "Control manual: la atiendes tú" : "Atiende tu vendedor IA"));
       if (c.etapa && c.etapa !== "nuevo") abajo.append(nodo("span", "etiqueta", c.etapa));
       if (c.atencion) abajo.append(nodo("span", "etiqueta atencion", "Atención"));
 
@@ -2195,7 +2216,7 @@
     $("hiloMeta").textContent =
       [conv.wa_id, conv.etapa, `${conv.mensajes_count} mensajes`].filter(Boolean).join(" · ");
     $("botonTomar").textContent =
-      conv.estado === "humano" ? "Devolver al asistente" : "Tomar la conversación";
+      conv.estado === "humano" ? "Reactivar IA" : "Tomar control manual (Pausar IA)";
     $("mensajes").replaceChildren(nodo("div", "suave pequeno", "Cargando…"));
 
     const {data, error} = await db

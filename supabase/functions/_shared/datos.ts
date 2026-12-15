@@ -86,6 +86,9 @@ export type Conversacion = {
   etapa: string;
   resumen: string;
   atencion: string | null;
+  // La intención de compra, según el asistente en su último turno: verde (listo para cerrar o
+  // agendar), amarillo (interesado) o gris (curioso o sin señal todavía).
+  semaforo?: "verde" | "amarillo" | "gris";
   // Reserva propuesta y aún sin confirmar; vacío cuando no hay ninguna.
   reserva_pendiente?: Record<string, unknown>;
 };
@@ -296,7 +299,16 @@ export async function guardarMensajeCliente(
     wa_message_id: waMessageId,
     ...columnasMedia(media),
   });
-  if (!error) return true;
+  if (!error) {
+    // Cuándo habló el cliente por última vez. El seguimiento mide la ventana de 24 h de Meta desde
+    // aquí, y no desde `ultimo_mensaje_at`, que también se mueve cuando contesta el asistente.
+    await db()
+      .from("lr_suite_agenda_conversaciones")
+      .update({ ultimo_cliente_at: new Date().toISOString() })
+      .eq("tenant_id", cliente.tenantId)
+      .eq("wa_id", waId);
+    return true;
+  }
   if (error.code === "23505") return false; // unique_violation: ya lo habíamos contestado
   throw new Error(`No se pudo guardar el mensaje: ${error.message}`);
 }
@@ -341,7 +353,9 @@ export async function historial(cliente: Cliente, waId: string, limite = 20): Pr
 export async function marcarConversacion(
   cliente: Cliente,
   waId: string,
-  cambios: Partial<Pick<Conversacion, "etapa" | "resumen" | "atencion" | "estado" | "nombre">>,
+  cambios: Partial<Pick<Conversacion, "etapa" | "resumen" | "atencion" | "estado" | "nombre" | "semaforo">> & {
+    semaforo_at?: string;
+  },
 ) {
   await db()
     .from("lr_suite_agenda_conversaciones")
