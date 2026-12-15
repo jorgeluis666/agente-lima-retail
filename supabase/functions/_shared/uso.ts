@@ -30,7 +30,9 @@ export type Agente =
   | "whatsapp"
   // Pasar las notas de voz a texto. Es el único que no habla con Anthropic: llama a Gemini, cuya
   // tarifa está también en la tabla de precios.
-  | "voz";
+  | "voz"
+  // El asistente que ayuda al dueño a cargar su catálogo desde Mis Productos. Habla con Anthropic.
+  | "catalogo";
 
 export async function registrarUso(
   agente: Agente,
@@ -55,6 +57,9 @@ export async function registrarUso(
     // sale de costoDe(). OJO: costoDe() cae en el precio por defecto —Claude— cuando no conoce el
     // modelo, así que un modelo de otro proveedor SIN este campo se anotaría con un costo falso.
     costoUsd?: number;
+    // La clave de la operación, cuando se quiere que un reintento NO cobre dos veces. Con ella el
+    // cobro pasa por `lr_agente_descontar_tokens_op`; sin ella, por la de siempre.
+    operacion?: string;
   },
 ) {
   const usage = datos.usage ?? {};
@@ -80,8 +85,9 @@ export async function registrarUso(
   // hueco es servicio regalado que nadie vuelve a ver.
   let tokensLr: number | null = null;
   try {
-    const { data, error } = await db().rpc("lr_agente_descontar_tokens", {
+    const { data, error } = await db().rpc(datos.operacion ? "lr_agente_descontar_tokens_op" : "lr_agente_descontar_tokens", {
       p_tenant: tenantId,
+      ...(datos.operacion ? { p_operacion: datos.operacion } : {}),
       p_entrada: entero(usage.input_tokens),
       p_salida: entero(usage.output_tokens),
       p_cache_escribe: entero(usage.cache_creation_input_tokens),

@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=36">
+<link rel="stylesheet" href="estilos.css?v=37">
 </head>
 <body>
 
@@ -863,12 +863,47 @@
          Dos cosas: quién entra y cambiar tu propia contraseña. Los correos salen de
          `lr_agente_mis_usuarios()`, que cruza auth.users por dentro de la base: esa tabla no se
          expone al navegador y no va a empezar a exponerse por una lista. -->
-    <div id="vistaProductos" class="vista vista-scroll" hidden>
-      <div class="config">
-        <section class="config-bloque">
-          <h2>Mis Productos</h2>
-          <p class="suave">Aquí vas a subir tus fotos y poner precio a lo que vendes. Todavía no está listo: lo estamos terminando.</p>
+    <div id="vistaProductos" class="vista vista-scroll prod" hidden>
+      <div class="prod-pestanas" role="tablist" aria-label="Mis Productos">
+        <button type="button" role="tab" class="prod-pestana activa" id="prodTabChat" aria-selected="true">Conversar</button>
+        <button type="button" role="tab" class="prod-pestana" id="prodTabLista" aria-selected="false">Mis productos</button>
+      </div>
+      <div class="prod-layout" id="prodLayout" data-pestana="chat">
+
+        <section class="prod-chat" aria-label="Asistente de productos">
+          <h2>Cuéntame qué vendes</h2>
+          <p class="suave">Sube las fotos y escribe el nombre. Yo te pregunto el precio y lo dejo listo.</p>
+          <div class="prod-hilo" id="prodHilo" aria-live="polite"></div>
+
+          <div class="prod-borrador" id="prodBorrador" hidden>
+            <h3>Así quedaría</h3>
+            <div class="prod-borrador-fotos" id="prodBorradorFotos"></div>
+            <p class="prod-resumen" id="prodResumen"></p>
+            <div class="prod-botones">
+              <button type="button" class="boton primario" id="prodGuardar">Guardar producto</button>
+              <button type="button" class="boton secundario" id="prodDescartar">Empezar de nuevo</button>
+            </div>
+          </div>
+
+          <form id="formProd" class="prod-form" novalidate>
+            <div class="prod-adjuntas" id="prodAdjuntas"></div>
+            <input type="file" id="prodArchivos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+            <button type="button" class="boton secundario" id="prodSubir">Subir fotos</button>
+            <p class="pequeno suave" id="prodTopeFotos">Puedes mandar hasta 6 fotos por mensaje. Si tienes más, mándalas en otro mensaje, así no se mezclan.</p>
+            <label class="prod-etiqueta" for="prodTexto">Tu mensaje</label>
+            <textarea id="prodTexto" rows="3" maxlength="1500" placeholder="Ej: Polo algodón azul, tallas M y L"></textarea>
+            <button type="submit" class="boton primario" id="prodEnviar">Enviar</button>
+          </form>
+          <p class="pequeno" id="prodAviso" role="status"></p>
         </section>
+
+        <section class="prod-lista" aria-label="Tus productos">
+          <h2>Mis productos</h2>
+          <div class="prod-tarjetas" id="prodTarjetas"></div>
+          <p class="suave" id="prodVacio" hidden>Todavía no tienes productos. Sube una foto y cuéntame qué es: en un minuto tienes el primero.</p>
+          <p class="pequeno" id="prodListaAviso" role="status"></p>
+        </section>
+
       </div>
     </div>
 
@@ -1099,6 +1134,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

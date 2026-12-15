@@ -28,6 +28,10 @@ verify_jwt = true
 [functions.cambiar-modo]
 verify_jwt = true
 
+# El asistente del catálogo: solo con sesión. El negocio, el usuario y el permiso salen del JWT.
+[functions.asistente-catalogo]
+verify_jwt = true
+
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]

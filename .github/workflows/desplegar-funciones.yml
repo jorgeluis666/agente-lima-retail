@@ -68,6 +68,7 @@ on:
           - enviar-seguimientos
           - canjear-cupon
           - cambiar-modo
+          - asistente-catalogo
 
 permissions:
   contents: read
@@ -114,7 +115,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts
 
       - name: Comprobar el token
         env:
@@ -169,6 +170,7 @@ jobs:
           desplegar_admin() { supabase functions deploy admin-acciones --remote="$REF" --yes; }
           desplegar_cupon() { supabase functions deploy canjear-cupon --remote="$REF" --yes; }
           desplegar_modo() { supabase functions deploy cambiar-modo --remote="$REF" --yes; }
+          desplegar_catalogo() { supabase functions deploy asistente-catalogo --remote="$REF" --yes; }
           desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
@@ -182,7 +184,8 @@ jobs:
             enviar-seguimientos)   desplegar_seguimientos ;;
             canjear-cupon)         desplegar_cupon ;;
             cambiar-modo)          desplegar_modo ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo ;;
+            asistente-catalogo)    desplegar_catalogo ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo ;;
           esac
 
       - name: Comprobar que responden
@@ -213,6 +216,8 @@ jobs:
               admin-acciones:401) ;;
               canjear-cupon:401) ;;
               cambiar-modo:401) ;;
+              asistente-catalogo:401) ;;
+              asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               cambiar-modo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               canjear-cupon:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               # Pública a propósito (la llama pg_cron), pero sin el secreto de Vault contesta 401. Un 200
@@ -243,5 +248,6 @@ jobs:
             enviar-seguimientos)   mirar enviar-seguimientos ;;
             canjear-cupon)         mirar canjear-cupon ;;
             cambiar-modo)          mirar cambiar-modo ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo ;;
+            asistente-catalogo)    mirar asistente-catalogo ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo ;;
           esac
