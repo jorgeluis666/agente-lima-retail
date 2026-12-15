@@ -230,8 +230,9 @@ Deno.serve(async (peticion) => {
     if (accion === "guardar") {
       const { b, version } = await leerBorrador(tenant, user.id);
       // Doble toque: ya se guardó este mismo borrador → se devuelve el mismo producto.
-      if (cuerpo.borrador_id && b.ultimo_guardado?.borrador_id === cuerpo.borrador_id) {
-        return responder({ ok: true, producto_id: b.ultimo_guardado.producto_id, repetido: true });
+      const previo = b.ultimo_guardado;
+      if (cuerpo.borrador_id && previo && previo.borrador_id === cuerpo.borrador_id) {
+        return responder({ ok: true, producto_id: previo.producto_id, repetido: true });
       }
       if (cuerpo.borrador_id !== b.borrador_id) return responder({ error: "Este borrador ya cambió. Mira el resumen otra vez." }, 409);
       const v = validarProducto(b.propuesta, [...b.subidas, ...(await fotosDelProducto(tenant, b.edita))]);
