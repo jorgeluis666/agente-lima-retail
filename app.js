@@ -911,6 +911,10 @@
 
       $("cfgBotActivo").checked = c.bot_activo === true;
       ponerTextoInterruptor();
+      // Sin fila todavía, o con la columna vacía, vale lo de partida: activado y a las 2 horas.
+      $("cfgSeguimientoActivo").checked = c.seguimiento_activo !== false;
+      $("cfgSeguimientoHoras").value = String(c.seguimiento_horas === 4 ? 4 : 2);
+      ponerTextoSeguimiento();
       $("cfgNegocioNombre").value = c.negocio_nombre || "";
       $("cfgAsesorNombre").value = c.asesor_nombre || "";
       $("cfgNegocioServicios").value = c.negocio_servicios || "";
@@ -948,6 +952,15 @@
   }
   $("cfgBotActivo").addEventListener("change", ponerTextoInterruptor);
 
+  function ponerTextoSeguimiento() {
+    const activo = $("cfgSeguimientoActivo").checked;
+    $("cfgSeguimientoTexto").textContent = activo
+      ? "Activado: escribe una vez a quien deja en visto"
+      : "Apagado: no se escribe a quien deja en visto";
+    $("cfgSeguimientoHorasCaja").hidden = !activo;
+  }
+  $("cfgSeguimientoActivo").addEventListener("change", ponerTextoSeguimiento);
+
   $("botonAnadirCriterio").addEventListener("click", () => {
     const caja = $("cfgCriterios");
     const vacio = caja.querySelector(".criterios-vacio");
@@ -964,6 +977,8 @@
   async function guardarConfigCompleta() {
     const campos = {
       bot_activo: $("cfgBotActivo").checked,
+      seguimiento_activo: $("cfgSeguimientoActivo").checked,
+      seguimiento_horas: $("cfgSeguimientoHoras").value === "4" ? 4 : 2,
       negocio_nombre: $("cfgNegocioNombre").value.trim(),
       asesor_nombre: $("cfgAsesorNombre").value.trim(),
       negocio_servicios: $("cfgNegocioServicios").value.trim(),

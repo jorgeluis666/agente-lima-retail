@@ -28,3 +28,8 @@ verify_jwt = false
 # JWT activo el gancho se rompe entero y nadie recibe ni la confirmación de su cuenta.
 [functions.send-auth-email]
 verify_jwt = false
+
+# La llama pg_cron por pg_net cada 30 minutos, sin sesión. Se defiende con un secreto de Vault que la
+# propia base compara (lr_agente_seguimiento_autorizar): sin él contesta 401 a todo.
+[functions.enviar-seguimientos]
+verify_jwt = false

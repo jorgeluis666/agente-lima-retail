@@ -87,3 +87,18 @@ export async function clienteDelMensaje(phoneNumberId: string): Promise<Cliente 
 
   return { tenantId: String(data.tenant_id), phoneNumberId, token };
 }
+
+// El mismo cliente, pero buscado por cuenta y no por el número al que llegó un mensaje. Lo necesita
+// quien empieza la conversación en vez de contestarla —el seguimiento—, porque ahí no hay aviso de
+// Meta del que sacar `phone_number_id`. Misma regla: sin número activo y con token, no se escribe.
+export async function clienteDelTenant(tenantId: string): Promise<Cliente | null> {
+  const { data, error } = await db()
+    .from("lr_agente_numeros")
+    .select("phone_number_id, token, activo")
+    .eq("tenant_id", tenantId)
+    .neq("activo", false)
+    .limit(1)
+    .maybeSingle();
+  if (error || !data || !data.token || !data.phone_number_id) return null;
+  return { tenantId, phoneNumberId: String(data.phone_number_id), token: String(data.token) };
+}

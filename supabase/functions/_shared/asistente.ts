@@ -321,13 +321,14 @@ export function motivoReunion(ctx: Contexto): string {
 function bloqueSeguimiento(ctx: Contexto): string {
   if (!ctx.seguimiento) return "";
   return `# Este mensaje lo empiezas tú
-Nadie te ha escrito: esta persona lleva unas ${Math.round(ctx.seguimiento)} horas sin contestar y la conversación se
-va a cerrar sola. Escríbele una vez para retomarla.
-Recuerda en media frase de qué hablaban y dale una razón para volver —algo que se lleve de la
-llamada—, no un «¿sigues ahí?» ni un reproche por no haber contestado. Vuelve a ofrecer el
-horario. Si ya le ofreciste horas y no respondió, prueba otro ángulo en vez de repetir lo mismo.
-Es un mensaje suelto después de un silencio: si no tienes nada que aporte, es mejor no escribir
-nada que escribir por escribir.
+Nadie te ha escrito: esta persona lleva unas ${Math.round(ctx.seguimiento)} horas sin contestar. Escríbele UNA vez, con
+naturalidad y cordialidad, para retomar la conversación.
+Usa su nombre si lo sabes, recuerda en media frase lo que le interesaba —el producto, el servicio o
+lo que preguntó— y ofrécele ayuda para dar el siguiente paso: resolver una duda, separar su pedido
+o agendar, según lo que vende el negocio. Nada de «¿sigues ahí?», ni reproches por no haber
+contestado, ni prisa, ni promociones o descuentos que no estén en lo que sabes del negocio. Si ya
+le ofreciste algo y no respondió, prueba otro ángulo en vez de repetirlo. Un mensaje corto, de
+WhatsApp.
 
 `;
 }
@@ -1047,7 +1048,7 @@ async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise
     modelo: ctx.config.modelo_conversacion!,
     esfuerzo: "low",
     usuario: null,
-    llamada: ctx.prueba ? "prueba" : "chat",
+    llamada: ctx.prueba ? "prueba" : ctx.seguimiento ? "seguimiento" : "chat",
     // Con el wa_id la fila deja de ser «una llamada de diciembre» y pasa a ser «una llamada de
     // ESTA conversación»: es lo que permite sumar lo que costó atender a una persona.
     waId: ctx.conversacion.wa_id,
@@ -1074,7 +1075,19 @@ export async function redactar(
   // consulta al modelo y por eso es la más rápida— se guardó antes de que los otros dos leyeran el
   // historial, y los dos se quedaron sin contestar. Lo nuestro del final sobra para redactar: lo
   // que hay que responder es lo último que dijo el cliente.
-  if (mensajes.some((m) => m.role === "user")) {
+  if (ctx.seguimiento) {
+    // En el seguimiento es al revés: lo último de la conversación SÍ es del asistente, y quitarlo
+    // haría que el modelo volviera a contestar el último mensaje del cliente, repitiendo lo que ya
+    // se dijo. La historia entera se queda y se cierra con un aviso de la agencia —no del cliente—
+    // para que la conversación termine en un turno de usuario, que es lo que la API exige. Lo que
+    // hay que escribir lo dice el bloque «Este mensaje lo empiezas tú» del sistema.
+    mensajes.push({
+      role: "user",
+      content:
+        "[Aviso de la agencia, no es un mensaje del cliente: el cliente lleva horas sin contestar. " +
+        "Escribe ahora el mensaje de seguimiento que indican tus instrucciones, y nada más.]",
+    });
+  } else if (mensajes.some((m) => m.role === "user")) {
     while (mensajes.length && mensajes[mensajes.length - 1].role !== "user") mensajes.pop();
   }
 

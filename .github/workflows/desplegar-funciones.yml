@@ -65,6 +65,7 @@ on:
           - conectar-whatsapp
           - send-auth-email
           - conectar-google
+          - enviar-seguimientos
 
 permissions:
   contents: read
@@ -111,7 +112,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts
 
       - name: Comprobar el token
         env:
@@ -164,6 +165,7 @@ jobs:
           desplegar_correo() { supabase functions deploy send-auth-email --remote="$REF" --yes --no-verify-jwt; }
           desplegar_google() { supabase functions deploy conectar-google --remote="$REF" --yes; }
           desplegar_admin() { supabase functions deploy admin-acciones --remote="$REF" --yes; }
+          desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
             crear-suscripcion)     desplegar_crear ;;
@@ -173,7 +175,8 @@ jobs:
             send-auth-email)       desplegar_correo ;;
             conectar-google)       desplegar_google ;;
             admin-acciones)        desplegar_admin ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin ;;
+            enviar-seguimientos)   desplegar_seguimientos ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos ;;
           esac
 
       - name: Comprobar que responden
@@ -202,6 +205,10 @@ jobs:
               send-auth-email:401) ;;
               conectar-google:401) ;;
               admin-acciones:401) ;;
+              # Pública a propósito (la llama pg_cron), pero sin el secreto de Vault contesta 401. Un 200
+              # aquí sería que acepta a cualquiera.
+              enviar-seguimientos:401) ;;
+              enviar-seguimientos:200) echo "Acepta una llamada sin secreto."; return 1 ;;
               admin-acciones:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               # El motor contesta 403 a un POST sin la firma de Meta, que es lo correcto. Un 200
               # aquí querría decir que está aceptando cualquier cosa que le llegue.
@@ -223,5 +230,6 @@ jobs:
             send-auth-email)       mirar send-auth-email ;;
             conectar-google)       mirar conectar-google ;;
             admin-acciones)        mirar admin-acciones ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones ;;
+            enviar-seguimientos)   mirar enviar-seguimientos ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos ;;
           esac
