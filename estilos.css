@@ -829,17 +829,40 @@ a { color: var(--azul); }
 .promesas li { font-size: 14px; padding: 9px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; color: var(--tinta); }
 .promesas b { color: var(--verde); }
 
-/* Código de cortesía en la pantalla de planes. */
-.cupon { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--borde); }
-.cupon label { display: block; font-size: 14px; color: var(--tinta); margin-bottom: 8px; }
-.cupon .fila { display: flex; gap: 8px; flex-wrap: wrap; }
-.cupon input { flex: 1 1 200px; text-transform: uppercase; }
+/* Los campos de los cupones: el mismo aspecto que los de «Mejora tu Agente». */
+.cupon input, .admin-cupon-form input, .admin-cupon-form select {
+  display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px;
+  padding: 8px 10px; min-height: 40px; border: 1px solid var(--borde); border-radius: 8px;
+  background: #fff; color: var(--tinta);
+}
+.cupon input:focus, .admin-cupon-form input:focus, .admin-cupon-form select:focus {
+  outline: 0; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
 
-/* Cupones en el Super Admin. */
-.admin-cupones { margin-top: 28px; }
-.admin-cupon-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
-.admin-cupon-form label { display: grid; gap: 4px; font-size: 13px; }
+/* Código de cortesía en la pantalla de planes. */
+.cupon { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--borde); max-width: 520px; }
+.cupon label { display: block; font-size: 14px; font-weight: 550; color: var(--tinta); }
+.cupon-fila { display: flex; gap: 8px; align-items: flex-start; }
+.cupon-fila input { flex: 1 1 auto; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.cupon-fila .boton { flex: 0 0 auto; min-height: 40px; }
+.cupon p { margin: 8px 0 0; }
+
+/* Cupones en el Super Admin: una tarjeta con el formulario y, debajo, la lista. */
+.admin-cupones { margin-top: 28px; padding: 18px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.admin-cupones .admin-sub { margin-top: 0; }
+.admin-cupon-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.admin-cupon-form label {
+  display: block; font-size: 11px; font-weight: 500; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--suave);
+}
+.admin-cupon-form input::placeholder { text-transform: none; letter-spacing: 0; }
 .admin-cupon-form .ancho { grid-column: 1 / -1; }
-.admin-cupon { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; background: #fff; }
-.admin-cupon-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-cupon-form .boton { grid-column: 1 / -1; justify-self: start; min-height: 40px; padding: 0 22px; }
+.admin-cupones #cuponAdmAviso { margin: 12px 0 0; }
+.admin-cupones .admin-lista { margin-top: 14px; display: grid; gap: 10px; }
+.admin-cupon { border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; background: #f8fafc; justify-items: start; }
+.admin-cupon-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
 .admin-cupon-codigo { letter-spacing: .04em; }
+.admin-cupon .boton { margin-top: 6px; }
+@media (max-width: 860px) { .admin-cupon-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .admin-cupon-form { grid-template-columns: 1fr; } .cupon-fila { flex-wrap: wrap; } }
