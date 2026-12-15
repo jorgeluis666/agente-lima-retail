@@ -31,6 +31,7 @@ import {
   leerCriterios,
   leerEstandares,
   leerGoogle,
+  leerModo,
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva } from "../_shared/freno.ts";
@@ -61,6 +62,10 @@ async function seguir(candidata: Candidata): Promise<"enviado" | "omitido"> {
   // La prueba controlada: si el negocio limitó el bot a unos números, el seguimiento también.
   const suyo = waId.replace(/\D/g, "");
   if (config.numeros_permitidos.length && !config.numeros_permitidos.includes(suyo)) return "omitido";
+
+  // El seguimiento empuja hacia la reunión: en un negocio que vende productos no corresponde, y
+  // hasta que el catálogo llegue al asistente no hay otro mensaje que mandar. Se omite.
+  if ((await leerModo(cliente)) === "ecommerce") return "omitido";
 
   // El freno de siempre. Es un lead que ya contaba este periodo, así que no gasta cupo de leads;
   // lo que comprueba es el plan, el saldo y la reserva.

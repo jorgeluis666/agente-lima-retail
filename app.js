@@ -677,6 +677,9 @@
     const conNumero = !!(c && c.numero_conectado);
 
     $("activacion").hidden = planActivo && conNumero && personalidadHecha;
+    // La pregunta de la modalidad se hace mientras la cuenta se está montando. Una vez conectado el
+    // número ya no estorba: se cambia después desde Configuración.
+    $("tarjetaModo").hidden = !c || conNumero;
 
     // Mientras falte el plan o el número no puede entrar ni un mensaje, así que la bandeja no está
     // vacía: está de adorno. Y con los filtros puestos encima parece que algo se está filtrando.
@@ -724,14 +727,36 @@
   const MODULOS = {
     agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
+    productos:  {vista: "vistaProductos",  titulo: "Mis Productos"},
+    resultados: {vista: "vistaResultados", titulo: "Resultados de Venta"},
+    anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios"},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
     usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
     superadmin: {vista: "vistaSuperAdmin", titulo: "Super Admin", cargar: () => cargarAdmin()},
   };
   const cargados = new Set();
 
+  // Qué módulos son de qué modalidad. Lo que no está aquí se ve siempre: Agente WhatsApp, Mejora tu
+  // Agente y Usuarios y Claves. Esto es comodidad de pantalla: lo que de verdad manda es el
+  // servidor (el webhook y las herramientas vuelven a mirar la modalidad en cada mensaje).
+  const MODULO_SOLO = {
+    agenda: "servicios",
+    productos: "ecommerce",
+    resultados: "ecommerce",
+    anuncios: "ecommerce",
+  };
+  const modoActual = () => (cuenta && cuenta.modo === "ecommerce" ? "ecommerce" : "servicios");
+
+  function aplicarModo() {
+    for (const a of document.querySelectorAll(".lateral nav .modulo[data-solo]")) {
+      a.hidden = a.dataset.solo !== modoActual();
+    }
+  }
+
   function mostrarVista(cual) {
     if (!Object.hasOwn(MODULOS, cual)) cual = "agente";
+    // Escribir #agenda en la barra de un negocio que vende productos (o al revés) no abre nada.
+    if (MODULO_SOLO[cual] && MODULO_SOLO[cual] !== modoActual()) cual = "agente";
     // Quien no es super admin no llega a esa vista ni escribiendo #superadmin en la barra.
     if (cual === "superadmin" && !soyAdmin) cual = "agente";
     for (const [nombre, modulo] of Object.entries(MODULOS)) {
@@ -1752,6 +1777,7 @@
     horario: ["Horario", "Cuándo puede ofrecer citas y cuánto dura cada una."],
     criterio: ["Afinación de criterio", "Las preguntas que te hacen siempre, con la respuesta que quieres que dé."],
     whatsapp: ["WhatsApp", "El número por el que atiende el agente."],
+    modalidad: ["Modalidad", "Si tu WhatsApp agenda citas o vende productos."],
   };
 
   function verPasoConfig(paso) {
@@ -1762,7 +1788,7 @@
     for (const bloque of $("vistaMejora").querySelectorAll("[data-paso]")) {
       bloque.hidden = bloque.dataset.paso !== paso;
     }
-    $("formConfig").hidden = paso === "whatsapp";
+    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad";
     $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
     $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
   }
@@ -1771,6 +1797,130 @@
     b.addEventListener("click", () => verPasoConfig(b.dataset.irPaso));
   }
   verPasoConfig("identidad");
+
+  // ── Modalidad: agendar citas o vender productos ──────────
+  //
+  // Dos pasadas contra `cambiar-modo`: la primera NO cambia nada y devuelve lo que queda pendiente
+  // (citas futuras, pedidos); la segunda, ya con el sí, cambia. Nada se cancela ni se borra al
+  // cambiar: lo que había sigue ahí y lo atiende quien lo tenga.
+  const NOMBRE_MODO = {servicios: "Agendar citas", ecommerce: "Vender productos"};
+  let modoPendiente = null;
+
+  async function pedirCambioDeModo(modo, confirmar) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/cambiar-modo", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + (session?.access_token || ""),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({modo, confirmar}),
+    });
+    const respuesta = await r.json().catch(() => ({}));
+    if (!r.ok || !respuesta.ok) throw new Error(respuesta.error || "No se pudo cambiar. Inténtalo de nuevo.");
+    return respuesta;
+  }
+
+  function pintarModo() {
+    const modo = modoActual();
+    const soyDueno = !!cuenta && (cuenta.rol === "admin" || cuenta.rol === "agencia");
+    $("modoActualTexto").textContent = "Ahora tu WhatsApp está en: " + NOMBRE_MODO[modo] + ".";
+    for (const b of document.querySelectorAll(".modo-opcion")) {
+      const es = b.dataset.modo === modo;
+      b.setAttribute("aria-pressed", es ? "true" : "false");
+      b.classList.toggle("elegido", es);
+      // El estado no depende solo del color: lleva un texto.
+      b.dataset.estado = es ? "Elegido" : "";
+      b.disabled = !soyDueno;
+    }
+    $("modoSoloAdmin").hidden = soyDueno;
+  }
+
+  async function elegirModoEnAlta(modo) {
+    const aviso = $("modoAltaAviso");
+    if (modo === modoActual()) { aviso.textContent = ""; return; }
+    aviso.className = "pequeno suave";
+    aviso.textContent = "Guardando…";
+    try {
+      const previo = await pedirCambioDeModo(modo, false);
+      if (previo.citas_futuras > 0 || previo.pedidos_pendientes > 0) {
+        aviso.textContent = "Tienes citas o pedidos pendientes. Cámbialo en Configuración → Modalidad, donde te explicamos qué pasa con ellos.";
+        return;
+      }
+      await pedirCambioDeModo(modo, true);
+      cuenta.modo = modo;
+      aplicarModo();
+      pintarModo();
+      aviso.textContent = "Listo: " + NOMBRE_MODO[modo] + ".";
+    } catch (err) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = mensajeDeError(err);
+    }
+  }
+
+  function textoDelCambio(modo, previo) {
+    const queSeOculta = modo === "ecommerce"
+      ? "Se oculta la Agenda y el agente deja de ofrecer horarios."
+      : "Se ocultan Mis Productos, Resultados de Venta y Anuncios y el agente deja de hablar de productos.";
+    const pendientes = [];
+    if (previo.citas_futuras > 0) {
+      pendientes.push(previo.citas_futuras + (previo.citas_futuras === 1 ? " cita agendada" : " citas agendadas"));
+    }
+    if (previo.pedidos_pendientes > 0) {
+      pendientes.push(previo.pedidos_pendientes + (previo.pedidos_pendientes === 1 ? " pedido pendiente" : " pedidos pendientes"));
+    }
+    const resto = pendientes.length
+      ? " Tienes " + pendientes.join(" y ") + ": NO se cancelan ni se borran, siguen ahí y los atiendes tú."
+      : "";
+    return queSeOculta + resto + " No se borra nada: tus citas, productos y ventas quedan guardados y vuelven si cambias de nuevo.";
+  }
+
+  function iniciarCambioEnConfig(modo) {
+    const aviso = $("modoAviso");
+    aviso.textContent = "";
+    if (modo === modoActual()) return;
+    $("modoConfirmar").disabled = true;
+    pedirCambioDeModo(modo, false).then((previo) => {
+      modoPendiente = modo;
+      $("modoConfirmaTexto").textContent = "¿Cambiar a «" + NOMBRE_MODO[modo] + "»? " + textoDelCambio(modo, previo);
+      $("modoConfirma").hidden = false;
+      $("modoConfirmar").disabled = false;
+    }).catch((err) => {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = mensajeDeError(err);
+    });
+  }
+
+  for (const b of document.querySelectorAll(".modo-opcion")) {
+    b.addEventListener("click", () => {
+      if (b.closest("#tarjetaModo")) elegirModoEnAlta(b.dataset.modo);
+      else iniciarCambioEnConfig(b.dataset.modo);
+    });
+  }
+  $("modoCancelar").addEventListener("click", () => {
+    modoPendiente = null;
+    $("modoConfirma").hidden = true;
+  });
+  $("modoConfirmar").addEventListener("click", async () => {
+    if (!modoPendiente) return;
+    const aviso = $("modoAviso");
+    $("modoConfirmar").disabled = true;
+    aviso.className = "pequeno suave";
+    aviso.textContent = "Cambiando…";
+    try {
+      await pedirCambioDeModo(modoPendiente, true);
+      cuenta.modo = modoPendiente;
+      modoPendiente = null;
+      $("modoConfirma").hidden = true;
+      aplicarModo();
+      pintarModo();
+      aviso.textContent = "Listo. Tu WhatsApp ahora está en: " + NOMBRE_MODO[cuenta.modo] + ".";
+    } catch (err) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = mensajeDeError(err);
+      $("modoConfirmar").disabled = false;
+    }
+  });
 
   // ── Super Admin ─────────────────────────────────────────────────────────────
   //
@@ -2353,6 +2503,7 @@
     // que es exactamente lo que hay— en vez de enseñar un error de base de datos a un cliente.
     // Y si falla hasta el último, el problema es la sesión o el permiso, y ahí sí hay que parar.
     const intentos = [
+      "tenant_id, rol, lr_agente_tenants(nombre, plan, plan_activo, activo, vigente_hasta, numero_conectado, modo_negocio)",
       "tenant_id, rol, lr_agente_tenants(nombre, plan, plan_activo, activo, vigente_hasta, numero_conectado)",
       "tenant_id, rol, lr_agente_tenants(nombre)",
       "tenant_id, rol",
@@ -2394,6 +2545,9 @@
         plan: t.plan || null,
         planAlDia: habilitada && !!t.plan_activo && vigente,
         numero_conectado: !!t.numero_conectado,
+        // Sin la columna (migración 180 sin aplicar) todas las cuentas son de servicios, que es lo
+        // que han sido siempre.
+        modo: t.modo_negocio === "ecommerce" ? "ecommerce" : "servicios",
       },
       varias: data.length > 1,
     };
@@ -2624,6 +2778,8 @@
     // armazón de verdad con los dos pasos dentro, no una tarjeta suelta: lo que está a punto de
     // comprar tiene que verlo, y la bandeja vacía es parte de lo que compra.
     cuenta = r.vacio ? null : r.cuenta;
+    aplicarModo();
+    pintarModo();
     $("cuentaNombre").textContent = cuenta ? cuenta.nombre : "Tu cuenta";
     correoSesion = sesion.user?.email || "";
     $("cuentaCorreo").textContent = correoSesion;

@@ -139,7 +139,14 @@ export type Contexto = {
   transferido?: boolean;
   // La intención de compra que el asistente marcó en este turno, si la marcó.
   semaforo?: Semaforo | null;
+  // Modalidad del negocio en ESTE mensaje. Sin valor se trata como «servicios».
+  modo?: "servicios" | "ecommerce";
 };
+
+// Lo único que el asistente de un negocio que vende productos puede hacer con la agenda: nada.
+// Las herramientas de agenda no se ofrecen y, aunque el modelo las pidiera, no se ejecutan.
+const HERRAMIENTAS_DE_AGENDA = ["ver_huecos", "reservar_cita"];
+export const esComercio = (ctx: Contexto) => ctx.modo === "ecommerce";
 
 // El contacto que escribe desde un anuncio no viene a preguntar por su cita: es un lead. El
 // asistente lo atiende igual, pero con un objetivo: la reunión de diagnóstico.
@@ -383,6 +390,29 @@ cada una.`,
 }
 
 export function promptSistema(ctx: Contexto): string {
+  return esComercio(ctx) ? promptComercio(ctx) : promptServicios(ctx);
+}
+
+// Negocio que vende productos. En esta entrega el catálogo todavía no llega al asistente (viene
+// con la búsqueda de productos): por eso NO promete precios, tallas ni disponibilidad, y lo que no
+// sabe lo deja para una persona. La agenda no existe aquí: no se ofrecen citas.
+function promptComercio(ctx: Contexto): string {
+  return `Eres parte del equipo de ${negocioDe(ctx)} y atiendes su WhatsApp. El negocio vende
+productos: no agendas citas ni reuniones y no ofreces horarios, aunque la conversación anterior
+hable de ello.
+
+Reglas:
+- Responde en español de Perú, breve, claro y amable.
+- No inventes precios, tallas, colores, stock, envíos, garantías ni descuentos. Si no lo sabes con
+  certeza por lo que está más abajo, dilo y usa transferir_a_humano o dejar_solicitud.
+- No confirmes ventas ni pagos: eso lo hace una persona del negocio.
+- Si pide hablar con alguien, usa transferir_a_humano.
+
+# Lo que sabes del negocio
+${bloqueConocimiento(ctx.conocimiento)}`;
+}
+
+function promptServicios(ctx: Contexto): string {
   const { config, estandares, conversacion } = ctx;
   const tipos = config.tipos.length
     ? config.tipos
@@ -508,6 +538,12 @@ Etapa: ${conversacion.etapa}. ${conversacion.resumen ? `Resumen: ${conversacion.
 
 // ── Herramientas ───────────────────────────────────────────────────────────
 function herramientas(ctx: Contexto): Anthropic.Tool[] {
+  return todasLasHerramientas(ctx).filter((h) =>
+    !(esComercio(ctx) && HERRAMIENTAS_DE_AGENDA.includes(h.name))
+  );
+}
+
+function todasLasHerramientas(ctx: Contexto): Anthropic.Tool[] {
   const ids = ctx.config.tipos.map((t) => t.id);
   return [
     {
@@ -986,6 +1022,10 @@ async function ejecutar(ctx: Contexto, nombre: string, entrada: Record<string, a
 }
 
 async function correrHerramienta(ctx: Contexto, nombre: string, entrada: Record<string, any>) {
+  // Segunda llave: la modalidad se vuelve a comprobar al ejecutar, no solo al ofrecer.
+  if (esComercio(ctx) && HERRAMIENTAS_DE_AGENDA.includes(nombre)) {
+    return { ok: false, motivo: "no_disponible_en_este_negocio" };
+  }
   if (nombre === "ver_huecos") return await verHuecos(ctx, entrada);
   if (nombre === "transferir_a_humano") return await transferirAHumano(ctx, String(entrada.motivo || ""));
 

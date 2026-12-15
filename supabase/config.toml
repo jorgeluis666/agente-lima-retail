@@ -23,6 +23,11 @@ verify_jwt = true
 [functions.canjear-cupon]
 verify_jwt = true
 
+# Cambiar entre agendar citas y vender productos: solo con sesión. La cuenta y el permiso salen del
+# JWT y de la base, no del cuerpo.
+[functions.cambiar-modo]
+verify_jwt = true
+
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]
