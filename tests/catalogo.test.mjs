@@ -169,7 +169,7 @@ test('editar exige un producto verificado del negocio, nunca por parecido de nom
 test('un reintento del mismo mensaje devuelve lo ya contestado, y el doble toque no duplica', () => {
   assert.match(funcion, /b\.turnos\.find\(\(t\) => t\.op === op\)/);
   assert.match(funcion, /repetido: true/);
-  assert.match(funcion, /ultimo_guardado\?\.borrador_id === cuerpo\.borrador_id/);
+  assert.match(funcion, /previo\.borrador_id === cuerpo\.borrador_id/);
   assert.match(funcion, /p_clave: `\$\{user\.id\}:\$\{b\.borrador_id\}`/);
 });
 
