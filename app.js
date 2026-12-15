@@ -727,7 +727,7 @@
   const MODULOS = {
     agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
-    productos:  {vista: "vistaProductos",  titulo: "Mis Productos"},
+    productos:  {vista: "vistaProductos",  titulo: "Mis Productos", cargar: () => cargarProductos()},
     resultados: {vista: "vistaResultados", titulo: "Resultados de Venta"},
     anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios"},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
@@ -1921,6 +1921,327 @@
       $("modoConfirmar").disabled = false;
     }
   });
+
+  // ── Mis Productos ───────────────────────────────────
+  //
+  // El navegador solo muestra y manda. Qué es un producto válido, cuánto cuesta cada mensaje y qué se
+  // guarda lo decide `asistente-catalogo`; el borrador vive en el servidor, así que cambiar de
+  // pestaña, de celular o cerrar el navegador no lo pierde. Todo lo que se pinta lo escribió un
+  // dueño o lo redactó un modelo: `textContent` siempre.
+  const MAX_FOTOS_TURNO = 6;
+  const BUCKET_PRODUCTOS = "productos-catalogo";
+  let prodBorrador = null;      // lo último que dijo el servidor del borrador
+  let prodAdjuntas = [];        // rutas subidas que irán en el próximo mensaje
+  let prodOp = null;            // clave del mensaje en curso: un reintento NO cobra dos veces
+  let prodOcupado = false;
+  const urlsFotos = new Map();  // ruta → enlace firmado de corta duración (nunca se guarda en la base)
+
+  // Igual que formatoSoles de _compartido/catalogo.js: «S/ 1,250.00».
+  function solesPrecio(valor) {
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return "S/ —";
+    const [ent, dec] = Math.abs(n).toFixed(2).split(".");
+    return (n < 0 ? "-" : "") + "S/ " + ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
+  }
+
+  async function llamarCatalogo(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/asistente-catalogo", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const respuesta = await r.json().catch(() => ({}));
+    if (!r.ok || !respuesta.ok) {
+      const e = new Error(respuesta.error || "No se pudo completar. Inténtalo de nuevo.");
+      e.motivo = respuesta.motivo;
+      throw e;
+    }
+    return respuesta;
+  }
+
+  async function firmarFotos(rutas) {
+    const faltan = rutas.filter((r) => r && !urlsFotos.has(r));
+    if (faltan.length) {
+      const {data} = await db.storage.from(BUCKET_PRODUCTOS).createSignedUrls(faltan, 3600);
+      for (const f of data || []) if (f.signedUrl) urlsFotos.set(f.path, f.signedUrl);
+    }
+  }
+
+  function foto(ruta, alt, clase) {
+    const img = nodo("img", clase || "prod-foto");
+    img.alt = alt || "Foto del producto";
+    img.loading = "lazy";
+    const url = urlsFotos.get(ruta);
+    if (url) img.src = url;
+    return img;
+  }
+
+  function avisoProd(texto, malo) {
+    const a = $("prodAviso");
+    a.className = "pequeno" + (malo ? " aviso malo" : " suave");
+    a.textContent = texto || "";
+  }
+
+  function burbuja(rol, texto) {
+    const b = nodo("div", "prod-burbuja " + rol);
+    b.append(nodo("b", null, rol === "yo" ? "Tú" : "Asistente"), nodo("p", null, texto));
+    $("prodHilo").append(b);
+    $("prodHilo").scrollTop = $("prodHilo").scrollHeight;
+  }
+
+  async function pintarBorrador() {
+    const b = prodBorrador;
+    const hilo = $("prodHilo");
+    hilo.replaceChildren();
+    for (const t of (b?.turnos || [])) {
+      if (t.usuario) burbuja("yo", t.usuario);
+      burbuja("asistente", t.asistente);
+    }
+    $("prodBorrador").hidden = !(b && b.listo);
+    if (b && b.listo) {
+      await firmarFotos(b.producto.fotos);
+      $("prodResumen").textContent = b.resumen;
+      const caja = $("prodBorradorFotos");
+      caja.replaceChildren(...b.producto.fotos.map((r) => foto(r, b.producto.nombre, "prod-foto-mini")));
+    }
+  }
+
+  async function pintarAdjuntas() {
+    await firmarFotos(prodAdjuntas);
+    const caja = $("prodAdjuntas");
+    caja.replaceChildren(...prodAdjuntas.map((r) => {
+      const c = nodo("div", "prod-adjunta");
+      const quitar = nodo("button", "prod-quitar", "Quitar");
+      quitar.type = "button";
+      quitar.setAttribute("aria-label", "Quitar esta foto del mensaje");
+      quitar.addEventListener("click", () => { prodAdjuntas = prodAdjuntas.filter((x) => x !== r); pintarAdjuntas(); });
+      c.append(foto(r, "Foto para enviar", "prod-foto-mini"), quitar);
+      return c;
+    }));
+    $("prodTopeFotos").textContent = prodAdjuntas.length
+      ? prodAdjuntas.length + " de " + MAX_FOTOS_TURNO + " fotos en este mensaje. Si tienes más, mándalas en otro mensaje."
+      : "Puedes mandar hasta " + MAX_FOTOS_TURNO + " fotos por mensaje. Si tienes más, mándalas en otro mensaje, así no se mezclan.";
+  }
+
+  // Se achica la foto antes de subirla: 1600 px de lado alcanzan para que el asistente la vea bien, y
+  // una foto de celular de 8 MB no entra al límite de 4 MB ni cuesta lo que costaría en tokens.
+  async function achicar(archivo) {
+    const bmp = await createImageBitmap(archivo);
+    const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.round(bmp.width * escala);
+    lienzo.height = Math.round(bmp.height * escala);
+    lienzo.getContext("2d").drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
+    const blob = await new Promise((ok) => lienzo.toBlob(ok, "image/jpeg", 0.85));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(bin);
+  }
+
+  async function subirFotos(archivos) {
+    const sitio = MAX_FOTOS_TURNO - prodAdjuntas.length;
+    const lista = [...archivos].slice(0, Math.max(sitio, 0));
+    if (archivos.length > lista.length) {
+      avisoProd("Solo caben " + MAX_FOTOS_TURNO + " fotos por mensaje. Puse las primeras " + lista.length + "; manda las demás en otro mensaje.", true);
+    } else {
+      avisoProd("Subiendo…");
+    }
+    prodOcupado = true;
+    $("prodSubir").disabled = true;
+    try {
+      for (const f of lista) {
+        const base64 = await achicar(f);
+        const r = await llamarCatalogo({accion: "subir_foto", base64});
+        prodAdjuntas.push(r.ruta);
+        prodBorrador = r.borrador;
+      }
+      if (archivos.length <= lista.length) avisoProd("");
+      await pintarAdjuntas();
+    } catch (err) {
+      avisoProd(mensajeDeError(err), true);
+    } finally {
+      prodOcupado = false;
+      $("prodSubir").disabled = false;
+      $("prodArchivos").value = "";
+    }
+  }
+
+  async function enviarProd(ev) {
+    ev.preventDefault();
+    if (prodOcupado) return;
+    const texto = $("prodTexto").value.trim();
+    if (!texto && !prodAdjuntas.length) { avisoProd("Escribe algo o sube una foto.", true); return; }
+    prodOcupado = true;
+    $("prodEnviar").disabled = true;
+    avisoProd("El asistente está pensando…");
+    // La clave se queda hasta que el mensaje sale bien: si falla la red y se vuelve a enviar, es la
+    // misma operación y no se cobra dos veces.
+    prodOp = prodOp || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+    try {
+      const r = await llamarCatalogo({accion: "turno", op_id: prodOp, mensaje: texto, fotos: prodAdjuntas});
+      prodBorrador = r.borrador;
+      prodOp = null;
+      prodAdjuntas = [];
+      $("prodTexto").value = "";
+      avisoProd("");
+      await pintarBorrador();
+      await pintarAdjuntas();
+    } catch (err) {
+      avisoProd(mensajeDeError(err) + (err.motivo ? "" : " Tu mensaje sigue escrito: vuelve a enviarlo."), true);
+    } finally {
+      prodOcupado = false;
+      $("prodEnviar").disabled = false;
+    }
+  }
+
+  async function guardarProducto() {
+    if (prodOcupado || !prodBorrador?.listo) return;
+    prodOcupado = true;
+    $("prodGuardar").disabled = true;
+    avisoProd("Guardando…");
+    try {
+      await llamarCatalogo({accion: "guardar", borrador_id: prodBorrador.borrador_id});
+      const r = await llamarCatalogo({accion: "estado_borrador"});
+      prodBorrador = r.borrador;
+      prodAdjuntas = [];
+      await pintarBorrador();
+      await pintarAdjuntas();
+      await cargarListaProductos();
+      avisoProd("¡Listo! Tu producto ya está en tu catálogo.");
+    } catch (err) {
+      avisoProd(mensajeDeError(err), true);
+    } finally {
+      prodOcupado = false;
+      $("prodGuardar").disabled = false;
+    }
+  }
+
+  async function descartarBorrador() {
+    if (prodOcupado) return;
+    try {
+      await llamarCatalogo({accion: "descartar"});
+      const r = await llamarCatalogo({accion: "estado_borrador"});
+      prodBorrador = r.borrador;
+      prodAdjuntas = [];
+      prodOp = null;
+      avisoProd("");
+      await pintarBorrador();
+      await pintarAdjuntas();
+    } catch (err) {
+      avisoProd(mensajeDeError(err), true);
+    }
+  }
+
+  function tarjetaProducto(p) {
+    const t = nodo("article", "prod-tarjeta" + (p.activo ? "" : " agotado"));
+    t.append(foto(p.fotos?.[0], p.nombre));
+    const cuerpo = nodo("div", "prod-datos");
+    cuerpo.append(nodo("h3", null, p.nombre));
+    const oferta = p.precio_oferta_pen != null && Number(p.precio_oferta_pen) < Number(p.precio_pen);
+    cuerpo.append(nodo("p", "prod-precio", solesPrecio(oferta ? p.precio_oferta_pen : p.precio_pen)));
+    if (oferta) cuerpo.append(nodo("p", "pequeno suave", "En oferta · Antes " + solesPrecio(p.precio_pen)));
+    // El estado va en palabras: no depende del color.
+    cuerpo.append(nodo("p", "prod-estado " + (p.activo ? "venta" : "agotado"), p.activo ? "En venta" : "Agotado"));
+
+    const acciones = nodo("div", "prod-acciones");
+    const alternar = nodo("button", "boton", p.activo ? "Marcar agotado" : "Volver a vender");
+    alternar.type = "button";
+    alternar.addEventListener("click", async () => {
+      alternar.disabled = true;
+      try {
+        await llamarCatalogo({accion: "estado", producto_id: p.id, activo: !p.activo});
+        await cargarListaProductos();
+      } catch (err) {
+        $("prodListaAviso").className = "pequeno aviso malo";
+        $("prodListaAviso").textContent = mensajeDeError(err);
+        alternar.disabled = false;
+      }
+    });
+    const eliminar = nodo("button", "boton", "Eliminar");
+    eliminar.type = "button";
+    eliminar.addEventListener("click", () => {
+      // Confirmar en el sitio: un toque de más no borra nada del catálogo.
+      const pregunta = nodo("div", "prod-confirma");
+      pregunta.append(nodo("p", null, "¿Quitar «" + p.nombre + "» de tu catálogo? Tu historial de ventas se conserva."));
+      const si = nodo("button", "boton primario", "Sí, quitarlo");
+      const no = nodo("button", "boton", "No");
+      si.type = no.type = "button";
+      no.addEventListener("click", () => pregunta.remove());
+      si.addEventListener("click", async () => {
+        si.disabled = true;
+        try {
+          await llamarCatalogo({accion: "archivar", producto_id: p.id});
+          await cargarListaProductos();
+          const aviso = $("prodListaAviso");
+          aviso.className = "pequeno suave";
+          aviso.textContent = "Quitaste «" + p.nombre + "». ";
+          const deshacer = nodo("button", "boton", "Deshacer");
+          deshacer.type = "button";
+          deshacer.addEventListener("click", async () => {
+            deshacer.disabled = true;
+            try { await llamarCatalogo({accion: "archivar", producto_id: p.id, deshacer: true}); await cargarListaProductos(); }
+            catch (err) { aviso.textContent = mensajeDeError(err); }
+          });
+          aviso.append(deshacer);
+        } catch (err) {
+          $("prodListaAviso").className = "pequeno aviso malo";
+          $("prodListaAviso").textContent = mensajeDeError(err);
+        }
+      });
+      pregunta.append(si, no);
+      acciones.after(pregunta);
+    });
+    acciones.append(alternar, eliminar);
+    cuerpo.append(acciones);
+    t.append(cuerpo);
+    return t;
+  }
+
+  async function cargarListaProductos() {
+    // Sin filtro por negocio: lo hace la política de la base.
+    const {data, error} = await db.from("lr_agente_productos")
+      .select("id, nombre, precio_pen, precio_oferta_pen, fotos, activo")
+      .is("archivado_at", null).order("created_at", {ascending: false}).limit(200);
+    const aviso = $("prodListaAviso");
+    if (error) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = "No pudimos cargar tus productos. Toca «Actualizar» para reintentar.";
+      return;
+    }
+    if (!aviso.querySelector("button")) aviso.textContent = "";
+    await firmarFotos((data || []).map((p) => p.fotos?.[0]));
+    $("prodTarjetas").replaceChildren(...(data || []).map(tarjetaProducto));
+    $("prodVacio").hidden = (data || []).length > 0;
+  }
+
+  async function cargarProductos() {
+    try {
+      const r = await llamarCatalogo({accion: "estado_borrador"});
+      prodBorrador = r.borrador;
+      await pintarBorrador();
+    } catch (err) {
+      avisoProd(mensajeDeError(err), true);
+    }
+    await pintarAdjuntas();
+    await cargarListaProductos();
+  }
+
+  function pestanaProductos(cual) {
+    $("prodLayout").dataset.pestana = cual;
+    for (const [id, c] of [["prodTabChat", "chat"], ["prodTabLista", "lista"]]) {
+      $(id).classList.toggle("activa", c === cual);
+      $(id).setAttribute("aria-selected", c === cual ? "true" : "false");
+    }
+  }
+  $("prodTabChat").addEventListener("click", () => pestanaProductos("chat"));
+  $("prodTabLista").addEventListener("click", () => pestanaProductos("lista"));
+  $("prodSubir").addEventListener("click", () => $("prodArchivos").click());
+  $("prodArchivos").addEventListener("change", (ev) => { if (ev.target.files.length) subirFotos(ev.target.files); });
+  $("formProd").addEventListener("submit", enviarProd);
+  $("prodGuardar").addEventListener("click", guardarProducto);
+  $("prodDescartar").addEventListener("click", descartarBorrador);
 
   // ── Super Admin ─────────────────────────────────────────────────────────────
   //

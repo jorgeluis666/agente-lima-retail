@@ -913,3 +913,50 @@ a { color: var(--azul); }
 @media (max-width: 720px) {
   .modo-opciones { grid-template-columns: 1fr; }
 }
+
+/* ── Mis Productos ──────────────────────────────────────
+   Para dueños que no viven en pantallas: texto de 18 px, botones de al menos 48 px, el estado
+   escrito en palabras, y en el celular una sola columna con dos pestañas (el borrador no se pierde
+   al cambiar de una a otra porque vive en el servidor). */
+.prod { font-size: 1.125rem; }
+.prod .boton { min-height: 48px; font-size: 1.0625rem; padding: 10px 18px; }
+.prod h2 { font-size: 1.375rem; margin: 0 0 6px; }
+.prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
+.prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
+.prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+.prod-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 16px; }
+.prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; }
+.prod-hilo { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.prod-burbuja { padding: 12px 14px; border-radius: 12px; line-height: 1.45; }
+.prod-burbuja p { margin: 4px 0 0; white-space: pre-wrap; }
+.prod-burbuja.yo { background: #eff6ff; align-self: flex-end; max-width: 90%; }
+.prod-burbuja.asistente { background: #f3f4f6; max-width: 90%; }
+.prod-borrador { border: 2px solid #2563eb; border-radius: 14px; padding: 16px; margin: 12px 0; background: #f8fbff; }
+.prod-borrador h3 { margin: 0 0 8px; }
+.prod-resumen { font-size: 1.1875rem; font-weight: 600; margin: 8px 0 12px; }
+.prod-botones, .prod-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.prod-form textarea { width: 100%; font: inherit; font-size: 1.125rem; padding: 12px; border: 2px solid var(--borde); border-radius: 12px; box-sizing: border-box; }
+.prod-etiqueta { display: block; font-weight: 600; margin: 12px 0 4px; }
+.prod-adjuntas, .prod-borrador-fotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.prod-adjunta { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.prod-quitar { min-height: 44px; min-width: 44px; font: inherit; background: #fff; border: 2px solid var(--borde); border-radius: 10px; cursor: pointer; }
+.prod-foto-mini { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: #e5e7eb; }
+.prod-tarjetas { display: grid; gap: 14px; margin-top: 12px; }
+.prod-tarjeta { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; }
+.prod-tarjeta.agotado { background: #fafafa; }
+.prod-foto { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #e5e7eb; }
+.prod-datos h3 { margin: 0 0 4px; font-size: 1.1875rem; }
+.prod-precio { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.prod-estado { display: inline-block; margin: 6px 0 10px; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 1rem; border: 2px solid; }
+.prod-estado.venta { color: #166534; border-color: #166534; background: #f0fdf4; }
+.prod-estado.agotado { color: #92400e; border-color: #92400e; background: #fffbeb; }
+.prod-confirma { margin-top: 10px; padding: 12px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
+.prod-confirma .boton { margin-right: 8px; }
+@media (max-width: 900px) {
+  .prod-pestanas { display: flex; }
+  .prod-layout { grid-template-columns: 1fr; }
+  .prod-layout[data-pestana="chat"] .prod-lista { display: none; }
+  .prod-layout[data-pestana="lista"] .prod-chat { display: none; }
+  .prod-tarjeta { grid-template-columns: 80px 1fr; }
+  .prod-foto { width: 80px; height: 80px; }
+}
