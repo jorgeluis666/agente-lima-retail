@@ -306,7 +306,27 @@
   // ── Los dos pasos: plan y número ────────────────────────────────────────
 
   const soles = (n) => "S/ " + n.toLocaleString("es-PE");
-  const millones = (n) => (n / 1000000).toLocaleString("es-PE") + " millones de tokens";
+  const millones = (n) => (n / 1000000).toLocaleString("es-PE") + " millones de Tokens Lima Retail al mes";
+
+  // El ciclo de pago que está elegido. Solo es lo que se enseña y lo que se manda como clave: el
+  // importe que se cobra lo vuelve a calcular el servidor.
+  let cicloElegido = "mensual";
+  const ciclos = () => window.LR_AGENTE_CICLOS || [{clave: "mensual", nombre: "Mensual", meses: 1, pagas: 1}];
+  const importeDe = (plan, ciclo) => Math.round(plan.precio * ciclo.pagas);
+  const CADA = {1: " al mes", 3: " cada 3 meses", 12: " al año"};
+
+  function pintarCiclos() {
+    const caja = $("ciclos");
+    caja.textContent = "";
+    for (const c of ciclos()) {
+      const b = nodo("button", "chip" + (c.clave === cicloElegido ? " activa" : ""), c.nombre);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(c.clave === cicloElegido));
+      b.addEventListener("click", () => { cicloElegido = c.clave; pintarCiclos(); pintarPlanes(); });
+      caja.appendChild(b);
+    }
+  }
 
   // Se pinta con createElement y textContent, nunca con innerHTML, igual que el resto: aquí los
   // datos vienen de la configuración y no de un desconocido, pero la regla no admite excepciones
@@ -315,23 +335,33 @@
     const caja = $("planes");
     caja.textContent = "";
     const planes = window.LR_AGENTE_PLANES || [];
+    const ciclo = ciclos().find((c) => c.clave === cicloElegido) || ciclos()[0];
 
     if (!planes.length) {
       caja.appendChild(nodo("p", "aviso malo", "Falta la lista de planes en lr-config.js."));
       return;
     }
+    if (!$("ciclos").children.length) pintarCiclos();
 
     for (const p of planes) {
       const tarjeta = nodo("div", "plan");
       tarjeta.appendChild(nodo("div", "plan-nombre", p.nombre));
 
-      const precio = nodo("div", "plan-precio", soles(p.precio));
-      precio.appendChild(nodo("small", null, " al mes"));
+      const total = importeDe(p, ciclo);
+      const precio = nodo("div", "plan-precio", soles(total));
+      precio.appendChild(nodo("small", null, CADA[ciclo.meses] || ""));
       tarjeta.appendChild(precio);
+      if (ciclo.meses > 1) {
+        const ahorro = p.precio * ciclo.meses - total;
+        tarjeta.appendChild(nodo("div", "plan-ahorro",
+          "Equivale a " + soles(Math.round(total / ciclo.meses)) + " al mes · ahorras " + soles(ahorro)));
+      }
 
       const topes = nodo("ul", "plan-topes");
-      topes.appendChild(nodo("li", null, "Hasta " + p.leads.toLocaleString("es-PE") + " leads nuevos al mes"));
-      topes.appendChild(nodo("li", null, "o " + millones(p.tokens)));
+      topes.appendChild(nodo("li", null, "Tu vendedor IA atendiendo 24/7"));
+      topes.appendChild(nodo("li", null, "Memoria de tus clientes"));
+      topes.appendChild(nodo("li", null, millones(p.tokens)));
+      topes.appendChild(nodo("li", null, "Hasta " + p.leads.toLocaleString("es-PE") + " clientes nuevos al mes"));
       tarjeta.appendChild(topes);
 
       const boton = nodo("button", "boton primario", "Activar " + p.nombre);
@@ -373,7 +403,7 @@
           Authorization: "Bearer " + (session?.access_token || ""),
           "content-type": "application/json",
         },
-        body: JSON.stringify({plan: p.clave}),
+        body: JSON.stringify({plan: p.clave, ciclo: cicloElegido}),
       });
       const respuesta = await r.json().catch(() => ({}));
 
@@ -970,11 +1000,76 @@
     fila.querySelector("textarea").focus();
   });
 
+  // ── Plantillas de venta por rubro ───────────────────────────────────────
+  //
+  // Rellenan los mismos campos de siempre —no hay un guardado aparte— con un texto que lleva
+  // espacios entre [CORCHETES] para los datos del negocio. Mientras quede alguno, guardar se niega:
+  // ver `guardarConfigCompleta`.
+  const PLANTILLAS = window.LR_AGENTE_PLANTILLAS || [];
+  const CAMPOS_PLANTILLA = {
+    cfg: {servicios: "cfgNegocioServicios", tono: "cfgTono", saludo: "cfgSaludo", cita: "cfgCitaNombre",
+      motivo: "cfgMotivoReunion", siempre: "cfgSiempre", nunca: "cfgNunca", derivar: "cfgDerivarSi"},
+    as: {servicios: "asServicios", tono: "asTono", saludo: "asSaludo", cita: "asCitaNombre",
+      motivo: "asMotivo", siempre: "asSiempre", nunca: "asNunca", derivar: "asDerivar"},
+  };
+  // Un espacio sin llenar es texto entre corchetes sin una sola minúscula: [NOMBRE DE TU EMPRESA].
+  const ESPACIO_SIN_LLENAR = /\[[^a-záéíóúñ\]\n]{3,}\]/g;
+
+  function espaciosSinLlenar() {
+    const vistos = new Set();
+    for (const id of Object.values(CAMPOS_PLANTILLA.cfg)) {
+      for (const m of ($(id).value.match(ESPACIO_SIN_LLENAR) || [])) vistos.add(m);
+    }
+    return [...vistos];
+  }
+
+  function aplicarPlantilla(p, prefijo, caja, nota) {
+    const ids = CAMPOS_PLANTILLA[prefijo];
+    const ya = $(ids.servicios).value.trim();
+    if (ya && !/\[[^a-záéíóúñ\]\n]{3,}\]/.test(ya) &&
+        !confirm("Esto reemplaza lo que ya escribiste en «Qué vendes», «Cómo habla» y las reglas. ¿Quieres usar la plantilla?")) {
+      return;
+    }
+    $(ids.servicios).value = p.servicios;
+    $(ids.tono).value = p.tono;
+    $(ids.saludo).value = p.saludo;
+    $(ids.cita).value = p.cita;
+    $(ids.motivo).value = p.motivo;
+    $(ids.siempre).value = p.siempre.join("\n");
+    $(ids.nunca).value = p.nunca.join("\n");
+    $(ids.derivar).value = p.derivar.join("\n");
+    for (const o of caja.children) o.classList.toggle("activa", o.dataset.clave === p.clave);
+    if (nota) {
+      nota.textContent = "Listo: completa lo que está entre [corchetes] con los datos de tu negocio " +
+        "(nombre, horarios, ubicación, productos y precios).";
+    }
+  }
+
+  function pintarPlantillas(cajaId, prefijo, notaId) {
+    const caja = $(cajaId);
+    caja.textContent = "";
+    for (const p of PLANTILLAS) {
+      const b = nodo("button", "chip", p.nombre);
+      b.type = "button";
+      b.title = p.descripcion;
+      b.dataset.clave = p.clave;
+      b.addEventListener("click", () => aplicarPlantilla(p, prefijo, caja, notaId ? $(notaId) : null));
+      caja.appendChild(b);
+    }
+  }
+  pintarPlantillas("cfgPlantillas", "cfg", "cfgPlantillaNota");
+
   // Lo que se guarda, leído de los campos de «Mejora tu Agente». Lo usan dos sitios —el botón
   // «Guardar» de esa zona y el final del asistente del paso 3— y por eso es una función y no el
   // cuerpo de un manejador: dos copias del guardado acabarían escribiendo cosas distintas. Lanza
   // si algo falla; quien llama decide qué decirle a la persona.
   async function guardarConfigCompleta() {
+    const sinLlenar = espaciosSinLlenar();
+    if (sinLlenar.length) {
+      // Lo que queda entre corchetes sería lo que el agente le diría a un cliente, literal.
+      throw new Error("Te faltan completar estos espacios: " + sinLlenar.join(", ") +
+        ". Escribe tus datos en su lugar, o bórralos, y vuelve a guardar.");
+    }
     const campos = {
       bot_activo: $("cfgBotActivo").checked,
       seguimiento_activo: $("cfgSeguimientoActivo").checked,
@@ -1339,6 +1434,7 @@
     if (!configCargada) { asistAbierto = false; return; }
     asistirDias();
     asistirTonos();
+    pintarPlantillas("asPlantillas", "as");
     copiarAlAsistente();
     irAPantalla(1);
   }
@@ -1993,7 +2089,7 @@
       : "Se conecta en una ventana de Meta, con tu cuenta: no vemos tu contraseña.";
     // Conectado, el botón dice «Conectar otro número»: reconectar es el mismo camino, y un botón
     // apagado sin explicación deja a quien cambió de número sin saber qué hacer.
-    $("botonConectarConfig").textContent = conectado ? "Conectar otro número" : "Conectar con Meta";
+    $("botonConectarConfig").textContent = conectado ? "Conectar otro número" : "Conectar mi WhatsApp";
     $("botonConectarConfig").disabled = !planActivo;
     $("botonDesconectar").hidden = !conectado;
     if (conectado) cargarNumeroConectado();

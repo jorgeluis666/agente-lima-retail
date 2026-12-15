@@ -69,18 +69,20 @@ test("el escaparate y el servidor dicen el mismo precio", () => {
 
 test("el navegador manda la clave del plan y nada más", () => {
   // El cuerpo de la petición, tal como lo escribe el panel.
-  const cuerpo = app.match(/body: JSON\.stringify\(\{plan: p\.clave\}\)/);
-  assert.ok(cuerpo, "app.js debería mandar solo {plan: p.clave} a crear-suscripcion");
+  const cuerpo = app.match(/body: JSON\.stringify\(\{plan: p\.clave, ciclo: cicloElegido\}\)/);
+  assert.ok(cuerpo, "app.js debería mandar solo {plan, ciclo} (dos claves) a crear-suscripcion");
 
   // Y la función lo lee así: el tipo del cuerpo tiene un campo y uno solo.
   const tipo = crear.match(/let cuerpo: \{([^}]*)\}/);
   assert.ok(tipo, "no se encontró el tipo del cuerpo en crear-suscripcion");
-  assert.equal(tipo[1].trim(), "plan?: string");
+  assert.equal(tipo[1].trim(), "plan?: string; ciclo?: string");
 
   // Lo que de verdad importa: el importe no sale del cuerpo.
   const limpio = sinComentarios(crear);
   assert.doesNotMatch(limpio, /cuerpo\.(precio|importe|monto|amount)/);
-  assert.match(limpio, /transaction_amount: plan\.precio/);
+  // El importe sale del plan y del ciclo, los dos del servidor: nunca del cuerpo.
+  assert.match(limpio, /const importe = importeDelCiclo\(plan, ciclo\)/);
+  assert.match(limpio, /transaction_amount: importe/);
 });
 
 test("la suscripción lleva el tenant dentro y nace sin pagar", () => {
@@ -190,7 +192,7 @@ test("activar.ts aplica el plan que le dan, no el que adivina", () => {
 
   // Y `loQuePidio` saca la cuenta y el plan de la MISMA fila: así «de quién es» y «qué compró» no
   // pueden contradecirse.
-  const pedido = limpio.match(/select\("tenant_id, plan, precio, entorno"\)/);
+  const pedido = limpio.match(/select\("tenant_id, plan, precio, entorno, meses"\)/);
   assert.ok(pedido, "loQuePidio debería leer la cuenta y el plan de la misma fila");
 });
 
@@ -258,7 +260,7 @@ test("verificar no pregunta por las canceladas ni se rinde con la primera que fa
   // las pocas seguidas que Mercado Pago deja, y acaba en 429: el botón se vuelve más propenso a
   // fallar cuanto más lo ha intentado el cliente.
   assert.match(limpio, /if \(String\(fila\.estado\) === "cancelled"\) continue/);
-  assert.match(limpio, /\.select\("mp_preapproval_id, plan, precio, entorno, estado"\)/);
+  assert.match(limpio, /\.select\("mp_preapproval_id, plan, precio, entorno, estado, meses"\)/);
 
   // Y que una falle no puede tapar a las demás, ni convertirse en «no vemos tu pago», que es
   // mentira y manda al cliente a escribirnos.
