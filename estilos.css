@@ -725,3 +725,41 @@ a { color: var(--azul); }
 .soporte:hover { background: var(--azul-oscuro); box-shadow: 0 10px 28px rgba(37,99,235,.36); }
 .soporte:focus-visible { outline: 3px solid var(--azul-linea); outline-offset: 2px; }
 .soporte[hidden] { display: none; }
+
+/* ── El asistente del paso 3 ─────────────────────────────────────────────────
+   Una pregunta por pantalla, con barra de progreso. Los campos heredan el estilo de la Suite que ya
+   llevan los de «Mejora tu Agente»; aquí solo se ordena la pantalla y se estiran los controles. */
+.asist { max-width: 640px; }
+.asist[inert] { pointer-events: none; }
+.asist-progreso { height: 4px; border-radius: 4px; background: var(--borde-suave); overflow: hidden; }
+.asist-barra { height: 100%; width: 12%; background: var(--azul); border-radius: 4px; transition: width .25s ease; }
+.asist-cuenta { margin: 8px 0 14px; }
+.asist-pantalla { display: flex; flex-direction: column; gap: 12px; min-height: 220px; }
+.asist-pantalla[hidden] { display: none; }
+.asist-pantalla h3 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0; }
+.asist-pantalla label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--tinta); }
+.asist-pantalla label small { font-weight: 400; }
+.asist-pantalla input:not([type="checkbox"]), .asist-pantalla textarea { width: 100%; box-sizing: border-box; }
+.asist-pantalla label.interruptor { flex-direction: row; align-items: center; gap: 10px; font-weight: 400; }
+.asist-etiqueta { font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
+.asist-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.asist-opciones .chip[aria-pressed="true"] { background: var(--azul-suave); border-color: var(--azul-linea); color: var(--azul-oscuro); }
+.asist-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.asist-par { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--borde-suave); }
+.asist-par:last-child { border-bottom: 0; }
+.asist-resumen { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; margin: 0; font-size: 14px; }
+.asist-resumen dt { color: var(--suave); }
+.asist-resumen dd { margin: 0; overflow-wrap: anywhere; }
+.asist-nav { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.asist-nav [hidden] { display: none; }
+#pasoPersonalidad[data-estado="espera"] .asist { pointer-events: none; }
+@media (max-width: 600px) { .asist-fila { grid-template-columns: 1fr; } .asist-resumen { grid-template-columns: 1fr; } }
+
+/* Los campos del asistente llevan el mismo aspecto que los de «Mejora tu Agente». */
+.asist input:not([type="checkbox"]):not([type="radio"]), .asist textarea, .asist select {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 0; font: inherit; font-size: 14px;
+  padding: 8px 10px; min-height: 40px; border: 1px solid var(--borde); border-radius: 8px;
+  background: #fff; color: var(--tinta); line-height: 1.45;
+}
+.asist textarea { min-height: 0; resize: vertical; }
+.asist input:focus, .asist textarea:focus { outline: 0; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }

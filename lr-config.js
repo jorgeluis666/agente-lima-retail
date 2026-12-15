@@ -67,3 +67,14 @@ window.LR_AGENTE_PLANES = [
   {clave: "negocio", nombre: "Negocio", precio: 249, leads: 500, tokens: 16000000},
   {clave: "escala", nombre: "Escala", precio: 499, leads: 1500, tokens: 48000000},
 ];
+
+// Lo que ofrece el asistente del paso 3 como punto de partida. Son textos que la persona puede
+// cambiar antes de guardar; viven aquí y no en app.js para poder afinarlos sin tocar el código.
+window.LR_AGENTE_ASISTENTE = {
+  tonos: [
+    {nombre: "Cercano y directo", texto: "Cercano y directo, de tú, sin tecnicismos."},
+    {nombre: "Formal y respetuoso", texto: "Formal y respetuoso, de usted, con frases claras y completas."},
+    {nombre: "Cálido y paciente", texto: "Cálido y paciente: explica con calma, no presiona y pregunta antes de suponer."},
+    {nombre: "Breve y al grano", texto: "Breve y al grano: respuestas cortas, una sola idea por mensaje."},
+  ],
+};
