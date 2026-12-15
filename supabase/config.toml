@@ -32,6 +32,11 @@ verify_jwt = true
 [functions.asistente-catalogo]
 verify_jwt = true
 
+# Los pedidos de la tienda: registrar, corregir, confirmar y anular. Solo con sesión; el negocio, el
+# usuario y el permiso salen del JWT, y el total de una venta lo calcula la base.
+[functions.gestionar-pedidos]
+verify_jwt = true
+
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]

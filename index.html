@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=38">
+<link rel="stylesheet" href="estilos.css?v=39">
 </head>
 <body>
 
@@ -202,6 +202,7 @@
           <span class="modulo-nombre">Resultados de Venta</span>
           <span class="modulo-pie">Qué se consulta y qué se vende</span>
         </span>
+        <span class="modulo-contador" id="resContador" hidden></span>
         <span class="modulo-flecha" aria-hidden="true">›</span>
       </a>
 
@@ -914,10 +915,110 @@
     </div>
 
     <div id="vistaResultados" class="vista vista-scroll" hidden>
-      <div class="config">
+      <div class="config res">
         <section class="config-bloque">
           <h2>Resultados de Venta</h2>
-          <p class="suave">Aquí verás qué productos preguntan tus clientes y cuánto vendes. Todavía no está listo: lo estamos terminando.</p>
+          <p class="suave">Qué productos preguntan tus clientes y cuánto vendes. Una venta cuenta cuando tú la confirmas.</p>
+          <div class="res-filtros" role="group" aria-label="Periodo">
+            <button type="button" class="boton res-filtro activo" data-periodo="hoy" aria-pressed="true">Hoy</button>
+            <button type="button" class="boton res-filtro" data-periodo="7d" aria-pressed="false">Últimos 7 días</button>
+            <button type="button" class="boton res-filtro" data-periodo="mes" aria-pressed="false">Este mes</button>
+          </div>
+          <p class="pequeno suave" id="resAviso" role="status"></p>
+          <div class="res-tarjetas">
+            <div class="res-tarjeta">
+              <span class="res-etiqueta">Productos consultados</span>
+              <strong class="res-cifra" id="resConsultados">—</strong>
+              <span class="res-nota">Productos distintos por los que preguntaron</span>
+            </div>
+            <div class="res-tarjeta">
+              <span class="res-etiqueta">Clientes listos para comprar</span>
+              <strong class="res-cifra" id="resListos">—</strong>
+              <span class="res-nota">Dijeron con claridad que lo quieren</span>
+            </div>
+            <div class="res-tarjeta">
+              <span class="res-etiqueta">Pedidos confirmados</span>
+              <strong class="res-cifra" id="resConfirmados">—</strong>
+              <span class="res-nota">Ventas que tú confirmaste</span>
+            </div>
+            <div class="res-tarjeta">
+              <span class="res-etiqueta">Ventas estimadas</span>
+              <strong class="res-cifra" id="resVentas">—</strong>
+              <span class="res-nota">Suma de los pedidos confirmados</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Pedidos por atender <span class="res-n" id="resPendientesN"></span></h2>
+          <p class="suave pequeno">El agente anota aquí lo que el cliente quiere comprar. Revisa el pedido, comprueba el pago y confírmalo: el agente nunca confirma una venta.</p>
+          <div class="config-pie">
+            <button class="boton primario" type="button" id="resMarcarVenta">Marcar venta</button>
+          </div>
+          <p class="suave" id="resPendientesVacio" hidden>No hay pedidos esperando.</p>
+          <div class="res-lista" id="resPendientes"></div>
+        </section>
+
+        <section class="config-bloque" id="resEditor" hidden>
+          <h2 id="resEditorTitulo">Revisar pedido</h2>
+          <p class="suave pequeno" id="resEditorCliente"></p>
+          <div class="res-lineas" id="resLineas"></div>
+          <div class="res-agregar">
+            <label>Agregar un producto
+              <select id="resAgregarProd"></select>
+            </label>
+            <button class="boton" type="button" id="resAgregar">Agregar</button>
+          </div>
+          <div class="res-totales">
+            <label>Descuento en soles (opcional)
+              <input type="number" id="resDescuento" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </label>
+            <p>Subtotal: <b id="resSubtotal">S/ 0.00</b></p>
+            <p class="res-total">Total a cobrar: <b id="resTotal">S/ 0.00</b></p>
+          </div>
+          <label>¿Cómo pagó el cliente?
+            <select id="resMetodo">
+              <option value="">Elige una opción</option>
+              <option value="yape">Yape</option>
+              <option value="plin">Plin</option>
+              <option value="transferencia">Transferencia</option>
+              <option value="efectivo">Efectivo</option>
+              <option value="otro">Otro</option>
+            </select>
+          </label>
+          <p class="pequeno" id="resEditorAviso" role="status"></p>
+          <div class="config-pie res-acciones">
+            <button class="boton primario" type="button" id="resConfirmar">Confirmar venta</button>
+            <button class="boton" type="button" id="resGuardar">Guardar cambios</button>
+            <button class="boton" type="button" id="resPrecios">Actualizar a precios de hoy</button>
+            <button class="boton" type="button" id="resCerrar">Cerrar</button>
+            <button class="boton peligro" type="button" id="resAnularPedido">Anular pedido</button>
+          </div>
+        </section>
+
+        <section class="config-bloque" id="resAnular" hidden>
+          <h2>Anular</h2>
+          <p id="resAnularTexto"></p>
+          <label>Motivo (obligatorio)
+            <input type="text" id="resAnularMotivo" maxlength="300" placeholder="Por ejemplo: el cliente ya no lo quiso">
+          </label>
+          <p class="pequeno" id="resAnularAviso" role="status"></p>
+          <div class="config-pie">
+            <button class="boton peligro" type="button" id="resAnularSi">Sí, anular</button>
+            <button class="boton" type="button" id="resAnularNo">No, volver</button>
+          </div>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Lo más consultado</h2>
+          <p class="suave" id="resRankingVacio" hidden>Todavía no hay consultas en este periodo.</p>
+          <ol class="res-ranking" id="resRanking"></ol>
+        </section>
+
+        <section class="config-bloque">
+          <h2>Ventas confirmadas</h2>
+          <p class="suave" id="resVentasVacio" hidden>Todavía no has confirmado ventas.</p>
+          <div class="res-lista" id="resVentasLista"></div>
         </section>
       </div>
     </div>
@@ -1140,6 +1241,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

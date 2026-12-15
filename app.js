@@ -728,7 +728,7 @@
     agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
     productos:  {vista: "vistaProductos",  titulo: "Mis Productos", cargar: () => cargarProductos()},
-    resultados: {vista: "vistaResultados", titulo: "Resultados de Venta"},
+    resultados: {vista: "vistaResultados", titulo: "Resultados de Venta", cargar: () => cargarVentas()},
     anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios"},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
     usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
@@ -751,6 +751,8 @@
     for (const a of document.querySelectorAll(".lateral nav .modulo[data-solo]")) {
       a.hidden = a.dataset.solo !== modoActual();
     }
+    // El número de pedidos esperando se ve en el menú sin tener que entrar.
+    if (modoActual() === "ecommerce" && typeof contarPendientes === "function") contarPendientes().catch(() => {});
   }
 
   function mostrarVista(cual) {
@@ -2242,6 +2244,390 @@
   $("formProd").addEventListener("submit", enviarProd);
   $("prodGuardar").addEventListener("click", guardarProducto);
   $("prodDescartar").addEventListener("click", descartarBorrador);
+
+  // ── Resultados de Venta y pedidos ───────────────────────────────────────
+  //
+  // Lo que se lee (resultados, pedidos, líneas, catálogo) viene directo de la base con las reglas de
+  // acceso de cada cuenta. Lo que se ESCRIBE pasa por `gestionar-pedidos`, que comprueba el rol y deja
+  // que la base calcule el total: aquí nunca se manda el importe de una venta, solo el descuento.
+  // Los totales de la pantalla son para que la persona vea lo mismo que se va a guardar.
+
+  let resPeriodo = "hoy";
+  let resCatalogo = [];                  // productos activos, para agregar a un pedido
+  let ed = null;                         // el pedido que se está revisando
+  let anulando = null;                   // la venta o pedido que se va a anular
+  let resOcupado = false;
+  const esDueno = () => !!cuenta && (cuenta.rol === "admin" || cuenta.rol === "agencia");
+
+  const centimos = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const subtotalRes = (lineas) => centimos(lineas.reduce((s, l) => s + l.cantidad * l.precio, 0));
+  const precioDeHoy = (p) =>
+    p.precio_oferta_pen != null && Number(p.precio_oferta_pen) > 0 && Number(p.precio_oferta_pen) < Number(p.precio_pen)
+      ? Number(p.precio_oferta_pen) : Number(p.precio_pen);
+  const ETIQUETA_PAGO = {yape: "Yape", plin: "Plin", transferencia: "Transferencia", efectivo: "Efectivo", otro: "Otro"};
+
+  function haceCuanto(iso) {
+    const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+    if (!Number.isFinite(min) || min < 0) return "";
+    if (min < 1) return "hace un momento";
+    if (min < 60) return "hace " + min + " min";
+    const h = Math.floor(min / 60);
+    if (h < 24) return "hace " + h + " h";
+    const d = Math.floor(h / 24);
+    return d === 1 ? "hace 1 día" : "hace " + d + " días";
+  }
+
+  async function llamarPedidos(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/gestionar-pedidos", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const respuesta = await r.json().catch(() => ({}));
+    if (!r.ok || !respuesta.ok) throw new Error(respuesta.error || "No se pudo completar. Inténtalo de nuevo.");
+    return respuesta;
+  }
+
+  function avisoRes(id, texto, malo) {
+    const a = $(id);
+    a.className = "pequeno" + (malo ? " aviso malo" : " suave");
+    a.textContent = texto || "";
+  }
+
+  async function contarPendientes() {
+    if (!cuenta?.tenant_id || modoActual() !== "ecommerce") return;
+    const {count} = await db.from("lr_agente_pedidos").select("id", {count: "exact", head: true})
+      .eq("tenant_id", cuenta.tenant_id).eq("estado", "pendiente");
+    const c = $("resContador");
+    c.hidden = !count;
+    c.textContent = count ? String(count) : "";
+    c.setAttribute("aria-label", count + (count === 1 ? " pedido por atender" : " pedidos por atender"));
+  }
+
+  async function cargarResultados() {
+    avisoRes("resAviso", "");
+    try {
+      const {data, error} = await db.rpc("lr_agente_resultados_venta", {p_tenant: cuenta.tenant_id, p_periodo: resPeriodo});
+      if (error) throw error;
+      $("resConsultados").textContent = miles(data.productos_consultados);
+      $("resListos").textContent = miles(data.clientes_listos);
+      $("resConfirmados").textContent = miles(data.pedidos_confirmados);
+      $("resVentas").textContent = solesPrecio(data.ventas_estimadas_pen);
+      await pintarRanking(data.ranking || []);
+    } catch (err) {
+      avisoRes("resAviso", "No se pudieron cargar los resultados. Inténtalo de nuevo.", true);
+    }
+  }
+
+  async function pintarRanking(filas) {
+    const activos = filas.filter((f) => f.consultas || f.intenciones || f.unidades).slice(0, 10);
+    $("resRankingVacio").hidden = activos.length > 0;
+    await firmarFotos(activos.map((f) => f.foto).filter(Boolean));
+    $("resRanking").replaceChildren(...activos.map((f, i) => {
+      const li = nodo("li", "res-fila");
+      li.append(nodo("span", "res-puesto", String(i + 1)));
+      li.append(f.foto ? foto(f.foto, f.nombre, "res-foto") : nodo("span", "res-foto res-sin-foto", "Sin foto"));
+      const t = nodo("div", "res-datos");
+      t.append(
+        nodo("b", null, f.nombre),
+        nodo("span", "suave", solesPrecio(f.precio_pen)),
+        nodo("span", "pequeno", "Consultas: " + f.consultas + " · Quieren comprarlo: " + f.intenciones +
+          " · Vendidos: " + f.unidades + (f.unidades === 1 ? " unidad" : " unidades")),
+      );
+      li.append(t);
+      return li;
+    }));
+  }
+
+  async function leerLineas(ids) {
+    if (!ids.length) return new Map();
+    const {data} = await db.from("lr_agente_pedido_lineas")
+      .select("pedido_id, producto_id, nombre_snapshot, cantidad, precio_unitario_pen")
+      .eq("tenant_id", cuenta.tenant_id).in("pedido_id", ids);
+    const mapa = new Map();
+    for (const l of data || []) {
+      if (!mapa.has(l.pedido_id)) mapa.set(l.pedido_id, []);
+      mapa.get(l.pedido_id).push({
+        producto_id: l.producto_id, nombre: l.nombre_snapshot,
+        cantidad: l.cantidad, precio: Number(l.precio_unitario_pen),
+      });
+    }
+    return mapa;
+  }
+
+  const resumenLineas = (ls) => ls.map((l) => l.cantidad + " × " + l.nombre).join(", ") || "Sin productos";
+
+  async function cargarPedidos() {
+    const {data: pend} = await db.from("lr_agente_pedidos")
+      .select("id, wa_id, creado_at, descuento_pen").eq("tenant_id", cuenta.tenant_id).eq("estado", "pendiente")
+      .order("creado_at", {ascending: false}).limit(50);
+    const {data: conf} = await db.from("lr_agente_pedidos")
+      .select("id, wa_id, confirmado_at, total_final_pen, metodo_pago").eq("tenant_id", cuenta.tenant_id)
+      .eq("estado", "confirmado").order("confirmado_at", {ascending: false}).limit(20);
+    const lineas = await leerLineas([...(pend || []), ...(conf || [])].map((p) => p.id));
+
+    $("resPendientesN").textContent = pend?.length ? "(" + pend.length + ")" : "";
+    $("resPendientesVacio").hidden = !!pend?.length;
+    $("resPendientes").replaceChildren(...(pend || []).map((p) => {
+      const ls = lineas.get(p.id) || [];
+      const f = nodo("div", "res-pedido");
+      const t = nodo("div", "res-datos");
+      t.append(
+        nodo("b", null, p.wa_id ? "Cliente +" + p.wa_id : "Venta anotada a mano"),
+        nodo("span", null, resumenLineas(ls)),
+        nodo("span", "suave pequeno", "Total estimado " + solesPrecio(subtotalRes(ls)) + " · " + haceCuanto(p.creado_at)),
+      );
+      f.append(t);
+      const b = nodo("button", "boton", esDueno() ? "Revisar y confirmar" : "Ver pedido");
+      b.type = "button";
+      b.addEventListener("click", () => abrirEditor(p, ls));
+      f.append(b);
+      return f;
+    }));
+
+    $("resVentasVacio").hidden = !!conf?.length;
+    $("resVentasLista").replaceChildren(...(conf || []).map((p) => {
+      const ls = lineas.get(p.id) || [];
+      const f = nodo("div", "res-pedido");
+      const t = nodo("div", "res-datos");
+      t.append(
+        nodo("b", null, solesPrecio(p.total_final_pen) + " · " + (ETIQUETA_PAGO[p.metodo_pago] || "")),
+        nodo("span", null, resumenLineas(ls)),
+        nodo("span", "suave pequeno", (p.wa_id ? "Cliente +" + p.wa_id + " · " : "") +
+          new Date(p.confirmado_at).toLocaleString("es-PE", {dateStyle: "medium", timeStyle: "short"})),
+      );
+      f.append(t);
+      if (esDueno()) {
+        const b = nodo("button", "boton", "Anular venta");
+        b.type = "button";
+        b.addEventListener("click", () => abrirAnular(p.id, "Vas a anular una venta de " + solesPrecio(p.total_final_pen) +
+          ". Dejará de contar en tus resultados."));
+        f.append(b);
+      }
+      return f;
+    }));
+    await contarPendientes();
+  }
+
+  async function cargarCatalogoRes() {
+    const {data} = await db.from("lr_agente_productos")
+      .select("id, nombre, precio_pen, precio_oferta_pen").eq("tenant_id", cuenta.tenant_id)
+      .eq("activo", true).is("archivado_at", null).order("nombre").limit(300);
+    resCatalogo = data || [];
+    const sel = $("resAgregarProd");
+    const primera = nodo("option", null, resCatalogo.length ? "Elige un producto" : "Todavía no tienes productos en venta");
+    primera.value = "";
+    sel.replaceChildren(primera, ...resCatalogo.map((p) => {
+      const o = nodo("option", null, p.nombre + " — " + solesPrecio(precioDeHoy(p)));
+      o.value = p.id;
+      return o;
+    }));
+  }
+
+  async function cargarVentas() {
+    await Promise.all([cargarResultados(), cargarPedidos(), cargarCatalogoRes()]);
+  }
+
+  for (const b of document.querySelectorAll(".res-filtro")) {
+    b.addEventListener("click", () => {
+      resPeriodo = b.dataset.periodo;
+      for (const x of document.querySelectorAll(".res-filtro")) {
+        x.classList.toggle("activo", x === b);
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      }
+      cargarResultados();
+    });
+  }
+
+  // ── El pedido que se revisa ───────────────────────────
+  function abrirEditor(pedido, lineas) {
+    ed = {
+      id: pedido ? pedido.id : null,
+      lineas: lineas.map((l) => ({...l})),
+      quitadas: new Set(),
+      sucio: !pedido,
+      claveCrear: crypto.randomUUID(),
+      claveConfirmar: crypto.randomUUID(),
+      actualizarPrecios: false,
+    };
+    $("resAnular").hidden = true;
+    $("resEditor").hidden = false;
+    $("resEditorTitulo").textContent = pedido ? "Revisar pedido" : "Marcar una venta";
+    $("resEditorCliente").textContent = pedido
+      ? (pedido.wa_id ? "Cliente +" + pedido.wa_id + " · " + haceCuanto(pedido.creado_at) : "Venta anotada a mano")
+      : "Elige los productos que vendiste y cuántas unidades.";
+    $("resDescuento").value = pedido && Number(pedido.descuento_pen) > 0 ? String(pedido.descuento_pen) : "";
+    $("resMetodo").value = "";
+    avisoRes("resEditorAviso", "");
+    const dueno = esDueno();
+    for (const id of ["resConfirmar", "resGuardar", "resPrecios", "resAnularPedido", "resAgregar"]) $(id).hidden = !dueno;
+    $("resAgregarProd").disabled = !dueno;
+    $("resDescuento").disabled = !dueno;
+    $("resMetodo").disabled = !dueno;
+    $("resAnularPedido").hidden = !dueno || !ed.id;
+    $("resPrecios").hidden = !dueno || !ed.id;
+    $("resGuardar").hidden = !dueno || !ed.id;
+    if (!dueno) avisoRes("resEditorAviso", "Solo quien administra el negocio puede confirmar o anular.");
+    pintarEditor();
+    $("resEditor").scrollIntoView({behavior: "smooth", block: "start"});
+  }
+
+  function pintarEditor() {
+    const dueno = esDueno();
+    $("resLineas").replaceChildren(...ed.lineas.map((l, i) => {
+      const f = nodo("div", "res-linea");
+      f.append(nodo("b", "res-linea-nombre", l.nombre), nodo("span", "suave", solesPrecio(l.precio) + " c/u"));
+      const c = nodo("input", "res-cant");
+      c.type = "number"; c.min = "1"; c.max = "99"; c.step = "1"; c.inputMode = "numeric";
+      c.value = String(l.cantidad);
+      c.setAttribute("aria-label", "Cantidad de " + l.nombre);
+      c.disabled = !dueno;
+      c.addEventListener("input", () => {
+        const n = Math.trunc(Number(c.value));
+        if (Number.isInteger(n) && n >= 1 && n <= 99) { l.cantidad = n; ed.sucio = true; actualizarTotales(); }
+      });
+      const q = nodo("button", "boton", "Quitar");
+      q.type = "button"; q.hidden = !dueno;
+      q.addEventListener("click", () => {
+        ed.quitadas.add(l.producto_id);
+        ed.lineas.splice(i, 1);
+        ed.sucio = true;
+        pintarEditor();
+      });
+      f.append(c, nodo("span", "res-linea-total", solesPrecio(l.cantidad * l.precio)), q);
+      return f;
+    }));
+    if (!ed.lineas.length) $("resLineas").append(nodo("p", "suave", "El pedido no tiene productos. Agrega uno."));
+    actualizarTotales();
+  }
+
+  function actualizarTotales() {
+    const sub = subtotalRes(ed.lineas);
+    const d = Number($("resDescuento").value || 0);
+    $("resSubtotal").textContent = solesPrecio(sub);
+    const valido = Number.isFinite(d) && d >= 0 && centimos(d) <= sub;
+    $("resTotal").textContent = valido ? solesPrecio(centimos(sub - d)) : "Revisa el descuento";
+  }
+  $("resDescuento").addEventListener("input", () => { if (ed) actualizarTotales(); });
+
+  $("resMarcarVenta").addEventListener("click", () => {
+    if (!esDueno()) return avisoRes("resAviso", "Solo quien administra el negocio puede registrar ventas.", true);
+    abrirEditor(null, []);
+  });
+
+  $("resAgregar").addEventListener("click", () => {
+    const id = $("resAgregarProd").value;
+    const p = resCatalogo.find((x) => x.id === id);
+    if (!p || !ed) return avisoRes("resEditorAviso", "Elige un producto de la lista.", true);
+    const ya = ed.lineas.find((l) => l.producto_id === id);
+    if (ya) ya.cantidad = Math.min(99, ya.cantidad + 1);
+    else { ed.lineas.push({producto_id: id, nombre: p.nombre, cantidad: 1, precio: precioDeHoy(p)}); ed.quitadas.delete(id); }
+    ed.sucio = true;
+    avisoRes("resEditorAviso", "");
+    $("resAgregarProd").value = "";
+    pintarEditor();
+  });
+
+  $("resCerrar").addEventListener("click", () => { ed = null; $("resEditor").hidden = true; });
+
+  const itemsDelEditor = () => [
+    ...ed.lineas.map((l) => ({producto_id: l.producto_id, cantidad: l.cantidad})),
+    ...[...ed.quitadas].map((id) => ({producto_id: id, cantidad: 0})),
+  ];
+
+  // Guarda los cambios de un pedido que ya existe. Devuelve el id del pedido.
+  async function guardarEditor() {
+    if (!ed.id) {
+      const r = await llamarPedidos({accion: "crear_manual", items: ed.lineas.map((l) => ({producto_id: l.producto_id, cantidad: l.cantidad})), clave: ed.claveCrear});
+      ed.id = r.pedido_id;
+      ed.sucio = false;
+      return ed.id;
+    }
+    if (ed.sucio || ed.actualizarPrecios) {
+      await llamarPedidos({accion: "editar", pedido_id: ed.id, items: itemsDelEditor(), actualizar_precios: ed.actualizarPrecios});
+      ed.quitadas.clear();
+      ed.sucio = false;
+      ed.actualizarPrecios = false;
+    }
+    return ed.id;
+  }
+
+  async function conOcupado(boton, hacer) {
+    if (resOcupado) return;
+    resOcupado = true;
+    boton.disabled = true;
+    try { await hacer(); } finally { resOcupado = false; boton.disabled = false; }
+  }
+
+  $("resGuardar").addEventListener("click", () => conOcupado($("resGuardar"), async () => {
+    if (!ed.lineas.length) return avisoRes("resEditorAviso", "Agrega al menos un producto o anula el pedido.", true);
+    try {
+      await guardarEditor();
+      avisoRes("resEditorAviso", "Cambios guardados.");
+      await cargarPedidos();
+    } catch (err) { avisoRes("resEditorAviso", err.message, true); }
+  }));
+
+  $("resPrecios").addEventListener("click", () => conOcupado($("resPrecios"), async () => {
+    try {
+      ed.actualizarPrecios = true;
+      await guardarEditor();
+      const {data} = await db.from("lr_agente_pedido_lineas").select("producto_id, nombre_snapshot, cantidad, precio_unitario_pen")
+        .eq("tenant_id", cuenta.tenant_id).eq("pedido_id", ed.id);
+      ed.lineas = (data || []).map((l) => ({producto_id: l.producto_id, nombre: l.nombre_snapshot, cantidad: l.cantidad, precio: Number(l.precio_unitario_pen)}));
+      pintarEditor();
+      avisoRes("resEditorAviso", "Precios actualizados a los de hoy.");
+    } catch (err) { avisoRes("resEditorAviso", err.message, true); }
+  }));
+
+  $("resConfirmar").addEventListener("click", () => conOcupado($("resConfirmar"), async () => {
+    if (!ed.lineas.length) return avisoRes("resEditorAviso", "Agrega al menos un producto.", true);
+    if (!$("resMetodo").value) return avisoRes("resEditorAviso", "Elige cómo pagó el cliente.", true);
+    const sub = subtotalRes(ed.lineas);
+    const d = Number($("resDescuento").value || 0);
+    if (!Number.isFinite(d) || d < 0 || centimos(d) > sub) return avisoRes("resEditorAviso", "El descuento no puede ser mayor que la venta.", true);
+    avisoRes("resEditorAviso", "Confirmando…");
+    try {
+      const id = await guardarEditor();
+      const r = await llamarPedidos({accion: "confirmar", pedido_id: id, descuento: d, metodo: $("resMetodo").value, clave: ed.claveConfirmar});
+      avisoRes("resAviso", "Venta confirmada: " + solesPrecio(r.total) + " (" + r.unidades + (r.unidades === 1 ? " unidad" : " unidades") + ").");
+      ed = null;
+      $("resEditor").hidden = true;
+      await Promise.all([cargarResultados(), cargarPedidos()]);
+    } catch (err) {
+      // El pedido puede haber quedado creado aunque no se confirmara: sigue en la lista de pendientes.
+      avisoRes("resEditorAviso", err.message, true);
+      cargarPedidos();
+    }
+  }));
+
+  // ── Anular ────────────────────────────────────────────
+  function abrirAnular(id, texto) {
+    anulando = {id};
+    $("resAnularTexto").textContent = texto;
+    $("resAnularMotivo").value = "";
+    avisoRes("resAnularAviso", "");
+    $("resAnular").hidden = false;
+    $("resAnular").scrollIntoView({behavior: "smooth", block: "start"});
+    $("resAnularMotivo").focus();
+  }
+  $("resAnularPedido").addEventListener("click", () => {
+    if (ed?.id) abrirAnular(ed.id, "Vas a anular este pedido. No se podrá confirmar después.");
+  });
+  $("resAnularNo").addEventListener("click", () => { anulando = null; $("resAnular").hidden = true; });
+  $("resAnularSi").addEventListener("click", () => conOcupado($("resAnularSi"), async () => {
+    const motivo = $("resAnularMotivo").value.trim();
+    if (motivo.length < 3) return avisoRes("resAnularAviso", "Escribe el motivo de la anulación.", true);
+    try {
+      await llamarPedidos({accion: "anular", pedido_id: anulando.id, motivo});
+      avisoRes("resAviso", "Anulado.");
+      if (ed?.id === anulando.id) { ed = null; $("resEditor").hidden = true; }
+      anulando = null;
+      $("resAnular").hidden = true;
+      await Promise.all([cargarResultados(), cargarPedidos()]);
+    } catch (err) { avisoRes("resAnularAviso", err.message, true); }
+  }));
 
   // ── Super Admin ─────────────────────────────────────────────────────────────
   //
