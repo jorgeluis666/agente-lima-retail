@@ -98,8 +98,8 @@ test('el agente de comercio no recibe ni ejecuta herramientas de agenda', () => 
 test('el prompt de comercio no ofrece citas ni inventa datos', () => {
   const p = asistente.slice(asistente.indexOf('function promptComercio'), asistente.indexOf('function promptServicios'));
   assert.match(p, /no agendas citas/);
-  assert.match(p, /No inventes precios/);
-  assert.match(p, /No confirmes ventas ni pagos/);
+  assert.match(p, /No inventes composición, garantía/);
+  assert.match(p, /NUNCA confirmes una venta ni un pago/);
 });
 
 test('la modalidad se lee en cada mensaje y nunca de un contexto anterior', () => {

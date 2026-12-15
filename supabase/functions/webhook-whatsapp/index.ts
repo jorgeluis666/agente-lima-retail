@@ -52,6 +52,7 @@ import {
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
+import { precargarComercio } from "../_shared/comercio.ts";
 
 // Lo que se responde a lo que no se puede leer. Dice qué llegó, para que no parezca que el
 // mensaje se perdió, y qué hacer para avanzar igual.
@@ -252,6 +253,10 @@ async function atender(
     // Se vuelve a leer en cada mensaje: nada de la modalidad anterior viaja en el contexto.
     modo: await leerModo(cliente),
   };
+
+  // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
+  // estándares los acepta como verdaderos y no frena una respuesta correcta.
+  if (ctx.modo === "ecommerce") await precargarComercio(ctx);
 
   const previos = await historial(cliente, entrante.waId, 20);
   // Cuántas veces ha contestado ya el asistente aquí. Se cuenta sobre los últimos 20 mensajes y

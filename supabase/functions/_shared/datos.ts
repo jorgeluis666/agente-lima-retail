@@ -46,6 +46,8 @@ export type Config = {
   seguimiento_max: number;
   modelo_conversacion?: string;
   modelo_validacion?: string;
+  // Cuántos productos devuelve una búsqueda del catálogo (negocios que venden). De 1 a 10.
+  catalogo_limite: number;
 };
 
 export type Estandares = {
@@ -166,6 +168,7 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     // falta más criterio. Si la fila no trae nada, mandan estos.
     modelo_conversacion: fila.modelo_conversacion || "claude-haiku-5-5",
     modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
+    catalogo_limite: Math.min(10, Math.max(1, Number(fila.catalogo_limite ?? 5))),
   };
 }
 
