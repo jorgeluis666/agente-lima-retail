@@ -2106,6 +2106,7 @@
 
     $("adminNota").value = "";
     $("adminConfirmar").value = "";
+    $("manualToken").value = "";
     avisoAdmin("");
     if (!conservarPestana) verPestana("plan");
     $("adminVelo").hidden = false;
@@ -2184,6 +2185,28 @@
     ejecutarAdmin(ev.currentTarget, "desvincular_whatsapp", {},
       "¿Desvincular el WhatsApp de esta cuenta? El agente deja de recibir mensajes.");
   });
+  // Conectar número a mano. El token se vacía siempre al terminar, salga bien o mal: dejarlo escrito en
+  // pantalla no aporta nada y se queda ahí.
+  $("formConectarManual").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const c = adminCuenta();
+    if (!c) return;
+    const datos = {
+      phone_number_id: $("manualNumeroId").value.trim(),
+      waba_id: $("manualWabaId").value.trim(),
+      token: $("manualToken").value.trim(),
+      pin: $("manualPin").value.trim(),
+    };
+    if (!datos.phone_number_id || !datos.waba_id || !datos.token) {
+      avisoAdmin("Faltan el ID del número, el de la cuenta de WhatsApp o el token.", "malo");
+      return;
+    }
+    await ejecutarAdmin($("manualConectar"), "conectar_numero", datos,
+      "¿Conectar este número a " + (c.nombre || c.clave) + "? Desde ahora el agente recibe y contesta sus mensajes.");
+    $("manualToken").value = "";
+    $("manualPin").value = "";
+  });
+
   $("adminEliminar").addEventListener("click", (ev) => {
     const c = adminCuenta();
     if (!c) return;

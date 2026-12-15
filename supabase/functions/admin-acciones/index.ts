@@ -20,6 +20,7 @@ import { createClient } from "@supabase/supabase-js";
 import { planPorClave } from "../_compartido/planes.js";
 import { calcularKpis } from "../_compartido/admin.js";
 import { CODIGO_VALIDO, generarCodigo, normalizarCodigo } from "../_compartido/cupones.js";
+import { anotar } from "../_shared/base.ts";
 
 const GRAFO = "https://graph.facebook.com/v21.0";
 const registrar = (...partes: unknown[]) => console.log("[admin-acciones]", ...partes);
@@ -35,6 +36,20 @@ const responder = (cuerpo: Record<string, unknown>, status = 200) =>
     status,
     headers: { ...cors, "content-type": "application/json" },
   });
+
+/**
+ * Pregunta a Meta. El motivo viene dentro de `error.message`; se devuelve tal cual a quien administra
+ * (que es Lima Retail y necesita leerlo), pero el token nunca viaja en el mensaje: Meta no lo repite.
+ */
+async function pedirAMeta(url: string, opciones?: RequestInit) {
+  const r = await fetch(url, opciones);
+  const cuerpo = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const mensaje = (cuerpo as { error?: { message?: string } })?.error?.message ?? `HTTP ${r.status}`;
+    throw new Error(String(mensaje).slice(0, 220));
+  }
+  return cuerpo as Record<string, unknown>;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -252,6 +267,154 @@ Deno.serve(async (peticion) => {
         }
         const resultado = await aplicar("desvincular_whatsapp", {});
         return responder({ ...resultado, aviso });
+      }
+
+      // ── Conectar un número a mano ─────────────────────────────────────────
+      //
+      // Lo que hace `conectar-whatsapp` cuando el cliente entra con Facebook, pero con el token de
+      // un usuario del sistema que pega Lima Retail. Sirve mientras Meta no apruebe el Acceso
+      // avanzado: sin él, el botón de Facebook solo deja entrar a quien tiene un rol en la app.
+      //
+      // Las mismas comprobaciones que el flujo automático, en el mismo orden y por lo mismo:
+      //   · el número tiene que estar en esa cuenta de WhatsApp SEGÚN META, preguntado con el token
+      //     que se acaba de dar (si no manda sobre ella, Meta contesta un error y aquí se acaba);
+      //   · si el número ya es de OTRA cuenta, no se toca nada;
+      //   · nada se escribe hasta que Meta ha dado por buena la suscripción.
+      //
+      // El token se guarda y no vuelve a salir: ni en la respuesta, ni en la bitácora, ni en la
+      // consola. `registrar` solo recibe identificadores.
+      case "conectar_numero": {
+        if (nota.trim().length < 3) {
+          return responder({ error: "Escribe una nota para la bitácora: quién es el cliente y por qué se conecta a mano." }, 400);
+        }
+        const phoneNumberId = String(payload.phone_number_id ?? "").trim();
+        const wabaId = String(payload.waba_id ?? "").trim();
+        const token = String(payload.token ?? "").trim();
+        const pinCrudo = String(payload.pin ?? "").trim();
+        if (!/^\d{8,20}$/.test(phoneNumberId)) {
+          return responder({ error: "El identificador del número son solo dígitos (se ve en Meta, no es el teléfono)." }, 400);
+        }
+        if (!/^\d{8,20}$/.test(wabaId)) {
+          return responder({ error: "El identificador de la cuenta de WhatsApp son solo dígitos." }, 400);
+        }
+        if (!/^[A-Za-z0-9_-]{20,600}$/.test(token)) {
+          return responder({ error: "El token no parece un token de Meta: pégalo entero, sin espacios." }, 400);
+        }
+        if (pinCrudo !== "" && !/^\d{6}$/.test(pinCrudo)) {
+          return responder({ error: "El PIN de verificación en dos pasos son 6 dígitos." }, 400);
+        }
+        const pin = pinCrudo || "000000";
+
+        const { data: cuenta, error: errorCuenta } = await db
+          .from("lr_agente_tenants").select("clave, activo, plan_activo, vigente_hasta")
+          .eq("id", tenantId).maybeSingle();
+        if (errorCuenta) throw errorCuenta;
+        if (!cuenta) return responder({ error: "Esa cuenta no existe." }, 404);
+        if (!cuenta.activo) return responder({ error: "La cuenta está suspendida: reactívala antes de conectar el número." }, 409);
+
+        const { data: yaEsta, error: errorYa } = await db
+          .from("lr_agente_numeros").select("tenant_id").eq("phone_number_id", phoneNumberId).maybeSingle();
+        if (errorYa) throw errorYa;
+        if (yaEsta && yaEsta.tenant_id !== tenantId) {
+          registrar("rechazado: el número ya está en otra cuenta", phoneNumberId);
+          return responder({ error: "Ese número ya está conectado a otra cuenta. Desvincúlalo allí primero." }, 409);
+        }
+
+        let suyo: Record<string, unknown> | undefined;
+        try {
+          const numeros = await pedirAMeta(
+            `${GRAFO}/${encodeURIComponent(wabaId)}/phone_numbers` +
+              `?fields=id,display_phone_number,verified_name,code_verification_status`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          const lista = Array.isArray(numeros.data) ? numeros.data as Record<string, unknown>[] : [];
+          suyo = lista.find((n) => String(n.id) === phoneNumberId);
+        } catch (e) {
+          registrar("Meta no dejó leer los números de la cuenta", wabaId, "|", e instanceof Error ? e.message : "");
+          return responder({
+            error: "Meta no aceptó el token para esa cuenta de WhatsApp: " + (e instanceof Error ? e.message : "error") +
+              ". Revisa que el usuario del sistema tenga asignada esa cuenta y los dos permisos de WhatsApp.",
+          }, 400);
+        }
+        if (!suyo) {
+          return responder({ error: "Ese número no está en esa cuenta de WhatsApp según Meta. Revisa los dos identificadores." }, 400);
+        }
+
+        try {
+          await pedirAMeta(`${GRAFO}/${encodeURIComponent(wabaId)}/subscribed_apps`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        } catch (e) {
+          registrar("no se pudo suscribir la app a la cuenta", wabaId, "|", e instanceof Error ? e.message : "");
+          return responder({ error: "Meta no dejó suscribir la app a esa cuenta: " + (e instanceof Error ? e.message : "error") }, 400);
+        }
+
+        const ahora = new Date().toISOString();
+        const { error: errorGuardar } = await db.from("lr_agente_numeros").upsert({
+          phone_number_id: phoneNumberId,
+          tenant_id: tenantId,
+          waba_id: wabaId,
+          numero: String(suyo.display_phone_number ?? ""),
+          token,
+          activo: true,
+          updated_at: ahora,
+        }, { onConflict: "phone_number_id" });
+        if (errorGuardar) throw errorGuardar;
+
+        // Un cliente, un número: el anterior se apaga, o seguiría moviendo al agente sin que nadie lo mire.
+        const { error: errorApagar } = await db.from("lr_agente_numeros")
+          .update({ activo: false, updated_at: ahora })
+          .eq("tenant_id", tenantId).neq("phone_number_id", phoneNumberId);
+        if (errorApagar) registrar("aviso: no se pudieron apagar los números anteriores", errorApagar.message);
+
+        const { error: errorMarcar } = await db.from("lr_agente_tenants")
+          .update({ numero_conectado: true }).eq("id", tenantId);
+        if (errorMarcar) throw errorMarcar;
+
+        // El alta del número ya no deshace nada: si falla, el número está conectado y suscrito igual.
+        let aviso = "";
+        try {
+          await pedirAMeta(`${GRAFO}/${encodeURIComponent(phoneNumberId)}/register`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
+            body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+          });
+        } catch (e) {
+          const texto = e instanceof Error ? e.message : String(e);
+          registrar("el alta del número no salió:", texto);
+          if (!/already.*registered|has already been registered/i.test(texto)) {
+            aviso = "El número quedó conectado, pero Meta no completó el alta (" + texto +
+              "). Si recibe mensajes y no contesta, revisa el PIN de dos pasos.";
+          }
+        }
+        if (!cuenta.plan_activo || !cuenta.vigente_hasta || Date.parse(String(cuenta.vigente_hasta)) <= Date.now()) {
+          aviso = (aviso ? aviso + " " : "") + "Ojo: la cuenta no tiene plan vigente y el agente no contestará hasta activarlo.";
+        }
+
+        const detalle = {
+          phone_number_id: phoneNumberId,
+          waba_id: wabaId,
+          numero: String(suyo.display_phone_number ?? ""),
+          verified_name: String(suyo.verified_name ?? ""),
+          verificacion: String(suyo.code_verification_status ?? ""),
+        };
+        // La bitácora del Super Admin: sin el token, que no pinta nada ahí.
+        const { error: errorLog } = await db.from("lr_agente_admin_logs").insert({
+          admin_user_id: adminId, admin_email: adminCorreo, tenant_id: tenantId,
+          tenant_clave: cuenta.clave, accion: "conectar_numero", detalle, nota,
+        });
+        if (errorLog) registrar("aviso: no se pudo escribir la bitácora del admin", errorLog.message);
+        await anotar("info", "panel", "número de WhatsApp conectado a mano", detalle, null, tenantId);
+        registrar("conectado a mano por", adminCorreo, "|", tenantId, phoneNumberId);
+
+        return responder({
+          ok: true,
+          numero: detalle.numero,
+          verified_name: detalle.verified_name,
+          verificacion: detalle.verificacion,
+          aviso,
+        });
       }
 
       case "eliminar_cuenta_completa": {

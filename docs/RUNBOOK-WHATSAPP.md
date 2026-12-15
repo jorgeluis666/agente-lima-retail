@@ -70,6 +70,15 @@ La URL del webhook es **`https://<proyecto>.supabase.co/functions/v1/webhook-wha
 Mientras Embedded Signup no tenga Acceso avanzado aprobado, el alta es manual. Con el acceso
 aprobado, el cliente lo hace solo desde el panel y nada de esto hace falta.
 
+> **La vía corta, sin SQL:** Super Admin → «Gestionar» la cuenta → pestaña «WhatsApp y peligro» →
+> «Conectar número a mano». Se pegan el ID del número, el ID de la cuenta de WhatsApp y el token del
+> usuario del sistema (pasos 1 y 2 de abajo), y la acción hace lo que haría el botón de Facebook:
+> comprueba con Meta que el número está en esa cuenta, rechaza si ya es de otra cuenta, suscribe la
+> app, guarda el token (que no vuelve a salir) y deja anotado quién lo hizo en la bitácora. Los
+> pasos 3 a 7 siguen valiendo. El SQL de abajo queda como último recurso.
+>
+> Antes hay que aplicar `supabase/sql/170-admin-conectar-numero.sql`, que amplía la bitácora.
+
 1. **El número.** Tiene que ser uno que **no esté dado de alta en la app de WhatsApp del teléfono**.
    Si lo está, hay que borrar esa cuenta antes; si no, Meta no deja añadirlo.
 
