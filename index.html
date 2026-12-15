@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=31">
+<link rel="stylesheet" href="estilos.css?v=32">
 </head>
 <body>
 
@@ -341,6 +341,18 @@
           <button class="boton" id="botonVerificar">Ya pagué, verificar mi plan</button>
           <span class="suave pequeno" id="notaVerificar"></span>
         </div>
+
+        <!-- Códigos de cortesía para pilotos y clientes de prueba: activan la cuenta sin pasar por
+             Mercado Pago. El canje lo decide la función `canjear-cupon`, no esta página. -->
+        <form class="cupon" id="formCupon" autocomplete="off">
+          <label for="cuponCodigo">¿Tienes un código de invitación o cortesía?</label>
+          <div class="fila">
+            <input type="text" id="cuponCodigo" maxlength="40" placeholder="Escribe tu código"
+                   autocapitalize="characters" spellcheck="false">
+            <button class="boton" type="submit" id="cuponBoton">Aplicar código</button>
+          </div>
+          <p class="pequeno" id="cuponNota" role="status"></p>
+        </form>
       </section>
 
       <section class="act-paso" id="pasoNumero">
@@ -823,6 +835,31 @@
         </div>
         <div id="adminAvisoLista" class="aviso malo" hidden></div>
         <div id="adminLista" class="admin-lista"></div>
+
+        <section class="admin-cupones" id="adminCupones">
+          <h3 class="admin-sub">Cupones de cortesía</h3>
+          <p class="suave pequeno">Activan una cuenta sin pasar por Mercado Pago. Sin tope de Tokens LR
+            ni de conversaciones se usan los del plan. Con el código vacío se inventa uno (LR-XXXX).</p>
+          <form class="admin-cupon-form" id="formCuponAdmin" autocomplete="off">
+            <label>Código <input type="text" id="cuponAdmCodigo" maxlength="40" placeholder="PILOTO-CLINICA (opcional)"></label>
+            <label>Plan
+              <select id="cuponAdmPlan">
+                <option value="emprendedor">Emprendedor</option>
+                <option value="negocio" selected>Negocio</option>
+                <option value="escala">Escala</option>
+              </select>
+            </label>
+            <label>Días <input type="number" id="cuponAdmDias" min="1" max="365" value="30"></label>
+            <label>Usos máximos <input type="number" id="cuponAdmUsos" min="1" max="1000" value="1"></label>
+            <label>Tope de Tokens LR <input type="number" id="cuponAdmTokens" min="1" step="1000" placeholder="El del plan"></label>
+            <label>Tope de conversaciones <input type="number" id="cuponAdmLeads" min="1" placeholder="El del plan"></label>
+            <label>Canjeable hasta <input type="date" id="cuponAdmExpira"></label>
+            <label class="ancho">Nota interna <input type="text" id="cuponAdmNota" maxlength="300" placeholder="Piloto cliente inmobiliaria"></label>
+            <button class="boton primario" type="submit" id="cuponAdmCrear">Crear cupón</button>
+          </form>
+          <p class="pequeno" id="cuponAdmAviso" role="status"></p>
+          <div id="adminCuponesLista" class="admin-lista"></div>
+        </section>
       </div>
     </div>
 
@@ -951,6 +988,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
