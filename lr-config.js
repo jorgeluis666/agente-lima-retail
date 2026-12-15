@@ -63,7 +63,7 @@ window.LR_AGENTE_CONFIG = {
 // precio sale de `_compartido/planes.js`, en el servidor. `clave` es lo único que el navegador le
 // manda, y tiene que coincidir con la de allí.
 window.LR_AGENTE_PLANES = [
-  {clave: "emprendedor", nombre: "Emprendedor", precio: 139, leads: 150, tokens: 3000000},
-  {clave: "negocio", nombre: "Negocio", precio: 249, leads: 500, tokens: 10000000},
-  {clave: "escala", nombre: "Escala", precio: 499, leads: 1500, tokens: 30000000},
+  {clave: "emprendedor", nombre: "Emprendedor", precio: 139, leads: 150, tokens: 5000000},
+  {clave: "negocio", nombre: "Negocio", precio: 249, leads: 500, tokens: 16000000},
+  {clave: "escala", nombre: "Escala", precio: 499, leads: 1500, tokens: 48000000},
 ];

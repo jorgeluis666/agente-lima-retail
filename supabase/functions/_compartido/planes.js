@@ -15,10 +15,15 @@
 //
 // Estos números tienen que coincidir con los de lr-config.js, que es el escaparate que ve el
 // cliente. Hay una prueba que lo comprueba, porque dos sitios con el precio es un sitio de más.
+// `limite_tokens` se mide en Tokens LR (entrada + caché escrita + 4 × salida, ver
+// supabase/sql/130-tokens-lr.sql), no en tokens crudos. Al ponderar la salida el mismo uso gasta
+// cerca de un 60 % más del cupo —con una quinta parte de salida—, y estos topes son los de antes
+// subidos en esa proporción: el cliente recibe lo que ya se le había prometido. Con Haiku, un Token
+// LR cuesta del orden de 1 US$ por millón, así que ni el tope de Escala se acerca a su precio.
 export const PLANES = {
-  emprendedor: {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 3000000},
-  negocio: {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 10000000},
-  escala: {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 30000000},
+  emprendedor: {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 5000000},
+  negocio: {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 16000000},
+  escala: {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 48000000},
 };
 
 /** El plan que pidió el navegador, o null si pidió algo que no existe. */

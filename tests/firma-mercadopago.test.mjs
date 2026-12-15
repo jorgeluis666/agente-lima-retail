@@ -114,11 +114,11 @@ test("cada identificador de Mercado Pago lleva a su plan y a sus topes", () => {
   // `preapproval_plan_id`. Mientras alguien pueda tener uno guardado, esto tiene que seguir
   // traduciéndolos.
   assert.deepEqual(planDe("8aa493e559154fc4a3d1fb8f7d81a801"),
-    {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 3000000});
+    {clave: "emprendedor", precio: 139, moneda: "PEN", limite_leads: 150, limite_tokens: 5000000});
   assert.deepEqual(planDe("ebe244dcf7c3473782ddd8fe4d59d28c"),
-    {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 10000000});
+    {clave: "negocio", precio: 249, moneda: "PEN", limite_leads: 500, limite_tokens: 16000000});
   assert.deepEqual(planDe("cb545f547cec4fba805875d87cbc2a01"),
-    {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 30000000});
+    {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 48000000});
 
   // Un plan que no conocemos devuelve null y NO un plan por defecto: activar el más barato «por si
   // acaso» le daría servicio a quien pagó otra cosa, y al revés sería regalar el caro.
