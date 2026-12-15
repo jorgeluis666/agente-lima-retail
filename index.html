@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=20">
+<link rel="stylesheet" href="estilos.css?v=21">
 </head>
 <body>
 
@@ -371,9 +371,26 @@
          Los campos salen de tres tablas y se guardan juntos, con un solo botón: para el cliente
          esto es «mi agente», no tres tablas. -->
     <div id="vistaMejora" class="vista vista-scroll" hidden>
+      <!-- La zona de Configuración, como en la ficha de un agente de la Suite: los pasos a la
+           izquierda y, a la derecha, uno a la vez. Es UN formulario y UN «Guardar»: los pasos solo
+           esconden y enseñan bloques, no separan lo que se guarda. -->
+      <div class="agente-config">
+        <nav class="paso-nav" aria-label="Configuración del agente">
+          <div class="paso-nav-titulo">Configuración</div>
+          <button type="button" class="paso activo" data-ir-paso="identidad">Identidad</button>
+          <button type="button" class="paso" data-ir-paso="instrucciones">Instrucciones</button>
+          <button type="button" class="paso" data-ir-paso="horario">Horario</button>
+          <button type="button" class="paso" data-ir-paso="criterio">Afinación de criterio</button>
+          <button type="button" class="paso" data-ir-paso="whatsapp">WhatsApp</button>
+        </nav>
+        <div class="agente-config-cuerpo">
+          <header class="paso-cab">
+            <h2 id="pasoTitulo">Identidad</h2>
+            <p id="pasoDescripcion">Si el agente contesta y quién dice ser.</p>
+          </header>
       <form id="formConfig" class="config" novalidate>
 
-        <section class="config-bloque">
+        <section class="config-bloque" data-paso="identidad">
           <h2>El interruptor</h2>
           <p class="suave pequeno">Apagarlo no borra nada ni cancela el plan: el agente deja de
             contestar y las conversaciones te llegan a ti.</p>
@@ -383,7 +400,7 @@
           </label>
         </section>
 
-        <section class="config-bloque">
+        <section class="config-bloque" data-paso="identidad">
           <h2>Tu negocio</h2>
           <p class="suave pequeno">Lo que el agente dice ser cuando alguien escribe. Si lo dejas
             vacío, usa las frases genéricas que trae de fábrica, y se nota.</p>
@@ -411,7 +428,7 @@
           </div>
         </section>
 
-        <section class="config-bloque">
+        <section class="config-bloque" data-paso="instrucciones">
           <h2>Cómo habla</h2>
           <div class="campos">
             <label class="campo-ancho">Saludo
@@ -446,7 +463,7 @@
           </div>
         </section>
 
-        <section class="config-bloque">
+        <section class="config-bloque" data-paso="horario">
           <h2>Horario de atención</h2>
           <p class="suave pequeno">Las horas en las que puede ofrecer citas. Fuera de ellas sigue
             contestando: lo que no hace es agendar.</p>
@@ -473,7 +490,7 @@
           </label>
         </section>
 
-        <section class="config-bloque">
+        <section class="config-bloque" data-paso="criterio">
           <h2>Criterios</h2>
           <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres
             que dé. Es lo que más cambia cómo contesta: una respuesta escrita aquí la usa tal cual,
@@ -493,7 +510,7 @@
            `lr_agente_numeros`, que guarda el token del cliente y está cerrada entera a la sesión
            —ni un select—. El token no baja al navegador en ningún momento, y por eso aquí no se
            puede enseñar el número: solo si está conectado o no. -->
-      <section class="config-bloque" id="bloqueWhatsApp">
+      <section class="config-bloque" id="bloqueWhatsApp" data-paso="whatsapp" hidden>
         <h2>WhatsApp</h2>
         <div class="estado-wa">
           <span class="punto" id="puntoWhatsApp"></span>
@@ -510,6 +527,8 @@
         </div>
         <p class="suave pequeno" id="notaDesconectar"></p>
       </section>
+        </div>
+      </div>
     </div>
 
     <!-- ── Agenda ─────────────────────────────────────────────────────────
@@ -740,6 +759,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

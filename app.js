@@ -1224,6 +1224,38 @@
     }
   }
 
+  // ── Los pasos de «Mejora tu Agente» ─────────────────────────────────────────
+  //
+  // Cada bloque del formulario lleva `data-paso`, y esto solo enseña los del paso elegido. No separa
+  // lo que se guarda: sigue siendo un formulario y un «Guardar», porque un campo escondido sigue
+  // en el formulario y se envía igual. WhatsApp es el único que no es un campo —está fuera del
+  // formulario y no se guarda—, y por eso mientras se mira se esconde también el «Guardar».
+  const PASOS_CONFIG = {
+    identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
+    instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
+    horario: ["Horario", "Cuándo puede ofrecer citas y cuánto dura cada una."],
+    criterio: ["Afinación de criterio", "Las preguntas que te hacen siempre, con la respuesta que quieres que dé."],
+    whatsapp: ["WhatsApp", "El número por el que atiende el agente."],
+  };
+
+  function verPasoConfig(paso) {
+    if (!Object.hasOwn(PASOS_CONFIG, paso)) paso = "identidad";
+    for (const b of document.querySelectorAll("[data-ir-paso]")) {
+      b.classList.toggle("activo", b.dataset.irPaso === paso);
+    }
+    for (const bloque of $("vistaMejora").querySelectorAll("[data-paso]")) {
+      bloque.hidden = bloque.dataset.paso !== paso;
+    }
+    $("formConfig").hidden = paso === "whatsapp";
+    $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
+    $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
+  }
+
+  for (const b of document.querySelectorAll("[data-ir-paso]")) {
+    b.addEventListener("click", () => verPasoConfig(b.dataset.irPaso));
+  }
+  verPasoConfig("identidad");
+
   // ── Super Admin ─────────────────────────────────────────────────────────────
   //
   // La sección solo se enseña si `es_super_admin()` dice que sí, pero eso es comodidad, no

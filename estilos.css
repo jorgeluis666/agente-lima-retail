@@ -644,7 +644,7 @@ a { color: var(--azul); }
 .usuario { border-radius: 8px; background: var(--fondo); }
 
 /* Los campos que se quedaban con el aspecto del navegador: la contraseña, el buscador, el correo. */
-.config input[type="password"], .config input[type="email"], .config input[type="search"],
+.config input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
 .admin-barra input[type="search"] {
   display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px;
   padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px;
@@ -667,3 +667,45 @@ a { color: var(--azul); }
 .chip.activa { background: var(--azul-suave); border-color: var(--azul-linea); color: var(--azul-oscuro); }
 .admin { padding: 24px; gap: 16px; }
 .admin-fila { border-radius: 8px; padding: 14px 18px; }
+
+/* ── La zona de Configuración de «Mejora tu Agente» ──────────────────────────
+   Los pasos a la izquierda, en una tarjeta que se queda a la vista al bajar, y el paso elegido a la
+   derecha. Es el orden de la ficha de un agente en la Suite: la etiqueta «CONFIGURACIÓN» en
+   mayúsculas pequeñas, cada paso como texto plano y el activo en azul claro. */
+.agente-config {
+  display: grid; grid-template-columns: 224px minmax(0, 880px); gap: 20px;
+  padding: 24px; align-items: start;
+}
+.paso-nav {
+  position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 10px; background: #fff; border: 1px solid var(--borde); border-radius: 8px;
+  box-shadow: var(--sombra);
+}
+.paso-nav-titulo {
+  padding: 2px 10px 8px; font-size: 11px; font-weight: 500; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--suave);
+}
+.paso {
+  appearance: none; display: block; width: 100%; text-align: left; border: 0; background: none;
+  font: inherit; font-size: 14px; color: var(--suave); padding: 8px 10px; border-radius: 6px; cursor: pointer;
+}
+.paso:hover { background: var(--fondo); color: var(--tinta); }
+.paso.activo { background: var(--azul-suave); color: var(--azul-oscuro); font-weight: 500; }
+.paso:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+.paso-cab h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0; }
+.paso-cab p { margin: 4px 0 16px; font-size: 14px; color: var(--suave); }
+.agente-config-cuerpo .config { padding: 0; max-width: none; }
+
+/* Las etiquetas de los campos, como en la ficha de la Suite: pequeñas, en mayúsculas y apagadas.
+   Solo las de los campos: la del interruptor es una frase y en mayúsculas no se lee. */
+#vistaMejora .campos label, #vistaMejora label.campo-ancho {
+  font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave);
+}
+#vistaMejora .config label small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; }
+
+@media (max-width: 860px) {
+  .agente-config { grid-template-columns: 1fr; padding: 16px; }
+  .paso-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .paso-nav-titulo { width: 100%; }
+  .paso { width: auto; }
+}
