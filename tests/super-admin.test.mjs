@@ -211,6 +211,9 @@ test('el panel no sabe que existe el modo prueba de Mercado Pago', () => {
 });
 
 test('la versión de los archivos sube a la vez', () => {
-  assert.match(INDEX, /estilos\.css\?v=19/);
-  assert.match(INDEX, /app\.js\?v=19/);
+  const css = INDEX.match(/estilos\.css\?v=(\d+)/)?.[1];
+  const js = INDEX.match(/app\.js\?v=(\d+)/)?.[1];
+  assert.ok(css && js, 'los dos llevan ?v=');
+  assert.equal(css, js);
+  assert.ok(Number(js) >= 19, 'el panel de administración salió con la 19');
 });
