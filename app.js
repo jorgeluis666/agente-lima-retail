@@ -540,6 +540,35 @@
 
   // Qué paso toca. El plan manda: sin plan activo no se conecta ningún número, porque el número es
   // justo donde empieza a correr el gasto.
+  // Los tres pasos del Home, de uno en uno. Un paso hecho no se enseña (no hay nada que hacer en él)
+  // y los dos que dependen del plan no se pueden abrir hasta tenerlo. Quedan abiertos el 2 y el 3 a
+  // la vez cuando el plan está listo, porque no dependen el uno del otro: la persona elige. Por
+  // omisión se enseña el primero que falte.
+  let actElegido = null;
+
+  function ponerPasosActivacion(planActivo, conNumero) {
+    const paso = {
+      plan:         {hecho: planActivo,        bloqueado: false,        seccion: "pasoPlan"},
+      numero:       {hecho: conNumero,         bloqueado: !planActivo,  seccion: "pasoNumero"},
+      personalidad: {hecho: personalidadHecha, bloqueado: !planActivo,  seccion: "pasoPersonalidad"},
+    };
+    const abierto = (k) => !paso[k].hecho && !paso[k].bloqueado;
+    const orden = ["plan", "numero", "personalidad"];
+    const ahora = actElegido && abierto(actElegido) ? actElegido : (orden.find(abierto) || null);
+
+    for (const k of orden) $(paso[k].seccion).hidden = k !== ahora;
+    for (const b of document.querySelectorAll("#actPasos [data-act]")) {
+      const k = b.dataset.act;
+      b.dataset.estado = paso[k].hecho ? "hecho" : paso[k].bloqueado ? "bloqueado" : k === ahora ? "actual" : "pendiente";
+      b.disabled = paso[k].hecho || paso[k].bloqueado;
+      if (k === ahora) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    }
+  }
+
+  for (const b of document.querySelectorAll("#actPasos [data-act]")) {
+    b.addEventListener("click", () => { actElegido = b.dataset.act; ponerActivacion(cuenta); });
+  }
+
   function ponerActivacion(c) {
     const planActivo = !!(c && c.planAlDia);
     const conNumero = !!(c && c.numero_conectado);
@@ -551,9 +580,6 @@
     // Se esconde entera, y lo que queda en pantalla son los dos pasos que sí hay que dar.
     $("bandeja").hidden = !(planActivo && conNumero);
     ponerBotonActualizar();
-    $("pasoPlan").hidden = planActivo;
-    $("pasoPlan").dataset.estado = planActivo ? "hecho" : "ahora";
-    $("pasoNumero").dataset.estado = planActivo ? "ahora" : "espera";
     $("botonConectar").disabled = !planActivo;
 
     $("notaConectar").className = "suave pequeno";
@@ -565,8 +591,10 @@
 
     // El paso 3 se habilita con el plan. `inert` y no solo la opacidad: un paso a medio apagar que
     // se puede tabular y rellenar es peor que uno claramente cerrado.
-    $("pasoPersonalidad").hidden = personalidadHecha;
-    $("pasoPersonalidad").dataset.estado = planActivo ? "ahora" : "espera";
+    $("pasoPlan").dataset.estado = planActivo ? "hecho" : "ahora";
+    $("pasoNumero").dataset.estado = conNumero ? "hecho" : planActivo ? "ahora" : "espera";
+    $("pasoPersonalidad").dataset.estado = personalidadHecha ? "hecho" : planActivo ? "ahora" : "espera";
+    ponerPasosActivacion(planActivo, conNumero);
     $("asistente").inert = !planActivo;
     if (planActivo && !personalidadHecha) abrirAsistente();
 

@@ -14,7 +14,7 @@ test("el Home tiene tres pasos y el tercero es el asistente", () => {
   assert.match(html, /id="pasoNumero"/);
   assert.match(html, /id="pasoPersonalidad"/);
   assert.match(html, /<span class="act-numero">3<\/span>/);
-  assert.equal((html.match(/class="asist-pantalla"/g) || []).length, 8);
+  assert.equal((html.match(/class="asist-pantalla[ "]/g) || []).length, 8);
 });
 
 test("cada campo de «Mejora tu Agente» tiene su pregunta en el asistente", () => {
@@ -60,4 +60,14 @@ test("las opciones de tono salen de lr-config.js", () => {
   const config = leer("lr-config.js");
   assert.match(config, /window\.LR_AGENTE_ASISTENTE\s*=\s*\{\s*tonos:/);
   assert.match(app, /window\.LR_AGENTE_ASISTENTE/);
+});
+
+test("los tres pasos van en una fila y solo se ve el que toca", () => {
+  assert.match(html, /<ol class="act-pasos" id="actPasos">/);
+  for (const k of ["plan", "numero", "personalidad"]) assert.ok(html.includes(`data-act="${k}"`), k);
+  assert.match(app, /function ponerPasosActivacion\(planActivo, conNumero\)/);
+  assert.match(app, /\$\(paso\[k\]\.seccion\)\.hidden = k !== ahora/);
+  // un paso hecho no se vuelve a abrir, y los que dependen del plan no se abren sin él
+  assert.match(app, /b\.disabled = paso\[k\]\.hecho \|\| paso\[k\]\.bloqueado/);
+  assert.match(app, /bloqueado: !planActivo/);
 });

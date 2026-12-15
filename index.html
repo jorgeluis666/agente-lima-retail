@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=24">
+<link rel="stylesheet" href="estilos.css?v=25">
 </head>
 <body>
 
@@ -281,6 +281,16 @@
          enteros cuando ya no hacen falta; no se quedan ahí tachados. -->
     <div id="activacion" class="activacion" hidden>
 
+      <!-- Los tres pasos en una fila y, debajo, SOLO el que toca. Antes eran tres tarjetas una
+           encima de otra y el tercero quedaba fuera de la pantalla: quien llega a contratar no
+           debería tener que bajar para saber qué más falta. Un paso hecho no se vuelve a enseñar, y
+           uno que depende del plan no se puede abrir hasta tenerlo. -->
+      <ol class="act-pasos" id="actPasos">
+        <li><button type="button" data-act="plan"><span class="act-numero">1</span><span class="act-pasos-txt"><b>Activa tu plan</b><small>Elige cuántos leads al mes</small></span></button></li>
+        <li><button type="button" data-act="numero"><span class="act-numero">2</span><span class="act-pasos-txt"><b>Conecta tu WhatsApp</b><small>Con tu cuenta de Meta</small></span></button></li>
+        <li><button type="button" data-act="personalidad"><span class="act-numero">3</span><span class="act-pasos-txt"><b>Dale personalidad</b><small>Ocho preguntas cortas</small></span></button></li>
+      </ol>
+
       <section class="act-paso" id="pasoPlan">
         <div class="act-cabecera">
           <span class="act-numero">1</span>
@@ -332,7 +342,7 @@
           <span class="act-numero">3</span>
           <div>
             <h2>Dale personalidad a tu agente</h2>
-            <p class="suave">Ocho preguntas cortas. Lo que contestes es lo que dirá tu agente, y luego lo puedes cambiar en «Mejora tu Agente».</p>
+            <p class="suave">Lo que contestes es lo que dirá tu agente; luego lo cambias en «Mejora tu Agente».</p>
           </div>
         </div>
 
@@ -390,14 +400,11 @@
             <h3>¿Cuándo atiendes?</h3>
             <div class="asist-etiqueta">Días</div>
             <div class="asist-opciones" id="asDias"></div>
-            <div class="asist-fila">
+            <div class="asist-fila asist-fila-4">
               <label>Desde <input type="time" id="asDesde"></label>
               <label>Hasta <input type="time" id="asHasta"></label>
-            </div>
-            <div class="asist-fila">
-              <label>Aviso mínimo
+              <label>Aviso mínimo (min)
                 <input type="number" id="asAnticipacion" min="0" max="10080" step="15">
-                <small class="suave">minutos antes</small>
               </label>
               <label>Citas al día <input type="number" id="asTope" min="1" max="50" step="1"></label>
             </div>
@@ -405,19 +412,19 @@
               <input type="text" id="asFeriados" placeholder="2026-12-25, 2027-01-01">
               <small class="suave">Fechas AAAA-MM-DD, separadas por comas.</small>
             </label>
-            <p class="suave pequeno">¿Cierras al mediodía o tienes otra zona horaria? Eso se ajusta luego en «Mejora tu Agente».</p>
+            <p class="suave pequeno">¿Cierras al mediodía? Se ajusta luego en «Mejora tu Agente».</p>
           </div>
 
-          <div class="asist-pantalla" data-pantalla="6" hidden>
-            <h3>Tus líneas rojas</h3>
+          <div class="asist-pantalla asist-2col" data-pantalla="6" hidden>
+            <h3 class="asist-ancho">Tus líneas rojas</h3>
             <label>Lo que siempre debe hacer
-              <textarea id="asSiempre" rows="2" placeholder="Una frase por línea."></textarea>
+              <textarea id="asSiempre" rows="3" placeholder="Una frase por línea."></textarea>
             </label>
             <label>Lo que nunca debe hacer
-              <textarea id="asNunca" rows="2" placeholder="Prometer descuentos que no existen."></textarea>
+              <textarea id="asNunca" rows="3" placeholder="Prometer descuentos que no existen."></textarea>
             </label>
             <label>Cuándo pasa con una persona
-              <textarea id="asDerivar" rows="2" placeholder="Reclamos, pagos, casos médicos urgentes."></textarea>
+              <textarea id="asDerivar" rows="3" placeholder="Reclamos, pagos, casos médicos urgentes."></textarea>
             </label>
             <label>Qué contesta cuando no sabe
               <input type="text" id="asSegura" maxlength="200" placeholder="Lo reviso con el equipo y te confirmo en un momento.">
@@ -426,7 +433,7 @@
 
           <div class="asist-pantalla" data-pantalla="7" hidden>
             <h3>Las preguntas que siempre te hacen</h3>
-            <p class="suave pequeno">Hasta tres, con la respuesta que quieres que dé. Una respuesta escrita aquí la usa tal cual, en vez de deducirla.</p>
+            <p class="suave pequeno">Hasta tres, con la respuesta que quieres que dé: la usa tal cual, en vez de deducirla.</p>
             <div id="asCriterios"></div>
           </div>
 
@@ -896,6 +903,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
