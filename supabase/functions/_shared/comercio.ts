@@ -1,0 +1,229 @@
+// Las tres cosas que el agente de un negocio que VENDE puede hacer con el catálogo: buscar un
+// producto, mandar su foto y anotar que alguien lo preguntó o quiere comprarlo.
+//
+// ── Lo que no se cree del modelo ───────────────────────────────
+//
+// El negocio sale de `ctx.cliente`, que viene del número al que escribieron: el modelo no lo dice
+// ni puede cambiarlo. Los productos se leen siempre con el `tenant_id` de ese cliente, y solo los
+// no archivados; los agotados pueden aparecer pero marcados, y no se ofrecen. Los precios que el
+// agente dice los lee el servidor de la base en este momento, no los recuerda el modelo.
+//
+// ── Lo que NO hace ───────────────────────────────────────────────
+//
+// No confirma ventas ni pagos. Una intención de compra deja un pedido PENDIENTE; confirmarlo es de
+// una persona autorizada, desde el panel (Entrega 4). Un «ya pagué» del comprador no confirma nada.
+//
+// ── Reentregas y reintentos ─────────────────────────────────────
+//
+// Cada evento lleva la clave `mensaje:producto:tipo`, única por negocio: Meta puede reenviar el
+// mensaje y el revisor puede mandar reescribir, y nada se cuenta dos veces. La foto se manda una
+// sola vez por producto y mensaje. Y un fallo al mandar la foto NO crea ninguna venta.
+import { anotar, db } from "./base.ts";
+import { subirMediaAMeta, enviarMedia } from "./whatsapp.ts";
+import { guardarMensajePropio } from "./datos.ts";
+import type { Cliente } from "./cliente.ts";
+import {
+  buscar,
+  claveEvento,
+  paraElModelo,
+  pieDeFoto,
+  preciosDe,
+  precioVigente,
+  enteroDe,
+  soles,
+} from "../_compartido/comercio.js";
+import { tipoDeImagen } from "../_compartido/catalogo.js";
+
+const BUCKET = "productos-catalogo";
+
+// Lo mínimo del contexto del asistente que esto necesita. Se declara aquí y no se importa
+// `Contexto` para no hacer un círculo con asistente.ts.
+export type ContextoComercio = {
+  cliente: Cliente;
+  conversacion: { wa_id: string };
+  config: { catalogo_limite: number };
+  turno?: string;
+  prueba?: boolean;
+  efectos?: Record<string, unknown>;
+  // Los enteros de los precios del catálogo y de lo que se dijo en este turno: el filtro de
+  // estándares los acepta como precios verdaderos.
+  catalogoPrecios?: Set<string>;
+  preciosTurno?: Set<string>;
+  // Cuántas fotos salieron de verdad en este turno.
+  fotosEnviadas?: number;
+  // Lo que el modelo llegó a ver de cada producto: lo usa el revisor.
+  productosVistos?: Record<string, unknown>[];
+};
+
+const anotarDe = (ctx: ContextoComercio) =>
+(nivel: "info" | "error", evento: string, detalle: Record<string, unknown> = {}) =>
+  anotar(nivel, "claude", evento, detalle, ctx.conversacion.wa_id, ctx.cliente.tenantId);
+
+async function catalogoDe(tenantId: string) {
+  const { data, error } = await db().from("lr_agente_productos")
+    .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, fotos, activo")
+    .eq("tenant_id", tenantId).is("archivado_at", null).limit(300);
+  if (error) throw new Error(`No se pudo leer el catálogo: ${error.message}`);
+  return data ?? [];
+}
+
+/** Antes de redactar: los precios reales del catálogo, para que el filtro no frene uno verdadero. */
+export async function precargarComercio(ctx: ContextoComercio) {
+  try {
+    ctx.catalogoPrecios = preciosDe(await catalogoDe(ctx.cliente.tenantId));
+  } catch (e) {
+    ctx.catalogoPrecios = new Set();
+    await anotarDe(ctx)("error", "no se pudo leer el catálogo", { error: String(e) });
+  }
+  ctx.preciosTurno = new Set();
+  ctx.fotosEnviadas = 0;
+}
+
+async function anotarEvento(ctx: ContextoComercio, productoId: string, tipo: "consulta" | "intencion") {
+  if (ctx.prueba || !ctx.turno) return;
+  try {
+    const { error } = await db().from("lr_agente_eventos_venta").upsert({
+      tenant_id: ctx.cliente.tenantId,
+      producto_id: productoId,
+      wa_id: ctx.conversacion.wa_id,
+      tipo,
+      origen: "whatsapp",
+      dedupe_key: claveEvento(ctx.turno, productoId, tipo),
+    }, { onConflict: "tenant_id,dedupe_key", ignoreDuplicates: true });
+    if (error) await anotarDe(ctx)("error", "no se pudo anotar el evento", { tipo, error: error.message });
+  } catch (e) {
+    await anotarDe(ctx)("error", "no se pudo anotar el evento", { tipo, error: String(e) });
+  }
+}
+
+function recordar(ctx: ContextoComercio, lista: Record<string, any>[]) {
+  ctx.preciosTurno ??= new Set();
+  ctx.productosVistos ??= [];
+  for (const p of lista) {
+    ctx.productosVistos.push(p);
+    for (const campo of ["precio_vigente", "precio_antes"]) {
+      if (p[campo]) ctx.preciosTurno.add(enteroDe(p[campo]));
+    }
+  }
+}
+
+// ── buscar_productos ─────────────────────────────────────────────
+export async function buscarProductos(ctx: ContextoComercio, entrada: Record<string, any>) {
+  const consulta = String(entrada.consulta ?? "").slice(0, 200);
+  const catalogo = await catalogoDe(ctx.cliente.tenantId);
+  const hallados = buscar(catalogo, consulta, ctx.config.catalogo_limite);
+  if (!hallados.length) {
+    return {
+      ok: true,
+      encontrados: 0,
+      nota: "No hay coincidencias. No inventes: pregunta qué producto busca, o ofrece que lo revise una persona.",
+    };
+  }
+  const vistos = hallados.map(paraElModelo);
+  recordar(ctx, vistos);
+  return {
+    ok: true,
+    encontrados: vistos.length,
+    productos: vistos,
+    nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
+      "No prometas unidades por talla: di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál.",
+  };
+}
+
+// ── enviar_foto ──────────────────────────────────────────────────
+export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<string, any>) {
+  const id = String(entrada.producto_id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, motivo: "producto_no_valido" };
+
+  // Una sola vez por producto y mensaje: si el revisor manda reescribir, la foto no sale otra vez.
+  const clave = `foto:${id}`;
+  const efectos = (ctx.efectos ??= {});
+  if (efectos[clave]) return efectos[clave];
+
+  const { data: p } = await db().from("lr_agente_productos")
+    .select("id, nombre, precio_pen, precio_oferta_pen, fotos, activo")
+    .eq("id", id).eq("tenant_id", ctx.cliente.tenantId).is("archivado_at", null).maybeSingle();
+  if (!p) return { ok: false, motivo: "producto_no_existe" };
+  if (!p.activo) return { ok: false, motivo: "agotado", nota: "Está agotado: no se manda su foto ni se ofrece." };
+  const ruta = (p.fotos as string[] | null)?.[0];
+  if (!ruta || !ruta.startsWith(ctx.cliente.tenantId + "/")) return { ok: false, motivo: "sin_foto" };
+
+  if (ctx.prueba) return { ok: true, nota: "(prueba: no se envió la foto)" };
+
+  let salida: Record<string, unknown>;
+  try {
+    const { data: archivo, error } = await db().storage.from(BUCKET).download(ruta);
+    if (error || !archivo) throw error ?? new Error("foto no disponible");
+    const bytes = new Uint8Array(await archivo.arrayBuffer());
+    const mime = tipoDeImagen(bytes);
+    if (!mime) throw new Error("la foto no es una imagen válida");
+    const mediaId = await subirMediaAMeta(ctx.cliente, bytes, mime, "producto." + (mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg"));
+    const pie = pieDeFoto(p);
+    const wamid = await enviarMedia(ctx.cliente, ctx.conversacion.wa_id, "imagen", mediaId, pie);
+    await guardarMensajePropio(ctx.cliente, ctx.conversacion.wa_id, `(foto) ${pie}`, "asistente", wamid);
+    ctx.fotosEnviadas = (ctx.fotosEnviadas ?? 0) + 1;
+    ctx.preciosTurno ??= new Set();
+    ctx.preciosTurno.add(enteroDe(precioVigente(p).toFixed(2)));
+    await anotarEvento(ctx, id, "consulta");
+    salida = { ok: true, nota: "La foto ya salió con nombre y precio. No la describas de más." };
+  } catch (e) {
+    // Si la foto no sale, se sigue con el texto y NO se anota ninguna venta ni intención.
+    await anotarDe(ctx)("error", "no se pudo mandar la foto", { producto_id: id, error: String(e) });
+    salida = {
+      ok: false,
+      motivo: "no_se_pudo_enviar",
+      nota: "La foto no salió. NO digas que la enviaste: di que no pudiste mandarla ahora y ofrece intentarlo de nuevo si la pide otra vez.",
+    };
+  }
+  efectos[clave] = salida;
+  return salida;
+}
+
+// ── registrar_interes ────────────────────────────────────────────
+export async function registrarInteres(ctx: ContextoComercio, entrada: Record<string, any>) {
+  const tipo = entrada.tipo === "intencion" ? "intencion" : entrada.tipo === "consulta" ? "consulta" : null;
+  if (!tipo) return { ok: false, motivo: "tipo_no_valido" };
+  const items = (Array.isArray(entrada.items) ? entrada.items : []).slice(0, 5)
+    .map((i: any) => ({ producto_id: String(i?.producto_id ?? ""), cantidad: Math.min(Math.max(Math.trunc(Number(i?.cantidad) || 1), 1), 99) }))
+    .filter((i: any) => /^[0-9a-f-]{36}$/i.test(i.producto_id));
+  if (!items.length) return { ok: false, motivo: "sin_productos" };
+
+  if (ctx.prueba) return { ok: true, nota: "(prueba: no se anotó nada)" };
+
+  if (tipo === "consulta") {
+    for (const i of items) await anotarEvento(ctx, i.producto_id, "consulta");
+    return { ok: true, nota: "Anotado." };
+  }
+
+  // Intención: la base relee precio y disponibilidad, y deja un pedido PENDIENTE. Nada se confirma.
+  const efectos = (ctx.efectos ??= {});
+  const clave = "intencion:" + items.map((i: any) => `${i.producto_id}x${i.cantidad}`).sort().join(",");
+  if (efectos[clave]) return efectos[clave];
+
+  const { data, error } = await db().rpc("lr_agente_registrar_intencion", {
+    p_tenant: ctx.cliente.tenantId,
+    p_wa_id: ctx.conversacion.wa_id,
+    p_items: items,
+  });
+  if (error) {
+    await anotarDe(ctx)("error", "no se pudo anotar la intención", { error: error.message });
+    return { ok: false, motivo: "no_se_pudo_anotar", nota: "No prometas el pedido: dile que una persona lo confirma." };
+  }
+  const lineas = (data?.lineas ?? []) as { producto_id: string; nombre: string; cantidad: number; precio_unitario_pen: number }[];
+  for (const l of lineas) await anotarEvento(ctx, l.producto_id, "intencion");
+  const subtotal = lineas.reduce((s, l) => s + l.cantidad * Number(l.precio_unitario_pen), 0);
+  ctx.preciosTurno ??= new Set();
+  for (const l of lineas) ctx.preciosTurno.add(enteroDe(Number(l.precio_unitario_pen).toFixed(2)));
+  if (lineas.length) ctx.preciosTurno.add(enteroDe(subtotal.toFixed(2)));
+
+  const salida = {
+    ok: lineas.length > 0,
+    pedido_pendiente: lineas.map((l) => ({ nombre: l.nombre, cantidad: l.cantidad, precio_unitario: soles(l.precio_unitario_pen) })),
+    subtotal_estimado: soles(subtotal),
+    no_disponibles: (data?.omitidos ?? []).length,
+    nota: "El pedido queda PENDIENTE: lo confirma una persona del negocio. NO digas que la venta está confirmada ni " +
+      "que el pago se recibió. Dile que el equipo le confirma y le indica cómo pagar.",
+  };
+  efectos[clave] = salida;
+  return salida;
+}
