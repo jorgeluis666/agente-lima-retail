@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=28">
+<link rel="stylesheet" href="estilos.css?v=29">
 </head>
 <body>
 
@@ -536,6 +536,23 @@
         </section>
 
         <section class="config-bloque" data-paso="identidad">
+          <h2>Recuperar clientes que dejan en visto</h2>
+          <p class="suave pequeno">Si alguien interesado deja de contestar, tu vendedor IA le escribe
+            una sola vez para retomar la venta. Es gratis en Meta: solo se envía dentro de las
+            primeras 24 horas de la conversación, y de noche no se manda.</p>
+          <label class="interruptor">
+            <input type="checkbox" id="cfgSeguimientoActivo">
+            <span id="cfgSeguimientoTexto">Recuperar clientes que dejan en visto</span>
+          </label>
+          <label id="cfgSeguimientoHorasCaja" style="margin-top:14px">¿Cuánto esperar antes de escribirle?
+            <select id="cfgSeguimientoHoras">
+              <option value="2">2 horas</option>
+              <option value="4">4 horas</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="config-bloque" data-paso="identidad">
           <h2>Tu negocio</h2>
           <p class="suave pequeno">Lo que el agente dice ser cuando alguien escribe. Si lo dejas
             vacío, usa las frases genéricas que trae de fábrica, y se nota.</p>
@@ -905,6 +922,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
