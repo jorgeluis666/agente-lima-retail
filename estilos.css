@@ -960,3 +960,7 @@ a { color: var(--azul); }
   .prod-tarjeta { grid-template-columns: 80px 1fr; }
   .prod-foto { width: 80px; height: 80px; }
 }
+
+/* Enlaces legales de la pantalla de entrada: discretos, pero con tamaño legible. */
+.gate-legal { margin: 14px 0 0; text-align: center; font-size: 15px; color: var(--suave); }
+.gate-legal a { color: var(--suave); }
