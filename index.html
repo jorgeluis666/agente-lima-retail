@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=23">
+<link rel="stylesheet" href="estilos.css?v=24">
 </head>
 <body>
 
@@ -319,6 +319,132 @@
         <div class="fila">
           <button class="boton primario" id="botonConectar" disabled>Conectar con Meta</button>
           <span class="suave pequeno" id="notaConectar"></span>
+        </div>
+      </section>
+
+      <!-- Paso 3: las preguntas que le dan personalidad al agente, de una en una. Cada pantalla
+           rellena campos de «Mejora tu Agente» —los mismos, no una copia—, y esa zona es donde se
+           editan después. Nada se guarda hasta el final: abandonar a medias no deja la cuenta a
+           medio configurar. Se habilita con el plan, no con el número: mientras Meta verifica, el
+           cliente ya puede ir enseñándole a su agente cómo hablar. -->
+      <section class="act-paso" id="pasoPersonalidad" data-estado="espera">
+        <div class="act-cabecera">
+          <span class="act-numero">3</span>
+          <div>
+            <h2>Dale personalidad a tu agente</h2>
+            <p class="suave">Ocho preguntas cortas. Lo que contestes es lo que dirá tu agente, y luego lo puedes cambiar en «Mejora tu Agente».</p>
+          </div>
+        </div>
+
+        <div class="asist" id="asistente" inert>
+          <div class="asist-progreso" aria-hidden="true"><div class="asist-barra" id="asistBarra"></div></div>
+          <p class="asist-cuenta pequeno suave" id="asistCuenta" aria-live="polite">Pregunta 1 de 8</p>
+
+          <div class="asist-pantalla" data-pantalla="1">
+            <h3>¿Cómo se llama tu negocio y qué vendes?</h3>
+            <label>Nombre del negocio
+              <input type="text" id="asNegocio" maxlength="80" placeholder="Clínica Dental Sur">
+            </label>
+            <label>Qué vendes
+              <textarea id="asServicios" rows="3" maxlength="600"
+                placeholder="Ortodoncia, implantes y limpieza dental en San Isidro."></textarea>
+            </label>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="2" hidden>
+            <h3>¿Quién habla y cómo?</h3>
+            <label>Nombre del asesor
+              <input type="text" id="asAsesor" maxlength="40" placeholder="Ana">
+              <small class="suave">Con quién creen que hablan tus clientes.</small>
+            </label>
+            <div class="asist-etiqueta">Elige un tono, o escríbelo tú</div>
+            <div class="asist-opciones" id="asTonos"></div>
+            <textarea id="asTono" rows="2" maxlength="300" aria-label="Tono"
+              placeholder="Cercano y directo, de tú, sin tecnicismos."></textarea>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="3" hidden>
+            <h3>¿Cómo saluda tu agente?</h3>
+            <label>Saludo
+              <input type="text" id="asSaludo" maxlength="200" placeholder="¡Hola! Soy Ana, de Clínica Dental Sur.">
+            </label>
+            <button type="button" class="boton" id="asSugerirSaludo">Proponme uno</button>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="4" hidden>
+            <h3>¿Cómo llamas a una cita y por qué conviene?</h3>
+            <label>Cómo llamas a la cita
+              <input type="text" id="asCitaNombre" maxlength="60" placeholder="evaluación">
+              <small class="suave">«Agendamos una <em>evaluación</em>».</small>
+            </label>
+            <label>Por qué conviene la cita
+              <input type="text" id="asMotivo" maxlength="200" placeholder="Para verte la boca y darte un presupuesto exacto">
+            </label>
+            <label>Cuánto dura
+              <input type="number" id="asDuracion" min="10" max="480" step="5">
+              <small class="suave">minutos</small>
+            </label>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="5" hidden>
+            <h3>¿Cuándo atiendes?</h3>
+            <div class="asist-etiqueta">Días</div>
+            <div class="asist-opciones" id="asDias"></div>
+            <div class="asist-fila">
+              <label>Desde <input type="time" id="asDesde"></label>
+              <label>Hasta <input type="time" id="asHasta"></label>
+            </div>
+            <div class="asist-fila">
+              <label>Aviso mínimo
+                <input type="number" id="asAnticipacion" min="0" max="10080" step="15">
+                <small class="suave">minutos antes</small>
+              </label>
+              <label>Citas al día <input type="number" id="asTope" min="1" max="50" step="1"></label>
+            </div>
+            <label>Días que no atiendes
+              <input type="text" id="asFeriados" placeholder="2026-12-25, 2027-01-01">
+              <small class="suave">Fechas AAAA-MM-DD, separadas por comas.</small>
+            </label>
+            <p class="suave pequeno">¿Cierras al mediodía o tienes otra zona horaria? Eso se ajusta luego en «Mejora tu Agente».</p>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="6" hidden>
+            <h3>Tus líneas rojas</h3>
+            <label>Lo que siempre debe hacer
+              <textarea id="asSiempre" rows="2" placeholder="Una frase por línea."></textarea>
+            </label>
+            <label>Lo que nunca debe hacer
+              <textarea id="asNunca" rows="2" placeholder="Prometer descuentos que no existen."></textarea>
+            </label>
+            <label>Cuándo pasa con una persona
+              <textarea id="asDerivar" rows="2" placeholder="Reclamos, pagos, casos médicos urgentes."></textarea>
+            </label>
+            <label>Qué contesta cuando no sabe
+              <input type="text" id="asSegura" maxlength="200" placeholder="Lo reviso con el equipo y te confirmo en un momento.">
+            </label>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="7" hidden>
+            <h3>Las preguntas que siempre te hacen</h3>
+            <p class="suave pequeno">Hasta tres, con la respuesta que quieres que dé. Una respuesta escrita aquí la usa tal cual, en vez de deducirla.</p>
+            <div id="asCriterios"></div>
+          </div>
+
+          <div class="asist-pantalla" data-pantalla="8" hidden>
+            <h3>Así quedó tu agente</h3>
+            <dl class="asist-resumen" id="asResumen"></dl>
+            <label class="interruptor">
+              <input type="checkbox" id="asActivo" checked>
+              <span>Que el agente conteste solo cuando el plan y el número estén listos</span>
+            </label>
+          </div>
+
+          <p class="aviso malo" id="asAviso" hidden></p>
+          <div class="asist-nav">
+            <button type="button" class="boton" id="asAtras">Atrás</button>
+            <button type="button" class="boton" id="asSaltar">Saltar</button>
+            <button type="button" class="boton primario" id="asSiguiente">Siguiente</button>
+          </div>
         </div>
       </section>
 
@@ -770,6 +896,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

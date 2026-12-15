@@ -544,7 +544,7 @@
     const planActivo = !!(c && c.planAlDia);
     const conNumero = !!(c && c.numero_conectado);
 
-    $("activacion").hidden = planActivo && conNumero;
+    $("activacion").hidden = planActivo && conNumero && personalidadHecha;
 
     // Mientras falte el plan o el número no puede entrar ni un mensaje, así que la bandeja no está
     // vacía: está de adorno. Y con los filtros puestos encima parece que algo se está filtrando.
@@ -562,6 +562,13 @@
       : "Se habilita en cuanto el plan esté activo.";
 
     if (!planActivo) pintarPlanes();
+
+    // El paso 3 se habilita con el plan. `inert` y no solo la opacidad: un paso a medio apagar que
+    // se puede tabular y rellenar es peor que uno claramente cerrado.
+    $("pasoPersonalidad").hidden = personalidadHecha;
+    $("pasoPersonalidad").dataset.estado = planActivo ? "ahora" : "espera";
+    $("asistente").inert = !planActivo;
+    if (planActivo && !personalidadHecha) abrirAsistente();
 
     // El paso 2 se esconde entero cuando ya está hecho, así que el estado del número tiene que
     // vivir también donde se pueda consultar siempre.
@@ -886,6 +893,68 @@
     fila.querySelector("textarea").focus();
   });
 
+  // Lo que se guarda, leído de los campos de «Mejora tu Agente». Lo usan dos sitios —el botón
+  // «Guardar» de esa zona y el final del asistente del paso 3— y por eso es una función y no el
+  // cuerpo de un manejador: dos copias del guardado acabarían escribiendo cosas distintas. Lanza
+  // si algo falla; quien llama decide qué decirle a la persona.
+  async function guardarConfigCompleta() {
+    const campos = {
+      bot_activo: $("cfgBotActivo").checked,
+      negocio_nombre: $("cfgNegocioNombre").value.trim(),
+      asesor_nombre: $("cfgAsesorNombre").value.trim(),
+      negocio_servicios: $("cfgNegocioServicios").value.trim(),
+      cita_nombre: $("cfgCitaNombre").value.trim(),
+      motivo_reunion: $("cfgMotivoReunion").value.trim(),
+      zona_horaria: $("cfgZona").value.trim() || "America/Lima",
+      duracion_default_min: Number($("cfgDuracion").value) || 30,
+      anticipacion_min: Number($("cfgAnticipacion").value) || 0,
+      tope_dia: Number($("cfgTopeDia").value) || 4,
+      feriados: comas($("cfgFeriados").value),
+      horario: leerHorario(),
+    };
+
+    // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
+    // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
+    // fila. Si no existe, se crea con `app_id` igual al tenant: la clave es primaria y única, así
+    // que el valor por omisión («lr-suite-agenda») chocaría con el del siguiente cliente.
+    if (configFila) {
+      const r = await db.from("lr_suite_agenda_config").update(campos)
+        .eq("app_id", configFila.app_id).select().maybeSingle();
+      if (r.error) throw r.error;
+      configFila = r.data || configFila;
+    } else {
+      const r = await db.from("lr_suite_agenda_config")
+        .insert({...campos, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
+        .select().maybeSingle();
+      if (r.error) throw r.error;
+      configFila = r.data;
+    }
+
+    const camposEst = {
+      saludo: $("cfgSaludo").value.trim(),
+      tono: $("cfgTono").value.trim(),
+      siempre: lineas($("cfgSiempre").value),
+      nunca: lineas($("cfgNunca").value),
+      derivar_si: lineas($("cfgDerivarSi").value),
+      respuesta_segura: $("cfgRespuestaSegura").value.trim() ||
+        "Lo reviso con el equipo y te confirmo en un momento.",
+    };
+    if (estandaresFila) {
+      const r = await db.from("lr_suite_agenda_estandares").update(camposEst)
+        .eq("app_id", estandaresFila.app_id).select().maybeSingle();
+      if (r.error) throw r.error;
+      estandaresFila = r.data || estandaresFila;
+    } else {
+      const r = await db.from("lr_suite_agenda_estandares")
+        .insert({...camposEst, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
+        .select().maybeSingle();
+      if (r.error) throw r.error;
+      estandaresFila = r.data;
+    }
+
+    await guardarCriterios();
+  }
+
   $("formConfig").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!cuenta) return notaConfig("Tu cuenta todavía no está activada.", "malo");
@@ -893,62 +962,7 @@
     $("botonGuardarConfig").disabled = true;
     notaConfig("Guardando…");
     try {
-      const campos = {
-        bot_activo: $("cfgBotActivo").checked,
-        negocio_nombre: $("cfgNegocioNombre").value.trim(),
-        asesor_nombre: $("cfgAsesorNombre").value.trim(),
-        negocio_servicios: $("cfgNegocioServicios").value.trim(),
-        cita_nombre: $("cfgCitaNombre").value.trim(),
-        motivo_reunion: $("cfgMotivoReunion").value.trim(),
-        zona_horaria: $("cfgZona").value.trim() || "America/Lima",
-        duracion_default_min: Number($("cfgDuracion").value) || 30,
-        anticipacion_min: Number($("cfgAnticipacion").value) || 0,
-        tope_dia: Number($("cfgTopeDia").value) || 4,
-        feriados: comas($("cfgFeriados").value),
-        horario: leerHorario(),
-      };
-
-      // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
-      // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
-      // fila. Si no existe, se crea con `app_id` igual al tenant: la clave es primaria y única, así
-      // que el valor por omisión («lr-suite-agenda») chocaría con el del siguiente cliente.
-      if (configFila) {
-        const r = await db.from("lr_suite_agenda_config").update(campos)
-          .eq("app_id", configFila.app_id).select().maybeSingle();
-        if (r.error) throw r.error;
-        configFila = r.data || configFila;
-      } else {
-        const r = await db.from("lr_suite_agenda_config")
-          .insert({...campos, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
-          .select().maybeSingle();
-        if (r.error) throw r.error;
-        configFila = r.data;
-      }
-
-      const camposEst = {
-        saludo: $("cfgSaludo").value.trim(),
-        tono: $("cfgTono").value.trim(),
-        siempre: lineas($("cfgSiempre").value),
-        nunca: lineas($("cfgNunca").value),
-        derivar_si: lineas($("cfgDerivarSi").value),
-        respuesta_segura: $("cfgRespuestaSegura").value.trim() ||
-          "Lo reviso con el equipo y te confirmo en un momento.",
-      };
-      if (estandaresFila) {
-        const r = await db.from("lr_suite_agenda_estandares").update(camposEst)
-          .eq("app_id", estandaresFila.app_id).select().maybeSingle();
-        if (r.error) throw r.error;
-        estandaresFila = r.data || estandaresFila;
-      } else {
-        const r = await db.from("lr_suite_agenda_estandares")
-          .insert({...camposEst, app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id})
-          .select().maybeSingle();
-        if (r.error) throw r.error;
-        estandaresFila = r.data;
-      }
-
-      await guardarCriterios();
-
+      await guardarConfigCompleta();
       notaConfig("Guardado.", "bueno");
     } catch (err) {
       notaConfig("No se pudo guardar: " + mensajeDeError(err), "malo");
@@ -994,6 +1008,260 @@
       if (r.error) throw r.error;
     }
     criteriosOriginales = vivos;
+  }
+
+  // ── Paso 3: el asistente de personalidad ───────────────────────────────────
+  //
+  // Ocho pantallas, una pregunta cada una. NO tiene su propio guardado ni sus propios datos: al
+  // abrirse carga «Mejora tu Agente» (cargarConfig) y copia de esos campos; al terminar, copia de
+  // vuelta y llama a guardarConfigCompleta(). Así lo que se completa aquí y lo que se edita allí es
+  // lo mismo, y una pantalla nueva no puede desincronizarse de la otra.
+  //
+  // El paso 3 cuenta como hecho cuando la cuenta ya tiene nombre de negocio: es lo único que la
+  // pantalla 1 obliga a contestar, y no hace falta una columna nueva para saberlo.
+  const ASIST_TOTAL = 8;
+  const ASIST_CFG = window.LR_AGENTE_ASISTENTE || {tonos: []};
+  let asistPaso = 1;
+  let asistAbierto = false;
+  let personalidadHecha = false;
+
+  async function leerPersonalidad() {
+    if (!cuenta) return false;
+    const r = await db.from("lr_suite_agenda_config").select("negocio_nombre").maybeSingle();
+    return !!String(r.data?.negocio_nombre || "").trim();
+  }
+
+  function asistirDias() {
+    const caja = $("asDias");
+    caja.textContent = "";
+    for (const [clave, nombre] of DIAS) {
+      const b = nodo("button", "chip", nombre);
+      b.type = "button";
+      b.dataset.dia = clave;
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        const on = b.getAttribute("aria-pressed") !== "true";
+        b.setAttribute("aria-pressed", String(on));
+        b.classList.toggle("activa", on);
+      });
+      caja.appendChild(b);
+    }
+  }
+
+  function asistirTonos() {
+    const caja = $("asTonos");
+    caja.textContent = "";
+    for (const t of ASIST_CFG.tonos) {
+      const b = nodo("button", "chip", t.nombre);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        $("asTono").value = t.texto;
+        for (const o of caja.children) o.classList.toggle("activa", o === b);
+      });
+      caja.appendChild(b);
+    }
+  }
+
+  function asistirCriterios(filas) {
+    const caja = $("asCriterios");
+    caja.textContent = "";
+    for (let i = 0; i < 3; i++) {
+      const f = filas[i];
+      const par = nodo("div", "asist-par");
+      const p = nodo("input"); p.type = "text"; p.className = "as-preg"; p.maxLength = 200;
+      p.placeholder = i === 0 ? "¿Cuánto cuesta la primera consulta?" : "Otra pregunta frecuente";
+      p.setAttribute("aria-label", "Pregunta " + (i + 1));
+      p.value = f?.querySelector(".crit-pregunta").value || "";
+      const r = nodo("textarea", "as-resp"); r.rows = 2; r.maxLength = 600;
+      r.placeholder = i === 0 ? "La primera consulta es gratuita y dura 30 minutos." : "Lo que quieres que conteste";
+      r.setAttribute("aria-label", "Respuesta " + (i + 1));
+      r.value = f?.querySelector(".crit-respuesta").value || "";
+      par.append(p, r);
+      caja.appendChild(par);
+    }
+  }
+
+  // De los campos de «Mejora tu Agente» al asistente.
+  function copiarAlAsistente() {
+    $("asNegocio").value = $("cfgNegocioNombre").value;
+    $("asServicios").value = $("cfgNegocioServicios").value;
+    $("asAsesor").value = $("cfgAsesorNombre").value;
+    $("asTono").value = $("cfgTono").value;
+    $("asSaludo").value = $("cfgSaludo").value;
+    $("asCitaNombre").value = $("cfgCitaNombre").value;
+    $("asMotivo").value = $("cfgMotivoReunion").value;
+    $("asDuracion").value = $("cfgDuracion").value;
+    $("asAnticipacion").value = $("cfgAnticipacion").value;
+    $("asTope").value = $("cfgTopeDia").value;
+    $("asFeriados").value = $("cfgFeriados").value;
+    $("asSiempre").value = $("cfgSiempre").value;
+    $("asNunca").value = $("cfgNunca").value;
+    $("asDerivar").value = $("cfgDerivarSi").value;
+    $("asSegura").value = $("cfgRespuestaSegura").value;
+    $("asActivo").checked = true;
+
+    // El horario: los días abiertos de hoy y las horas de la primera franja del primer día abierto.
+    let desde = "09:00", hasta = "18:00", visto = false;
+    const abiertos = new Set();
+    for (const dia of $("cfgHorario").children) {
+      if (!dia.querySelector(".dia-abierto").checked) continue;
+      abiertos.add(dia.dataset.dia);
+      if (!visto) {
+        const f = dia.querySelector(".franja");
+        if (f) { desde = f.querySelector(".desde").value || desde; hasta = f.querySelector(".hasta").value || hasta; }
+        visto = true;
+      }
+    }
+    // Sin horario guardado, lo natural: lunes a viernes.
+    const dias = abiertos.size ? abiertos : new Set(["1", "2", "3", "4", "5"]);
+    for (const b of $("asDias").children) {
+      const on = dias.has(b.dataset.dia);
+      b.setAttribute("aria-pressed", String(on));
+      b.classList.toggle("activa", on);
+    }
+    $("asDesde").value = desde;
+    $("asHasta").value = hasta;
+    asistirCriterios([...$("cfgCriterios").querySelectorAll(".criterio")]);
+  }
+
+  // Del asistente a los campos de «Mejora tu Agente». Todavía no guarda nada.
+  function copiarDelAsistente() {
+    $("cfgNegocioNombre").value = $("asNegocio").value.trim();
+    $("cfgNegocioServicios").value = $("asServicios").value.trim();
+    $("cfgAsesorNombre").value = $("asAsesor").value.trim();
+    $("cfgTono").value = $("asTono").value.trim();
+    $("cfgSaludo").value = $("asSaludo").value.trim();
+    $("cfgCitaNombre").value = $("asCitaNombre").value.trim();
+    $("cfgMotivoReunion").value = $("asMotivo").value.trim();
+    $("cfgDuracion").value = $("asDuracion").value;
+    $("cfgAnticipacion").value = $("asAnticipacion").value;
+    $("cfgTopeDia").value = $("asTope").value;
+    $("cfgFeriados").value = $("asFeriados").value.trim();
+    $("cfgSiempre").value = $("asSiempre").value.trim();
+    $("cfgNunca").value = $("asNunca").value.trim();
+    $("cfgDerivarSi").value = $("asDerivar").value.trim();
+    $("cfgRespuestaSegura").value = $("asSegura").value.trim();
+    $("cfgBotActivo").checked = $("asActivo").checked;
+    ponerTextoInterruptor();
+
+    // Horario: se marcan los días elegidos y a esos se les ponen las horas en su primera franja. Las
+    // franjas de más —la tarde de quien cierra al mediodía— no se tocan: el asistente enseña una
+    // sola franja, y borrar las otras sin avisar es justo lo que el editor completo evita.
+    const elegidos = new Set([...$("asDias").children]
+      .filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.dia));
+    for (const dia of $("cfgHorario").children) {
+      const marca = dia.querySelector(".dia-abierto");
+      marca.checked = elegidos.has(dia.dataset.dia);
+      dia.dataset.cerrado = marca.checked ? "no" : "si";
+      const f = dia.querySelector(".franja");
+      if (marca.checked && f) {
+        f.querySelector(".desde").value = $("asDesde").value || "09:00";
+        f.querySelector(".hasta").value = $("asHasta").value || "18:00";
+      }
+    }
+
+    // Criterios: las tres primeras filas del editor completo se sustituyen por lo escrito aquí. Una
+    // fila que existía y se dejó en blanco se borra al guardar, que es lo que la persona pidió.
+    const caja = $("cfgCriterios");
+    const vacio = caja.querySelector(".criterios-vacio");
+    const pares = [...$("asCriterios").querySelectorAll(".asist-par")].map((par) => [
+      par.querySelector(".as-preg").value.trim(), par.querySelector(".as-resp").value.trim()]);
+    pares.forEach(([pregunta, respuesta], i) => {
+      let fila = caja.querySelectorAll(".criterio")[i];
+      if (!fila) {
+        if (!pregunta && !respuesta) return;
+        if (vacio) vacio.remove();
+        fila = filaCriterio(null);
+        caja.appendChild(fila);
+      }
+      fila.querySelector(".crit-pregunta").value = pregunta;
+      fila.querySelector(".crit-respuesta").value = respuesta;
+    });
+  }
+
+  function asistirResumen() {
+    const caja = $("asResumen");
+    caja.textContent = "";
+    const dias = [...$("asDias").children].filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.textContent.slice(0, 3)).join(", ") || "ninguno";
+    const nPreguntas = [...$("asCriterios").querySelectorAll(".as-preg")].filter((i) => i.value.trim()).length;
+    const filas = [
+      ["Negocio", $("asNegocio").value.trim() || "—"],
+      ["Asesor", $("asAsesor").value.trim() || "—"],
+      ["Tono", $("asTono").value.trim() || "—"],
+      ["Saludo", $("asSaludo").value.trim() || "—"],
+      ["Atiende", dias + " · " + ($("asDesde").value || "—") + " a " + ($("asHasta").value || "—")],
+      ["Preguntas con respuesta", String(nPreguntas)],
+    ];
+    for (const [k, v] of filas) {
+      caja.appendChild(nodo("dt", null, k));
+      caja.appendChild(nodo("dd", null, v));
+    }
+  }
+
+  function asistirAviso(texto) {
+    $("asAviso").textContent = texto || "";
+    $("asAviso").hidden = !texto;
+  }
+
+  function irAPantalla(n) {
+    asistPaso = Math.min(Math.max(n, 1), ASIST_TOTAL);
+    for (const p of document.querySelectorAll("#asistente .asist-pantalla")) {
+      p.hidden = Number(p.dataset.pantalla) !== asistPaso;
+    }
+    $("asistBarra").style.width = Math.round((asistPaso / ASIST_TOTAL) * 100) + "%";
+    $("asistCuenta").textContent = "Pregunta " + asistPaso + " de " + ASIST_TOTAL;
+    $("asAtras").hidden = asistPaso === 1;
+    $("asSaltar").hidden = asistPaso === 1 || asistPaso === ASIST_TOTAL;
+    $("asSiguiente").textContent = asistPaso === ASIST_TOTAL ? "Terminar" : "Siguiente";
+    if (asistPaso === ASIST_TOTAL) asistirResumen();
+    asistirAviso("");
+  }
+
+  async function terminarAsistente() {
+    $("asSiguiente").disabled = true;
+    asistirAviso("");
+    try {
+      copiarDelAsistente();
+      await guardarConfigCompleta();
+      personalidadHecha = true;
+      ponerActivacion(cuenta);
+    } catch (err) {
+      console.warn("No se pudo terminar el asistente:", err);
+      asistirAviso("No se pudo guardar: " + mensajeDeError(err));
+    } finally {
+      $("asSiguiente").disabled = false;
+    }
+  }
+
+  $("asSiguiente").addEventListener("click", () => {
+    if (asistPaso === 1 && !$("asNegocio").value.trim()) {
+      return asistirAviso("Dinos cómo se llama tu negocio para seguir.");
+    }
+    if (asistPaso === ASIST_TOTAL) return terminarAsistente();
+    irAPantalla(asistPaso + 1);
+  });
+  $("asAtras").addEventListener("click", () => irAPantalla(asistPaso - 1));
+  $("asSaltar").addEventListener("click", () => irAPantalla(asistPaso + 1));
+
+  $("asSugerirSaludo").addEventListener("click", () => {
+    const quien = $("asAsesor").value.trim();
+    const donde = $("asNegocio").value.trim();
+    $("asSaludo").value = "¡Hola!" + (quien ? " Soy " + quien : "") +
+      (donde ? (quien ? ", de " : " Te atiende ") + donde : "") + ". ¿En qué te puedo ayudar?";
+  });
+
+  // Se abre una sola vez por sesión: cargar «Mejora tu Agente», volcarlo y enseñar la primera
+  // pantalla. Si la carga falla no se abre —no se pisaría con vacíos lo que ya hubiera guardado—.
+  async function abrirAsistente() {
+    if (asistAbierto) return;
+    asistAbierto = true;
+    await cargarConfig();
+    if (!configCargada) { asistAbierto = false; return; }
+    asistirDias();
+    asistirTonos();
+    copiarAlAsistente();
+    irAPantalla(1);
   }
 
   // ── Agenda: la cuenta de Google del cliente ─────────────────────────────
@@ -1954,6 +2222,8 @@
 
     if (!sesion?.access_token) {
       // Al salir no queda nada de lo que veía el administrador: ni el menú ni los datos.
+      personalidadHecha = false;
+      asistAbierto = false;
       soyAdmin = false;
       adminDatos = {kpis: null, cuentas: []};
       cargados.delete("superadmin");
@@ -1987,6 +2257,7 @@
     $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
     pintarSoporte();
+    personalidadHecha = cuenta ? await leerPersonalidad() : false;
     ponerActivacion(cuenta);
     // Antes de elegir la vista: si la dirección trae #superadmin, hay que saberlo ya.
     soyAdmin = await averiguarSiSoyAdmin();
