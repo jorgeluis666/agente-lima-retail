@@ -112,3 +112,12 @@ test('el workflow despliega y comprueba canjear-cupon con JWT', () => {
 test('app.js y estilos.css llevan la misma versión', () => {
   assert.equal(html.match(/app\.js\?v=(\d+)/)[1], html.match(/estilos\.css\?v=(\d+)/)[1]);
 });
+
+test('el medidor dice «Vence» si la cuenta no tiene una suscripción cobrando', () => {
+  assert.match(html, /id="medidaCorteNombre">Se renueva</);
+  assert.match(app, /select\("mp_preapproval_id"\)/);
+  assert.match(app, /renueva = !!r\.data\.mp_preapproval_id && cuenta\.plan !== "prueba"/);
+  assert.match(app, /renueva \? "Se renueva" : "Vence"/);
+  // si no se puede averiguar, no se cambia el texto de quien sí renueva
+  assert.match(app, /let renueva = true;/);
+});

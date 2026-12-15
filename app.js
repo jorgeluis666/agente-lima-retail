@@ -827,6 +827,18 @@
     $("medidaCorte").textContent = fin
       ? fin.toLocaleDateString("es-PE", {day: "2-digit", month: "short"})
       : "—";
+    // «Se renueva» solo es verdad si hay una suscripción cobrando. Un cupón, una prueba o un plan
+    // activado a mano no se renuevan: vencen, y el cliente tiene que verlo así. Si no se puede
+    // averiguar, se queda lo de siempre: es peor decir «Vence» de alguien que sí renueva.
+    let renueva = true;
+    if (fin && cuenta.tenant_id) {
+      try {
+        const r = await db.from("lr_agente_tenants").select("mp_preapproval_id")
+          .eq("id", cuenta.tenant_id).maybeSingle();
+        if (!r.error && r.data) renueva = !!r.data.mp_preapproval_id && cuenta.plan !== "prueba";
+      } catch { /* se queda en «Se renueva» */ }
+    }
+    $("medidaCorteNombre").textContent = renueva ? "Se renueva" : "Vence";
     if (fin) {
       const dias = Math.ceil((fin.getTime() - Date.now()) / 86400000);
       $("medidaCorteNota").textContent = dias > 1 ? "en " + dias + " días"
