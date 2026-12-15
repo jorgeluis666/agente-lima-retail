@@ -709,3 +709,7 @@ a { color: var(--azul); }
   .paso-nav-titulo { width: 100%; }
   .paso { width: auto; }
 }
+
+/* El resumen bajo el título de la bandeja se rellena al cargar las conversaciones. Mientras no hay
+   nada que contar (cuenta sin número, o todavía cargando) no debe dejar un hueco ni un guión. */
+#resumenBandeja:empty { display: none; }
