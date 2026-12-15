@@ -38,7 +38,7 @@ test("el medidor del cliente habla de Tokens LR", () => {
 });
 
 test("el botón de soporte solo se dibuja con un número, y sin innerHTML", () => {
-  assert.match(config, /soporte:\s*\{\s*[\s\S]*?whatsapp:\s*""/, "el número va vacío hasta que se ponga");
+  assert.match(config, /soporte:\s*\{\s*[\s\S]*?whatsapp:\s*"\d{8,15}"/, "el número va con código de país y solo dígitos");
   assert.match(html, /id="botonSoporte"[^>]*\bhidden\b/);
   assert.match(html, /id="botonSoporte"[^>]*rel="noopener noreferrer"/);
   assert.match(app, /numero\.length < 8 \|\| numero\.length > 15/);

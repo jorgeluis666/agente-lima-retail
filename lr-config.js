@@ -25,7 +25,7 @@ window.LR_AGENTE_CONFIG = {
   // El WhatsApp de soporte de Lima Retail, para el botón flotante del panel. Solo dígitos y con el
   // código de país, sin «+» ni espacios (519XXXXXXXX). Mientras esté vacío el botón no se dibuja.
   soporte: {
-    whatsapp: "",
+    whatsapp: "51949256116",
     mensaje: "Hola, necesito ayuda con el Agente Lima Retail.",
   },
 
