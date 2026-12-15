@@ -60,29 +60,35 @@ export async function registrarUso(
   const usage = datos.usage ?? {};
   const costo = Number((datos.costoUsd ?? costoDe(datos.modelo, usage)).toFixed(6));
 
-  // Lo que cuenta contra el plan del cliente: entrada + salida + escritura de caché. La LECTURA de
-  // caché queda fuera, y la decisión es de producto, no de ingeniería.
+  // Lo que cuenta contra el plan del cliente son los Tokens LR: entrada + escritura de caché +
+  // 4 × salida. La LECTURA de caché queda fuera, y la decisión es de producto, no de ingeniería.
   //
   // El prompt del sistema va cacheado y se relee en cada llamada. Con veinte mil tokens de prompt,
   // cien mensajes son dos millones de `cache_lee` que a nosotros nos cuestan céntimos —se facturan
   // al 10 %— y se comerían dos tercios del plan Emprendedor. El cliente vería su cupo evaporarse
   // sin haber hablado con nadie, y tendría toda la razón en quejarse.
   //
+  // El 4 y la suma NO están aquí: se mandan los tokens en crudo y la base hace la cuenta
+  // (`lr_agente_descontar_tokens`, supabase/sql/130-tokens-lr.sql). Una fórmula en dos sitios acaba
+  // diciendo dos cosas. Lo que devuelve es lo que descontó, y se guarda en el historial.
+  //
   // El costo en dólares sí sube entero, caché incluida: ese es nuestro número, el que dice si el
   // margen se está cumpliendo. Uno es la promesa que vendimos; el otro, la verdad.
-  const tokens = entero(usage.input_tokens) + entero(usage.output_tokens) +
-    entero(usage.cache_creation_input_tokens);
-
+  //
   // El contador primero, y el historial después. Si solo una de las dos cosas se puede escribir,
   // que sea la que frena el gasto: un archivo con un hueco se arregla mirando; un contador con un
   // hueco es servicio regalado que nadie vuelve a ver.
+  let tokensLr: number | null = null;
   try {
-    const { error } = await db().rpc("lr_agente_anotar_consumo", {
+    const { data, error } = await db().rpc("lr_agente_descontar_tokens", {
       p_tenant: tenantId,
-      p_tokens: tokens,
+      p_entrada: entero(usage.input_tokens),
+      p_salida: entero(usage.output_tokens),
+      p_cache_escribe: entero(usage.cache_creation_input_tokens),
       p_costo_usd: costo,
     });
     if (error) console.error(`No se pudo sumar el consumo de ${agente}:`, error.message);
+    else tokensLr = Number(data);
   } catch (fallo) {
     console.error(`No se pudo sumar el consumo de ${agente}:`, fallo);
   }
@@ -103,6 +109,7 @@ export async function registrarUso(
       cache_escribe: entero(usage.cache_creation_input_tokens),
       busquedas: entero(usage.server_tool_use?.web_search_requests),
       codigo: entero(usage.server_tool_use?.code_execution_requests),
+      tokens_lr: tokensLr,
       costo_usd: costo,
     });
     if (error) console.error(`No se pudo anotar el uso de ${agente}:`, error.message);

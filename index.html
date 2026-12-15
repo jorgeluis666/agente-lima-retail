@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=22">
+<link rel="stylesheet" href="estilos.css?v=23">
 </head>
 <body>
 
@@ -261,7 +261,7 @@
       </div>
       <div class="medida">
         <div class="medida-fila">
-          <span class="medida-nombre">Tokens del ciclo</span>
+          <span class="medida-nombre" title="Un Token LR es lo que lee el agente más cuatro veces lo que escribe: contestar cuesta más que leer.">Tokens LR del ciclo</span>
           <span class="medida-cifra" id="medidaTokensCifra">—</span>
         </div>
         <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
@@ -757,8 +757,19 @@
   </main>
 </div>
 
+<!-- Soporte por WhatsApp. Sale solo si lr-config.js trae el número; sin él no se dibuja un botón
+     que no lleva a ninguna parte. Va fuera de las pantallas para verse en todas las del panel. -->
+<a id="botonSoporte" class="soporte" href="#" target="_blank" rel="noopener noreferrer" hidden
+   aria-label="Escribir a soporte por WhatsApp">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/>
+  </svg>
+  <span>Soporte</span>
+</a>
+
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
