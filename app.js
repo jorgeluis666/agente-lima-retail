@@ -640,6 +640,21 @@
     barra.className = "barra-dentro" + (pct >= 100 ? " lleno" : pct >= 80 ? " cerca" : "");
   }
 
+  // El botón de soporte por WhatsApp. El número viene de lr-config.js y, si no hay, o no parece un
+  // número, no se dibuja: un botón que abre un chat con nadie es peor que no tenerlo. Al mensaje se
+  // le añade el negocio y el correo para que soporte sepa de quién viene sin preguntarlo. Todo va
+  // por encodeURIComponent y por el atributo href, nunca por innerHTML.
+  function pintarSoporte() {
+    const a = $("botonSoporte");
+    const conf = cfg.soporte || {};
+    const numero = String(conf.whatsapp || "").replace(/\D/g, "");
+    if (numero.length < 8 || numero.length > 15) { a.hidden = true; return; }
+    const quien = [cuenta?.nombre, correoSesion].filter(Boolean).join(" · ");
+    const texto = (conf.mensaje || "Hola, necesito ayuda.") + (quien ? " (" + quien + ")" : "");
+    a.href = "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
+    a.hidden = false;
+  }
+
   async function cargarMedidor() {
     const caja = $("medidor");
     if (!cuenta) { caja.hidden = true; return; }
@@ -1971,6 +1986,7 @@
     correoSesion = sesion.user?.email || "";
     $("cuentaCorreo").textContent = correoSesion;
     mostrar("app");
+    pintarSoporte();
     ponerActivacion(cuenta);
     // Antes de elegir la vista: si la dirección trae #superadmin, hay que saberlo ya.
     soyAdmin = await averiguarSiSoyAdmin();

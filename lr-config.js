@@ -22,6 +22,13 @@ window.LR_AGENTE_CONFIG = {
   // cualquier login de Facebook y el de la configuración se ve en el código de la página. Lo que no
   // está aquí ni puede estarlo es `META_APP_SECRET`, que vive en los secretos de Supabase y es lo
   // único que permite canjear el `code` por un token.
+  // El WhatsApp de soporte de Lima Retail, para el botón flotante del panel. Solo dígitos y con el
+  // código de país, sin «+» ni espacios (519XXXXXXXX). Mientras esté vacío el botón no se dibuja.
+  soporte: {
+    whatsapp: "",
+    mensaje: "Hola, necesito ayuda con el Agente Lima Retail.",
+  },
+
   meta: {
     appId: "3806828459457916",
     configId: "1912109973553271",

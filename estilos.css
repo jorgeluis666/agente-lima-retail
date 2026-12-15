@@ -713,3 +713,15 @@ a { color: var(--azul); }
 /* El resumen bajo el título de la bandeja se rellena al cargar las conversaciones. Mientras no hay
    nada que contar (cuenta sin número, o todavía cargando) no debe dejar un hueco ni un guión. */
 #resumenBandeja:empty { display: none; }
+
+/* El botón de soporte: flotante, abajo a la derecha, con el azul de la Suite. Si hay una barra de
+   aviso arriba no estorba, porque vive abajo. */
+.soporte {
+  position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center;
+  gap: 8px; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--azul); color: #fff;
+  font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: 0 8px 24px rgba(37,99,235,.28);
+  transition: background .18s ease, box-shadow .18s ease;
+}
+.soporte:hover { background: var(--azul-oscuro); box-shadow: 0 10px 28px rgba(37,99,235,.36); }
+.soporte:focus-visible { outline: 3px solid var(--azul-linea); outline-offset: 2px; }
+.soporte[hidden] { display: none; }
