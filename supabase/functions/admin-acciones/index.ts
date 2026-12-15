@@ -19,6 +19,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { planPorClave } from "../_compartido/planes.js";
 import { calcularKpis } from "../_compartido/admin.js";
+import { CODIGO_VALIDO, generarCodigo, normalizarCodigo } from "../_compartido/cupones.js";
 
 const GRAFO = "https://graph.facebook.com/v21.0";
 const registrar = (...partes: unknown[]) => console.log("[admin-acciones]", ...partes);
@@ -83,6 +84,91 @@ Deno.serve(async (peticion) => {
         Number.isFinite(tc) && tc > 0 ? tc : null,
       );
       return responder({ ok: true, ...resultado });
+    }
+
+    // ── Los cupones de cortesía ────────────────────────────────────────────
+    //
+    // No son sobre una cuenta, así que se resuelven antes de pedir `tenant_id`. Las tablas están
+    // cerradas al navegador (RLS): solo esta función, ya comprobado el super admin, las toca.
+    if (accion === "listar_cupones") {
+      const { data: cupones, error } = await db
+        .from("lr_agente_cupones").select("*").order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      const { data: canjes, error: errorCanjes } = await db
+        .from("lr_agente_cupones_canjes")
+        .select("cupon_id, user_email, canjeado_at, lr_agente_tenants(nombre)")
+        .order("canjeado_at", { ascending: false }).limit(1000);
+      if (errorCanjes) throw errorCanjes;
+      return responder({ ok: true, cupones: cupones ?? [], canjes: canjes ?? [] });
+    }
+
+    if (accion === "crear_cupon") {
+      const plan = planPorClave(payload.plan);
+      if (!plan) return responder({ error: "Ese plan no existe." }, 400);
+
+      // Código a mano (PILOTO-CLINICA) o, vacío, uno al azar (LR-XXXX).
+      const manual = normalizarCodigo(payload.codigo);
+      const codigo = manual || generarCodigo();
+      if (!CODIGO_VALIDO.test(codigo)) {
+        return responder({ error: "El código lleva de 3 a 40 letras, números, guiones o guion bajo." }, 400);
+      }
+
+      const entero = (v: unknown, min: number, max: number) =>
+        Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : null;
+      const opcional = (v: unknown) => (v === undefined || v === null || v === "" ? null : Number(v));
+
+      const dias = entero(payload.dias_vigencia ?? 30, 1, 365);
+      if (dias === null) return responder({ error: "Los días de vigencia van de 1 a 365." }, 400);
+      const usos = entero(payload.max_usos ?? 1, 1, 1000);
+      if (usos === null) return responder({ error: "Los usos máximos van de 1 a 1000." }, 400);
+      const tokens = opcional(payload.tokens_asignados);
+      if (tokens !== null && (!Number.isInteger(tokens) || tokens < 1)) {
+        return responder({ error: "El tope de Tokens LR tiene que ser un número entero positivo." }, 400);
+      }
+      const leads = opcional(payload.leads_asignados);
+      if (leads !== null && (!Number.isInteger(leads) || leads < 1)) {
+        return responder({ error: "El tope de conversaciones tiene que ser un número entero positivo." }, 400);
+      }
+      let expira: string | null = null;
+      if (payload.expira_at) {
+        const t = Date.parse(String(payload.expira_at));
+        if (!Number.isFinite(t) || t <= Date.now()) {
+          return responder({ error: "La fecha límite del cupón tiene que ser futura." }, 400);
+        }
+        expira = new Date(t).toISOString();
+      }
+      const descripcion = typeof payload.descripcion === "string" ? payload.descripcion.trim().slice(0, 300) : "";
+
+      const { data, error } = await db.from("lr_agente_cupones").insert({
+        codigo,
+        descripcion: descripcion || null,
+        plan: plan.clave,
+        dias_vigencia: dias,
+        tokens_asignados: tokens,
+        leads_asignados: leads,
+        max_usos: usos,
+        expira_at: expira,
+        creado_por: adminCorreo,
+      }).select("*").single();
+      if (error) {
+        if ((error as { code?: string }).code === "23505") {
+          return responder({ error: "Ya existe un cupón con ese código." }, 409);
+        }
+        throw error;
+      }
+      registrar("cupón creado por", adminCorreo, "| plan", plan.clave, "| usos", usos);
+      return responder({ ok: true, cupon: data });
+    }
+
+    if (accion === "desactivar_cupon") {
+      const id = String(payload.id ?? "");
+      if (!UUID.test(id)) return responder({ error: "Falta el cupón." }, 400);
+      const { data, error } = await db
+        .from("lr_agente_cupones").update({ activo: false }).eq("id", id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) return responder({ error: "Ese cupón no existe." }, 404);
+      registrar("cupón desactivado por", adminCorreo);
+      return responder({ ok: true });
     }
 
     // Todo lo demás es sobre una cuenta.

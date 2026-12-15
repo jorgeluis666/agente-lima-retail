@@ -18,6 +18,11 @@ verify_jwt = true
 [functions.crear-suscripcion]
 verify_jwt = true
 
+# Canjear un código de cortesía activa una cuenta sin pagar: solo con sesión, y la cuenta y el correo
+# salen del JWT.
+[functions.canjear-cupon]
+verify_jwt = true
+
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]

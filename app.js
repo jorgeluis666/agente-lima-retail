@@ -469,6 +469,52 @@
     }
   });
 
+  // ── Código de cortesía ──────────────────────────────────────────────────
+  //
+  // Lo que se escribe aquí solo viaja a `canjear-cupon`. Qué plan da, por cuántos días y con qué
+  // topes lo decide el cupón en la base; esta página no puede ni leerlos.
+  $("formCupon").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const codigo = $("cuponCodigo").value.trim();
+    const nota = $("cuponNota");
+    const boton = $("cuponBoton");
+    if (!codigo) {
+      nota.className = "pequeno aviso malo";
+      nota.textContent = "Escribe tu código.";
+      return;
+    }
+    boton.disabled = true;
+    nota.className = "pequeno suave";
+    nota.textContent = "Comprobando tu código…";
+    try {
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/canjear-cupon", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + (session?.access_token || ""),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({codigo}),
+      });
+      const respuesta = await r.json().catch(() => ({}));
+      if (r.ok && respuesta.ok) {
+        nota.className = "pequeno suave";
+        nota.textContent = "¡Listo! Tu código está activo. Ahora conecta tu WhatsApp.";
+        $("cuponCodigo").value = "";
+        // Se vuelve a leer la cuenta: es lo que habilita el paso 2, no esta respuesta.
+        await enrutar();
+        return;
+      }
+      nota.className = "pequeno aviso malo";
+      nota.textContent = respuesta.error || "No pudimos aplicar el código. Inténtalo de nuevo.";
+    } catch {
+      nota.className = "pequeno aviso malo";
+      nota.textContent = "No pudimos aplicar el código. Inténtalo de nuevo.";
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   // ── Conectar el número: Embedded Signup de Meta ─────────────────────────
   //
   // Tres piezas, y las tres tienen que encajar o no hay número conectado:
@@ -1778,11 +1824,115 @@
       const r = await llamarAdmin("listar_dashboard");
       adminDatos = {kpis: r.kpis, cuentas: r.cuentas || []};
       pintarAdmin();
+      cargarCupones();
     } catch (e) {
       aviso.hidden = false;
       aviso.textContent = "No se pudo cargar: " + mensajeDeError(e);
     }
   }
+
+  // ── Cupones de cortesía (Super Admin) ───────────────────────────────────────
+
+  let cuponesDatos = {cupones: [], canjes: []};
+
+  async function cargarCupones() {
+    const aviso = $("cuponAdmAviso");
+    try {
+      const r = await llamarAdmin("listar_cupones");
+      cuponesDatos = {cupones: r.cupones || [], canjes: r.canjes || []};
+      pintarCupones();
+    } catch (e) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = "No se pudieron cargar los cupones: " + mensajeDeError(e);
+    }
+  }
+
+  function pintarCupones() {
+    const caja = $("adminCuponesLista");
+    caja.textContent = "";
+    if (!cuponesDatos.cupones.length) {
+      caja.appendChild(nodo("p", "suave pequeno", "Todavía no hay cupones."));
+      return;
+    }
+    const ahora = Date.now();
+    for (const c of cuponesDatos.cupones) {
+      const fila = nodo("div", "admin-cupon");
+      const expirado = c.expira_at && Date.parse(c.expira_at) <= ahora;
+      const agotado = c.usos_actuales >= c.max_usos;
+      const estado = !c.activo ? (agotado ? "Agotado" : "Desactivado") : expirado ? "Expirado" : "Activo";
+
+      const cab = nodo("div", "admin-cupon-cab");
+      cab.appendChild(nodo("b", "admin-cupon-codigo", c.codigo));
+      cab.appendChild(nodo("span", "chip" + (estado === "Activo" ? " activa" : ""), estado));
+      fila.appendChild(cab);
+
+      const topes = [
+        c.tokens_asignados ? Number(c.tokens_asignados).toLocaleString("es-PE") + " Tokens LR" : "Tokens del plan",
+        c.leads_asignados ? c.leads_asignados + " conversaciones" : "conversaciones del plan",
+      ].join(" · ");
+      fila.appendChild(nodo("div", "pequeno",
+        "Plan " + c.plan + " · " + c.dias_vigencia + " días · " + c.usos_actuales + "/" + c.max_usos +
+        " usos · " + topes + (c.expira_at ? " · canjeable hasta " + c.expira_at.slice(0, 10) : "")));
+      if (c.descripcion) fila.appendChild(nodo("div", "suave pequeno", c.descripcion));
+
+      const quienes = cuponesDatos.canjes.filter((x) => x.cupon_id === c.id);
+      for (const q of quienes) {
+        const negocio = q.lr_agente_tenants && q.lr_agente_tenants.nombre ? " (" + q.lr_agente_tenants.nombre + ")" : "";
+        fila.appendChild(nodo("div", "pequeno", "Canjeado por " + q.user_email + negocio + " · " +
+          String(q.canjeado_at).slice(0, 10)));
+      }
+
+      if (c.activo) {
+        const b = nodo("button", "boton pequeno", "Desactivar");
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try {
+            await llamarAdmin("desactivar_cupon", null, {id: c.id});
+            await cargarCupones();
+          } catch (e) {
+            b.disabled = false;
+            const aviso = $("cuponAdmAviso");
+            aviso.className = "pequeno aviso malo";
+            aviso.textContent = mensajeDeError(e);
+          }
+        });
+        fila.appendChild(b);
+      }
+      caja.appendChild(fila);
+    }
+  }
+
+  $("formCuponAdmin").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const aviso = $("cuponAdmAviso");
+    const boton = $("cuponAdmCrear");
+    boton.disabled = true;
+    aviso.className = "pequeno suave";
+    aviso.textContent = "Creando…";
+    try {
+      const r = await llamarAdmin("crear_cupon", null, {
+        codigo: $("cuponAdmCodigo").value,
+        plan: $("cuponAdmPlan").value,
+        dias_vigencia: $("cuponAdmDias").value,
+        max_usos: $("cuponAdmUsos").value,
+        tokens_asignados: $("cuponAdmTokens").value,
+        leads_asignados: $("cuponAdmLeads").value,
+        expira_at: $("cuponAdmExpira").value ? $("cuponAdmExpira").value + "T23:59:59-05:00" : "",
+        descripcion: $("cuponAdmNota").value,
+      });
+      aviso.className = "pequeno suave";
+      aviso.textContent = "Cupón creado: " + r.cupon.codigo;
+      $("cuponAdmCodigo").value = "";
+      $("cuponAdmNota").value = "";
+      await cargarCupones();
+    } catch (e) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = mensajeDeError(e);
+    } finally {
+      boton.disabled = false;
+    }
+  });
 
   function tarjetaKpi(nombre, cifra, pie) {
     const t = nodo("div", "admin-kpi");
