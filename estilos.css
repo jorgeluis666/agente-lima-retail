@@ -823,3 +823,8 @@ a { color: var(--azul); }
 .bloque-meta { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; background: #fafbfc; }
 .bloque-meta p { margin: 4px 0; font-size: 14px; }
 .meta-gratis b { color: var(--verde); }
+
+/* Las promesas bajo las tarjetas de plan: garantía y «todo incluido». */
+.promesas { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.promesas li { font-size: 14px; padding: 9px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; color: var(--tinta); }
+.promesas b { color: var(--verde); }
