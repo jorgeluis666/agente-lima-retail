@@ -3,18 +3,24 @@
    dos no sienta que cambió de empresa. */
 
 :root {
-  --fondo: #f5f7fa;
+  /* Los valores son los de suite.limaretail.com (sus --soft, --ink, --line, --subtle y --green):
+     la Suite y el Agente son del mismo dueño y un cliente que ve las dos no tiene por qué notar el
+     cambio de empresa. Los nombres siguen siendo los de este archivo. */
+  --fondo: #f8fafc;
   --tarjeta: #ffffff;
-  --borde: #e6eaf0;
-  --tinta: #06132b;
-  --suave: #7b8da6;
+  --borde: #dce3ef;
+  --borde-suave: #e2e8f0;
+  --tinta: #0f172a;
+  --suave: #64748b;
   --azul: #2563eb;
   --azul-oscuro: #1d4ed8;
-  --verde: #0f9d58;
-  --ambar: #b45309;
-  --rojo: #b91c1c;
-  --radio: 10px;
-  --sombra: 0 1px 2px rgba(6, 19, 43, .04);
+  --azul-suave: #eff6ff;
+  --azul-linea: #bfdbfe;
+  --verde: #16a34a;
+  --ambar: #d97706;
+  --rojo: #dc2626;
+  --radio: 8px;
+  --sombra: 0 18px 60px rgba(15, 23, 42, .04);
 }
 
 * { box-sizing: border-box; }
@@ -24,7 +30,8 @@ body {
   min-height: 100vh;
   background: var(--fondo);
   color: var(--tinta);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -573,3 +580,90 @@ a { color: var(--azul); }
 @media (max-width: 560px) {
   .admin-kpis { grid-template-columns: 1fr; }
 }
+
+
+/* ── Al formato de LR Suite ──────────────────────────────────────────────────
+   Lo que sigue sustituye a lo de arriba donde el Agente se había hecho su propia versión de algo que
+   la Suite ya resuelve: la barra lateral de 288 px, el módulo como tarjeta de 8 px con su icono de
+   40 px, el botón de 40 px que se tiñe de azul al pasar el ratón, el panel de borde fino con su
+   sombra larga y casi invisible, la métrica con la etiqueta en mayúsculas.
+
+   Va al final y no repartido por el archivo a propósito: así se ve de un vistazo qué se copió de la
+   Suite, y la próxima vez que ella cambie se compara esto, no todo.
+
+   Dos cosas que NO se copian: el botón principal deshabilitado sigue gris —en la Suite queda azul
+   claro y aquí eso se ha leído antes como «ya está pulsado»— y el módulo no pierde su línea de
+   explicación. */
+
+.disposicion { grid-template-columns: 288px 1fr; }
+.lateral { padding: 24px 22px 20px; gap: 24px; overflow-y: auto; }
+.lateral-marca { margin-bottom: 0; gap: 12px; }
+.lateral-nombre { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+
+.modulo {
+  grid-template-columns: 40px minmax(0, 1fr) 14px; gap: 12px; min-height: 66px;
+  padding: 10px; border-radius: 8px;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.modulo:hover, .modulo.activo {
+  border-color: var(--azul-linea); background: var(--azul-suave);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, .08);
+}
+.modulo-icono {
+  width: 40px; height: 40px; border: 1px solid var(--borde); border-radius: 7px;
+  background: var(--fondo); color: var(--suave);
+}
+.modulo.activo .modulo-icono { border-color: var(--azul-linea); background: #fff; color: var(--azul); }
+.modulo-icono svg { width: 20px; height: 20px; }
+.modulo-nombre { font-weight: 500; }
+.modulo.activo .modulo-nombre { color: var(--azul-oscuro); }
+.modulo-flecha { color: #94a3b8; font-size: 22px; }
+
+.superior { padding: 24px 24px 18px; }
+.superior h1 { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
+.superior p { margin: 8px 0 0; }
+
+.boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 500;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.boton:hover { border-color: var(--azul-linea); background: var(--azul-suave); color: var(--azul-oscuro); }
+.boton.primario { font-weight: 500; }
+.boton.primario:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); color: #fff; }
+.boton.ancho { height: 44px; width: 100%; }
+.boton.pequeno { height: 34px; padding: 0 12px; font-size: 13px; }
+.boton.peligro:hover { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.boton.primario[disabled]:hover { background: #94a3b8; border-color: #94a3b8; color: #fff; }
+
+.config { padding: 24px; }
+.config-bloque, .tarjeta, .act-paso, .admin-kpi, .admin-fila {
+  border-color: var(--borde); border-radius: 8px; box-shadow: var(--sombra);
+}
+.config-bloque h2 { font-size: 20px; font-weight: 600; letter-spacing: 0; }
+.usuario { border-radius: 8px; background: var(--fondo); }
+
+/* Los campos que se quedaban con el aspecto del navegador: la contraseña, el buscador, el correo. */
+.config input[type="password"], .config input[type="email"], .config input[type="search"],
+.admin-barra input[type="search"] {
+  display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px;
+  padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px;
+  background: #fff; color: var(--tinta);
+}
+.config input, .config select, .config textarea { height: auto; min-height: 40px; }
+.config textarea { min-height: 0; }
+.config input:focus, .config select:focus, .config textarea:focus, .admin-barra input:focus {
+  outline: 0; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+/* La métrica de la Suite: la etiqueta en mayúsculas, la cifra grande y con cifras de ancho fijo. */
+.admin-kpi { min-height: 126px; padding: 18px; }
+.admin-kpi-nombre { font-size: 13px; font-weight: 500; text-transform: uppercase; }
+.admin-kpi-cifra { margin: 18px 0 0; font-size: 24px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.admin-kpi-pie { margin-top: 9px; }
+.admin-kpis { gap: 16px; }
+.admin-insignia { border-radius: 6px; padding: 5px 8px; font-weight: 500; }
+.chip { border-radius: 8px; padding: 6px 12px; font-weight: 500; }
+.chip.activa { background: var(--azul-suave); border-color: var(--azul-linea); color: var(--azul-oscuro); }
+.admin { padding: 24px; gap: 16px; }
+.admin-fila { border-radius: 8px; padding: 14px 18px; }
