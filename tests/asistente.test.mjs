@@ -71,3 +71,9 @@ test("los tres pasos van en una fila y solo se ve el que toca", () => {
   assert.match(app, /b\.disabled = paso\[k\]\.hecho \|\| paso\[k\]\.bloqueado/);
   assert.match(app, /bloqueado: !planActivo/);
 });
+
+test("la franja de aviso no deja la página más alta que la ventana", () => {
+  const css = leer("estilos.css");
+  assert.match(app, /setProperty\("--franja"/);
+  assert.match(css, /\.disposicion \{ min-height: calc\(100vh - var\(--franja, 0px\)\); \}/);
+});

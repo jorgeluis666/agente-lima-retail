@@ -88,7 +88,13 @@
     // bandeja y el botón de actualizar. Se le hace sitio empujando la página hacia abajo, y la
     // altura se mide en vez de escribirla: con la pantalla estrecha el texto ocupa dos líneas y un
     // valor fijo volvería a tapar justo lo mismo.
-    const hacerSitio = () => { document.body.style.paddingTop = n.offsetHeight + "px"; };
+    // Además del relleno, se publica la altura como --franja: la disposición mide 100vh y, sin
+    // restársela, la página crece justo lo que mide la franja y aparece una barra de scroll aunque
+    // todo quepa.
+    const hacerSitio = () => {
+      document.body.style.paddingTop = n.offsetHeight + "px";
+      document.body.style.setProperty("--franja", n.offsetHeight + "px");
+    };
     hacerSitio();
     window.addEventListener("resize", hacerSitio);
   }
