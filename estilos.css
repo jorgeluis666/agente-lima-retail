@@ -714,17 +714,16 @@ a { color: var(--azul); }
    nada que contar (cuenta sin número, o todavía cargando) no debe dejar un hueco ni un guión. */
 #resumenBandeja:empty { display: none; }
 
-/* El botón de soporte: flotante, abajo a la derecha, con el azul de la Suite. Si hay una barra de
-   aviso arriba no estorba, porque vive abajo. */
-.soporte {
-  position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center;
-  gap: 8px; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--azul); color: #fff;
-  font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: 0 8px 24px rgba(37,99,235,.28);
-  transition: background .18s ease, box-shadow .18s ease;
+/* La ayuda por WhatsApp vive en el menú lateral, encima de los datos de la cuenta. */
+.soporte-menu {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px; padding: 10px 12px;
+  background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; text-decoration: none;
+  text-align: left; line-height: 1.2;
 }
-.soporte:hover { background: var(--azul-oscuro); box-shadow: 0 10px 28px rgba(37,99,235,.36); }
-.soporte:focus-visible { outline: 3px solid var(--azul-linea); outline-offset: 2px; }
-.soporte[hidden] { display: none; }
+.soporte-menu:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); color: #fff; }
+.soporte-menu small { display: block; font-weight: 400; font-size: 11px; opacity: .85; }
+.soporte-menu svg { flex: none; }
+.soporte-menu[hidden] { display: none; }
 
 /* ── El asistente del paso 3 ─────────────────────────────────────────────────
    Una pregunta por pantalla, con barra de progreso. Los campos heredan el estilo de la Suite que ya
@@ -814,3 +813,13 @@ a { color: var(--azul); }
 .punto.verde { background: #16a34a; }
 .punto.amarillo { background: #f59e0b; }
 .boton.grande { padding: 12px 20px; font-size: 1rem; font-weight: 600; min-height: 46px; }
+
+/* ── Planes en dos bloques y ciclos de pago ─────────────────────────────── */
+.bloque-costo { margin: 12px 0; }
+.bloque-costo-titulo { font-weight: 650; margin-bottom: 8px; }
+.ciclos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ciclos .chip { font-size: 14px; padding: 8px 14px; }
+.plan-ahorro { font-size: 12px; color: var(--verde); font-weight: 550; }
+.bloque-meta { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; background: #fafbfc; }
+.bloque-meta p { margin: 4px 0; font-size: 14px; }
+.meta-gratis b { color: var(--verde); }

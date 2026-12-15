@@ -26,7 +26,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { anotar } from "../_shared/base.ts";
-import { planPorClave } from "../_compartido/planes.js";
+import { cicloPorClave, importeDelCiclo, planPorClave } from "../_compartido/planes.js";
 
 const MP_API = "https://api.mercadopago.com";
 const VUELTA = "https://agente.limaretail.com/";
@@ -51,7 +51,7 @@ Deno.serve(async (peticion) => {
   const jwt = (peticion.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return responder({ error: "Entra de nuevo." }, 401);
 
-  let cuerpo: { plan?: string };
+  let cuerpo: { plan?: string; ciclo?: string };
   try {
     cuerpo = await peticion.json();
   } catch {
@@ -65,6 +65,15 @@ Deno.serve(async (peticion) => {
     registrar("plan que no existe:", String(cuerpo.plan));
     return responder({ error: "Ese plan no existe. Recarga la página e inténtalo de nuevo." }, 400);
   }
+
+  // El ciclo, igual que el plan, llega como clave y nada más. Sin ciclo es mensual (así sigue
+  // funcionando el navegador viejo); uno que no existe se rechaza en vez de cobrar otra cosa.
+  const ciclo = cicloPorClave(cuerpo.ciclo);
+  if (!ciclo) {
+    registrar("ciclo que no existe:", String(cuerpo.ciclo));
+    return responder({ error: "Ese ciclo de pago no existe. Recarga la página e inténtalo de nuevo." }, 400);
+  }
+  const importe = importeDelCiclo(plan, ciclo);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const db = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -176,7 +185,7 @@ Deno.serve(async (peticion) => {
 
     // ── 5. La suscripción ───────────────────────────────────────────────────
     const peticionMp = {
-      reason: `Agente Lima Retail — plan ${plan.clave}`,
+      reason: `Agente Lima Retail — plan ${plan.clave} (${ciclo.clave})`,
       external_reference: tenantId,
       payer_email: correoPagador,
       back_url: VUELTA,
@@ -188,9 +197,10 @@ Deno.serve(async (peticion) => {
       // de producción.
       notification_url: `${supabaseUrl}/functions/v1/webhook-mercadopago`,
       auto_recurring: {
-        frequency: 1,
+        // Cada cuántos meses cobra Mercado Pago, y cuánto: el importe del ciclo completo.
+        frequency: ciclo.meses,
         frequency_type: "months",
-        transaction_amount: plan.precio,
+        transaction_amount: importe,
         currency_id: plan.moneda,
       },
     };
@@ -218,7 +228,10 @@ Deno.serve(async (peticion) => {
       mp_preapproval_id: preapprovalId,
       tenant_id: tenantId,
       plan: plan.clave,
-      precio: plan.precio,
+      // El precio guardado es lo que se cobra cada vez (el del ciclo entero): con él compara el
+      // webhook el importe que Mercado Pago dice haber cobrado.
+      precio: importe,
+      meses: ciclo.meses,
       moneda: plan.moneda,
       entorno,
       estado: String(creada.status ?? "pending"),
@@ -244,7 +257,7 @@ Deno.serve(async (peticion) => {
       "info",
       "panel",
       "suscripción creada",
-      { plan: plan.clave, precio: plan.precio, entorno },
+      { plan: plan.clave, ciclo: ciclo.clave, precio: importe, entorno },
       null,
       tenantId,
     );

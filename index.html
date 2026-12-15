@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=29">
+<link rel="stylesheet" href="estilos.css?v=30">
 </head>
 <body>
 
@@ -185,7 +185,7 @@
         </span>
         <span class="modulo-texto">
           <span class="modulo-nombre">Mejora tu Agente</span>
-          <span class="modulo-pie">Quién dice ser, qué contesta y sus horarios</span>
+          <span class="modulo-pie">Entrena a tu vendedor IA: qué dice y cuándo</span>
         </span>
         <span class="modulo-flecha" aria-hidden="true">›</span>
       </a>
@@ -225,6 +225,16 @@
     </nav>
 
     <div class="lateral-pie">
+      <!-- Ayuda por WhatsApp: sale solo si lr-config.js trae el número; sin él no se dibuja un botón
+           que no lleva a ninguna parte. El mensaje lleva el correo y el negocio de quien escribe. -->
+      <a id="botonSoporte" class="boton soporte-menu" href="#" target="_blank" rel="noopener noreferrer" hidden
+         aria-label="Ayuda por WhatsApp, solo para clientes">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/>
+        </svg>
+        <span>Ayuda por WhatsApp <small>Solo clientes</small></span>
+      </a>
       <div class="suave pequeno" id="cuentaNombre">—</div>
       <div class="suave pequeno" id="cuentaCorreo">—</div>
       <button class="boton pequeno" id="botonSalir">Cerrar sesión</button>
@@ -254,7 +264,7 @@
     <div id="medidor" class="medidor" hidden>
       <div class="medida">
         <div class="medida-fila">
-          <span class="medida-nombre">Leads del ciclo</span>
+          <span class="medida-nombre">Clientes nuevos del mes</span>
           <span class="medida-cifra" id="medidaLeadsCifra">—</span>
         </div>
         <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
@@ -296,14 +306,24 @@
           <span class="act-numero">1</span>
           <div>
             <h2>Activa tu plan</h2>
-            <p class="suave">Elige con cuántos leads al mes cuentas. Puedes cambiarlo después.</p>
+            <p class="suave">Elige tu plan y cada cuánto pagas. Tu vendedor IA empieza a atender apenas se activa.</p>
           </div>
         </div>
         <!-- Lo pinta app.js desde lr-config.js, que es donde están los precios y los topes. El
              precio que se muestra aquí es escaparate: el que se le pide cobrar a Mercado Pago sale
              de _compartido/planes.js, en el servidor, y hay una prueba que comprueba que los dos
              dicen lo mismo. -->
-        <div class="planes" id="planes"></div>
+        <div class="bloque-costo">
+          <div class="bloque-costo-titulo">1 · Tu plan Agente Lima Retail</div>
+          <div class="ciclos" id="ciclos" role="radiogroup" aria-label="Cada cuánto pagas"></div>
+          <div class="planes" id="planes"></div>
+        </div>
+        <div class="bloque-costo bloque-meta">
+          <div class="bloque-costo-titulo">2 · Consumo directo en Meta (WhatsApp)</div>
+          <p>Se paga aparte, directamente en tu cuenta de Facebook/Meta, y no pasa por nosotros.</p>
+          <p class="meta-gratis">Cuando un cliente te escribe primero, responderle dentro de las
+            primeras 24 horas es <b>GRATIS</b> en Meta.</p>
+        </div>
         <p class="aviso malo" id="avisoPlanes" hidden></p>
 
         <!-- El aviso de Mercado Pago puede tardar o perderse, y quien acaba de pagar no debería
@@ -312,8 +332,6 @@
           <button class="boton" id="botonVerificar">Ya pagué, verificar mi plan</button>
           <span class="suave pequeno" id="notaVerificar"></span>
         </div>
-        <p class="suave pequeno">Los mensajes de WhatsApp los pagas tú directamente a Meta, con tu
-          propia cuenta: no van incluidos en este precio y no pasan por nosotros.</p>
       </section>
 
       <section class="act-paso" id="pasoNumero">
@@ -327,7 +345,7 @@
           </div>
         </div>
         <div class="fila">
-          <button class="boton primario" id="botonConectar" disabled>Conectar con Meta</button>
+          <button class="boton primario" id="botonConectar" disabled>Conectar mi WhatsApp</button>
           <span class="suave pequeno" id="notaConectar"></span>
         </div>
       </section>
@@ -352,6 +370,8 @@
 
           <div class="asist-pantalla" data-pantalla="1">
             <h3>¿Cómo se llama tu negocio y qué vendes?</h3>
+            <div class="asist-etiqueta">¿Empiezas con una plantilla de tu rubro?</div>
+            <div class="asist-opciones" id="asPlantillas"></div>
             <label>Nombre del negocio
               <input type="text" id="asNegocio" maxlength="80" placeholder="Clínica Dental Sur">
             </label>
@@ -553,6 +573,15 @@
         </section>
 
         <section class="config-bloque" data-paso="identidad">
+          <h2>Plantillas de venta listas para usar</h2>
+          <p class="suave pequeno">Elige la de tu rubro con un clic y tu vendedor IA ya sabe cómo
+            vender. Después solo completas lo que está entre [corchetes]: el nombre de tu empresa,
+            horarios, ubicación y tus productos.</p>
+          <div class="asist-opciones" id="cfgPlantillas"></div>
+          <p class="suave pequeno" id="cfgPlantillaNota" aria-live="polite"></p>
+        </section>
+
+        <section class="config-bloque" data-paso="identidad">
           <h2>Tu negocio</h2>
           <p class="suave pequeno">Lo que el agente dice ser cuando alguien escribe. Si lo dejas
             vacío, usa las frases genéricas que trae de fábrica, y se nota.</p>
@@ -672,7 +701,7 @@
           </div>
         </div>
         <div class="fila">
-          <button type="button" class="boton" id="botonConectarConfig" disabled>Conectar con Meta</button>
+          <button type="button" class="boton" id="botonConectarConfig" disabled>Conectar mi WhatsApp</button>
           <!-- Se ve solo cuando hay algo que desconectar. Un botón de deshacer siempre visible
                invita a pulsarlo por curiosidad, y aquí deshacer es dejar al negocio sin agente. -->
           <button type="button" class="boton" id="botonDesconectar" hidden>Desconectar</button>
@@ -909,19 +938,10 @@
   </main>
 </div>
 
-<!-- Soporte por WhatsApp. Sale solo si lr-config.js trae el número; sin él no se dibuja un botón
-     que no lleva a ninguna parte. Va fuera de las pantallas para verse en todas las del panel. -->
-<a id="botonSoporte" class="soporte" href="#" target="_blank" rel="noopener noreferrer" hidden
-   aria-label="Escribir a soporte por WhatsApp">
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
-       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/>
-  </svg>
-  <span>Soporte</span>
-</a>
+
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

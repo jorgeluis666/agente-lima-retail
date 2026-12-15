@@ -26,6 +26,33 @@ export const PLANES = {
   escala: {clave: "escala", precio: 499, moneda: "PEN", limite_leads: 1500, limite_tokens: 48000000},
 };
 
+// ── Los ciclos de pago ────────────────────────────────────────────────────────
+//
+// Pagar por varios meses de una vez, con descuento. `pagas` es cuántos meses de precio se cobran:
+// el trimestre cobra 2,55 (un 15 % menos que 3) y el año cobra 10 (dos meses gratis). El importe
+// total lo calcula SIEMPRE este archivo, en el servidor: del navegador solo llega la clave del
+// ciclo, igual que la del plan. Los mismos factores están en lr-config.js, que es el escaparate, y
+// una prueba comprueba que los dos dan los mismos soles.
+//
+// `meses` es lo que se contrata, y de ahí salen dos cosas: cada cuántos meses cobra Mercado Pago y
+// cuánto dura la vigencia. El cupo de tokens y de leads NO se multiplica: sigue siendo mensual, y
+// se renueva cada 30 días (supabase/sql/140-ventas.sql, `lr_agente_ciclo_inicio`).
+export const CICLOS = {
+  mensual: {clave: "mensual", meses: 1, pagas: 1},
+  trimestral: {clave: "trimestral", meses: 3, pagas: 2.55},
+  anual: {clave: "anual", meses: 12, pagas: 10},
+};
+
+/** El ciclo que pidió el navegador. Sin ciclo es mensual; uno que no existe es null. */
+export function cicloPorClave(clave) {
+  return CICLOS[String(clave ?? "mensual")] || null;
+}
+
+/** Lo que se cobra de una vez por ese plan y ese ciclo, en soles enteros. */
+export function importeDelCiclo(plan, ciclo) {
+  return Math.round(plan.precio * ciclo.pagas);
+}
+
 /** El plan que pidió el navegador, o null si pidió algo que no existe. */
 export function planPorClave(clave) {
   return PLANES[String(clave ?? "")] || null;
@@ -66,6 +93,10 @@ export function activaSegunEstado(estado) {
 // al día; si Mercado Pago cobra un día tarde, el siguiente aviso lo vuelve a mover hacia adelante.
 export const DIAS_DE_VIGENCIA = 30;
 
-export function vigenteHasta(desdeMs = Date.now()) {
-  return new Date(desdeMs + DIAS_DE_VIGENCIA * 24 * 60 * 60 * 1000).toISOString();
+// Con `meses` > 1 (pago trimestral o anual) la vigencia dura esos meses de 30 días: 90 y 360. El año
+// son 360 días y no 365 a propósito, igual que doce pagos mensuales dan doce vigencias de 30: así
+// el ciclo mensual de tokens cuadra exacto y nadie recibe un mes más ni menos que el otro.
+export function vigenteHasta(desdeMs = Date.now(), meses = 1) {
+  const dias = DIAS_DE_VIGENCIA * Math.max(1, Math.floor(Number(meses) || 1));
+  return new Date(desdeMs + dias * 24 * 60 * 60 * 1000).toISOString();
 }

@@ -66,6 +66,8 @@ export async function aplicarSuscripcion(
   tenantId: string,
   sus: Suscripcion,
   plan: Plan,
+  // Cuántos meses compró (1, 3 o 12). Decide hasta cuándo vale y cuántos meses figuran contratados.
+  meses = 1,
 ): Promise<Resultado> {
   const activa = activaSegunEstado(sus.estado);
 
@@ -88,7 +90,8 @@ export async function aplicarSuscripcion(
         plan_activo: true,
         limite_leads: plan.limite_leads,
         limite_tokens: plan.limite_tokens,
-        vigente_hasta: vigenteHasta(),
+        vigente_hasta: vigenteHasta(Date.now(), meses),
+        meses_contratados: meses,
         mp_preapproval_id: sus.id,
       })
       .eq("id", tenantId);
@@ -136,10 +139,10 @@ export async function loQuePidio(
   // deno-lint-ignore no-explicit-any
   db: any,
   preapprovalId: string,
-): Promise<{tenantId: string; plan: string; precio: number; entorno: string} | null> {
+): Promise<{tenantId: string; plan: string; precio: number; entorno: string; meses: number} | null> {
   const {data, error} = await db
     .from("lr_agente_suscripciones")
-    .select("tenant_id, plan, precio, entorno")
+    .select("tenant_id, plan, precio, entorno, meses")
     .eq("mp_preapproval_id", preapprovalId)
     .maybeSingle();
   if (error) throw error;
@@ -149,6 +152,8 @@ export async function loQuePidio(
     plan: String(data.plan),
     precio: Number(data.precio),
     entorno: String(data.entorno ?? "produccion"),
+    // Las filas anteriores a los ciclos valen 1: la columna se creó con ese valor por defecto.
+    meses: Number(data.meses) || 1,
   };
 }
 

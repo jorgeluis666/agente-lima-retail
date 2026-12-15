@@ -292,7 +292,7 @@ async function emparejar(db: any, sus: Suscripcion) {
       return;
     }
 
-    await escribir(db, pedido.tenantId, sus, plan);
+    await escribir(db, pedido.tenantId, sus, plan, pedido.meses);
     return;
   }
 
@@ -361,8 +361,8 @@ async function cuentaDe(db: any, sus: Suscripcion): Promise<string | null> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function escribir(db: any, tenantId: string, sus: Suscripcion, plan: Plan) {
-  const r = await aplicarSuscripcion(db, tenantId, sus, plan);
+async function escribir(db: any, tenantId: string, sus: Suscripcion, plan: Plan, meses = 1) {
+  const r = await aplicarSuscripcion(db, tenantId, sus, plan, meses);
   if (r.hecho === "ya_es_de_otra_cuenta") {
     await anotarHuerfano(db, sus, "esa suscripción ya está asignada a otra cuenta");
     registrar("suscripción de otra cuenta, anotada");

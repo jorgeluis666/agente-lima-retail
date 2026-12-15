@@ -87,7 +87,7 @@ Deno.serve(async (peticion) => {
     // ── 1. Las suscripciones que pidió esta cuenta ──────────────────────────
     const {data: filas, error: errorFilas} = await db
       .from("lr_agente_suscripciones")
-      .select("mp_preapproval_id, plan, precio, entorno, estado")
+      .select("mp_preapproval_id, plan, precio, entorno, estado, meses")
       .eq("tenant_id", tenantId)
       .order("created_at", {ascending: false})
       .limit(10);
@@ -134,7 +134,7 @@ Deno.serve(async (peticion) => {
         continue;
       }
 
-      return await aplicar(db, tenantId, sus, plan);
+      return await aplicar(db, tenantId, sus, plan, Number(fila.meses) || 1);
     }
 
     // ── 2. Los enlaces viejos, por el correo del pagador ────────────────────
@@ -207,8 +207,8 @@ async function buscarPorCorreo(correo: string, token: string): Promise<Suscripci
 }
 
 // deno-lint-ignore no-explicit-any
-async function aplicar(db: any, tenantId: string, sus: Suscripcion, plan: Plan) {
-  const resultado = await aplicarSuscripcion(db, tenantId, sus, plan);
+async function aplicar(db: any, tenantId: string, sus: Suscripcion, plan: Plan, meses = 1) {
+  const resultado = await aplicarSuscripcion(db, tenantId, sus, plan, meses);
 
   if (resultado.hecho === "ya_es_de_otra_cuenta") {
     // Puede ser un intento de apropiarse de la suscripción de otro, o dos cuentas de la misma
