@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=34">
+<link rel="stylesheet" href="estilos.css?v=35">
 </head>
 <body>
 
@@ -965,6 +965,18 @@
           </div>
           <p class="suave pequeno">Exige nota. El cliente conserva su plan y su historial y puede conectar otro chip.</p>
 
+          <h3 class="admin-sub">Conectar número a mano</h3>
+          <p class="suave pequeno">Para clientes que todavía no pueden usar el botón de Facebook (Meta aún no
+            aprueba el Acceso avanzado). El número tiene que estar ya agregado y verificado en una cuenta de
+            WhatsApp que el token pueda ver. Exige nota. El token no se muestra ni se guarda en la bitácora.</p>
+          <form class="admin-conectar" id="formConectarManual" autocomplete="off">
+            <label>ID del número <input type="text" id="manualNumeroId" inputmode="numeric" placeholder="Phone number ID (solo dígitos)"></label>
+            <label>ID de la cuenta de WhatsApp <input type="text" id="manualWabaId" inputmode="numeric" placeholder="WABA ID (solo dígitos)"></label>
+            <label class="ancho">Token del usuario del sistema <input type="password" id="manualToken" autocomplete="new-password" placeholder="Token permanente"></label>
+            <label>PIN de dos pasos (opcional) <input type="text" id="manualPin" inputmode="numeric" maxlength="6" placeholder="000000 si nunca puso uno"></label>
+            <button class="boton primario" type="submit" id="manualConectar">Conectar número</button>
+          </form>
+
           <h3 class="admin-sub malo-titulo">Zona de peligro</h3>
           <p class="suave pequeno">Elimina la cuenta, sus conversaciones, su consumo y sus usuarios. No
             se puede deshacer. Exige nota y escribir el correo del dueño.</p>
@@ -977,7 +989,7 @@
         </section>
 
         <label class="admin-nota">Nota para la bitácora
-          <textarea id="adminNota" rows="2" placeholder="Obligatoria para bono, suspender, desvincular y eliminar"></textarea>
+          <textarea id="adminNota" rows="2" placeholder="Obligatoria para bono, suspender, desvincular, conectar número y eliminar"></textarea>
         </label>
       </div>
     </aside>
@@ -988,6 +1000,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
