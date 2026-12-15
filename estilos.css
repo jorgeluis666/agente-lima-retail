@@ -808,3 +808,9 @@ a { color: var(--azul); }
    tiene que restárselo o la página queda más alta que la ventana y sale scroll sin necesidad.
    `--franja` la pone app.js (0 si no hay franja). */
 .disposicion { min-height: calc(100vh - var(--franja, 0px)); }
+
+/* ── Semáforo de ventas y botón de control manual ───────────────────────── */
+.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: middle; flex: none; }
+.punto.verde { background: #16a34a; }
+.punto.amarillo { background: #f59e0b; }
+.boton.grande { padding: 12px 20px; font-size: 1rem; font-weight: 600; min-height: 46px; }

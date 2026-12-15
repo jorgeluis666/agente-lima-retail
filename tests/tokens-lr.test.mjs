@@ -34,7 +34,7 @@ test("uso.ts manda los tokens en crudo y no repite la fórmula", () => {
 });
 
 test("el medidor del cliente habla de Tokens LR", () => {
-  assert.match(html, /Tokens LR del ciclo/);
+  assert.match(html, /Capacidad de atención del mes/);
 });
 
 test("el botón de soporte solo se dibuja con un número, y sin innerHTML", () => {

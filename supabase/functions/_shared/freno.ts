@@ -19,6 +19,9 @@ export type Permiso = {
   // Si este número contó como lead nuevo en este periodo. Solo informativo: quien lo apunta es la
   // base, en la misma vuelta.
   lead_nuevo?: boolean;
+  // La reserva de Tokens LR que apartó esta atención. Hay que soltarla al terminar: ver
+  // `liberarReserva`. Si no se suelta, caduca sola a los 2 minutos.
+  reserva_id?: string;
 };
 
 // Qué se le dice a la bitácora. No se le dice nada al que escribe: ver más abajo.
@@ -65,5 +68,16 @@ export async function abrirAtencion(cliente: Cliente, waId: string): Promise<Per
       error: String(fallo),
     }, waId, cliente.tenantId);
     return { ok: false, motivo: "error" };
+  }
+}
+
+// Suelta lo que `abrirAtencion` apartó. Se llama al terminar el mensaje, haya ido bien o mal. Que
+// falle no es grave —la reserva caduca sola a los 2 minutos—, así que no se propaga.
+export async function liberarReserva(reservaId: string | null | undefined) {
+  if (!reservaId) return;
+  try {
+    await db().rpc("lr_agente_liberar_reserva", { p_reserva: reservaId });
+  } catch (fallo) {
+    console.error("No se pudo liberar la reserva:", fallo);
   }
 }

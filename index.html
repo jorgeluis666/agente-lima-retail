@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=27">
+<link rel="stylesheet" href="estilos.css?v=28">
 </head>
 <body>
 
@@ -261,7 +261,7 @@
       </div>
       <div class="medida">
         <div class="medida-fila">
-          <span class="medida-nombre" title="Un Token LR es lo que lee el agente más cuatro veces lo que escribe: contestar cuesta más que leer.">Tokens LR del ciclo</span>
+          <span class="medida-nombre" title="Se mide en Tokens LR: lo que lee tu vendedor IA más cuatro veces lo que escribe, porque contestar cuesta más que leer.">Capacidad de atención del mes</span>
           <span class="medida-cifra" id="medidaTokensCifra">—</span>
         </div>
         <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
@@ -467,7 +467,9 @@
     <div class="bandeja" id="bandeja">
       <section class="lista" id="lista" aria-label="Conversaciones">
         <div class="lista-filtros">
-          <button class="chip activa" data-filtro="todas">Todas</button>
+          <button class="chip activa" data-filtro="todas">Todos</button>
+          <button class="chip" data-filtro="verde"><span class="punto verde"></span>Listos para cerrar</button>
+          <button class="chip" data-filtro="amarillo"><span class="punto amarillo"></span>Interesados</button>
           <button class="chip" data-filtro="atencion">Requieren atención</button>
           <button class="chip" data-filtro="humano">Las atiendo yo</button>
         </div>
@@ -487,7 +489,7 @@
               <!-- `estado` en la base es 'bot' o 'humano'. Este botón es ese campo y nada más:
                    mientras diga 'bot' el agente contesta; en 'humano' se calla y contesta la
                    persona. -->
-              <button class="boton" id="botonTomar">Tomar la conversación</button>
+              <button class="boton primario grande" id="botonTomar">Tomar control manual (Pausar IA)</button>
             </div>
           </header>
           <div class="mensajes" id="mensajes"></div>
@@ -903,6 +905,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

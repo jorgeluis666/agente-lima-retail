@@ -50,7 +50,7 @@ import {
   marcarConversacion,
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
-import { abrirAtencion, motivoDelFreno } from "../_shared/freno.ts";
+import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 
 // Lo que se responde a lo que no se puede leer. Dice qué llegó, para que no parezca que el
 // mensaje se perdió, y qué hacer para avanzar igual.
@@ -60,7 +60,14 @@ const sinLeer = (que: string) =>
 
 // inicio: el reloj de esta atención. Con él se miden las corridas que ve el Control de
 // Automatización y se sabe qué errores de la bitácora son de este mensaje y no de otro.
-async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
+async function atender(
+  entrante: Entrante,
+  inicio: number,
+  cliente: Cliente,
+  // Donde se deja la reserva de Tokens LR para que quien llama la suelte al terminar, salga por
+  // donde salga esta función (hay muchos `return`).
+  reserva: { id: string | null },
+) {
   const conversacion = await abrirConversacion(cliente, entrante.waId, entrante.nombre);
 
   // La configuración se lee aquí arriba y no abajo con las demás, y el motivo es el dinero: si el
@@ -74,6 +81,7 @@ async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
   const permiso = atiende
     ? await abrirAtencion(cliente, entrante.waId)
     : { ok: false as const };
+  reserva.id = permiso.reserva_id ?? null;
   const puedeIA = atiende && permiso.ok;
 
   // Lo que vino sin ser texto. Una imagen o un sticker los mira el modelo; lo demás —una nota de
@@ -270,6 +278,8 @@ async function atender(entrante: Entrante, inicio: number, cliente: Cliente) {
     // revisor seguía objetando. Los dos casos los mira una persona, por motivos distintos.
     ...(resultado.veredicto === "frenado" || resultado.reparos ? { atencion: "validacion" } : {}),
     ...(entrante.nombre ? { nombre: entrante.nombre } : {}),
+    // El semáforo de ventas: lo que el asistente valoró en este turno, si lo valoró.
+    ...(ctx.semaforo ? { semaforo: ctx.semaforo, semaforo_at: new Date().toISOString() } : {}),
   });
 
   // Qué objetó el revisor, cuando objetó algo. Sin esto en la bitácora queda que hubo corrección
@@ -352,8 +362,9 @@ async function procesar(payload: unknown) {
 
     await guardarWaba(cliente, waba).catch(() => {});
 
+    const reserva: { id: string | null } = { id: null };
     try {
-      await atender(entrante, inicio, cliente);
+      await atender(entrante, inicio, cliente, reserva);
     } catch (error) {
       await anotar("error", "webhook", "no se pudo atender el mensaje", {
         error: String(error),
@@ -381,6 +392,9 @@ async function procesar(payload: unknown) {
           error: String(fallo),
         }, entrante.waId, cliente.tenantId);
       }
+    } finally {
+      // Lo apartado en el freno se suelta salga como salga: respondido, sin responder o error.
+      await liberarReserva(reserva.id);
     }
   }
 }
