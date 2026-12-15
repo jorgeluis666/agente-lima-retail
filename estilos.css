@@ -763,3 +763,43 @@ a { color: var(--azul); }
 }
 .asist textarea { min-height: 0; resize: vertical; }
 .asist input:focus, .asist textarea:focus { outline: 0; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+
+/* ── El Home de activación cabe en una pantalla ──────────────────────────────
+   Los tres pasos van en una fila y debajo solo se ve el que toca. Todo lo de aquí abajo es para que
+   ese paso, con su cabecera y sus botones, quepa sin bajar. */
+.activacion { gap: 12px; padding: 14px 20px; }
+.act-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.act-pasos button {
+  appearance: none; width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 10px 12px; font: inherit; background: #fff; border: 1px solid var(--borde); border-radius: 8px;
+  color: var(--tinta); cursor: pointer; transition: border-color .18s ease, background .18s ease;
+}
+.act-pasos button:hover:not(:disabled) { border-color: var(--azul-linea); background: var(--azul-suave); }
+.act-pasos button:disabled { cursor: default; }
+.act-pasos-txt { display: flex; flex-direction: column; min-width: 0; }
+.act-pasos-txt b { font-size: 14px; font-weight: 600; }
+.act-pasos-txt small { font-size: 12px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-pasos button[data-estado="actual"] { border-color: var(--azul); background: var(--azul-suave); }
+.act-pasos button[data-estado="hecho"] .act-numero { background: var(--verde); }
+.act-pasos button[data-estado="bloqueado"] { opacity: .55; }
+.act-pasos button[data-estado="bloqueado"] .act-numero { background: var(--suave); }
+.act-paso { padding: 14px 18px; }
+.act-paso > .act-cabecera .act-numero { display: none; }
+.act-cabecera { margin-bottom: 10px; }
+.planes { gap: 10px; margin-bottom: 8px; }
+.plan { padding: 12px; gap: 6px; }
+.plan-precio { font-size: 22px; }
+.act-paso .plan .boton { height: 36px; }
+.asist { max-width: none; }
+.asist-pantalla { min-height: 0; gap: 8px; }
+.asist-pantalla h3 { font-size: 16px; }
+.asist-cuenta { margin: 6px 0 10px; }
+.asist-nav { margin-top: 12px; }
+.asist-fila-4 { grid-template-columns: repeat(4, 1fr); }
+.asist-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; align-content: start; }
+.asist-2col .asist-ancho { grid-column: 1 / -1; }
+.asist-par { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; align-items: start; padding-bottom: 8px; margin-bottom: 0; }
+@media (max-width: 760px) {
+  .act-pasos { grid-template-columns: 1fr; }
+  .asist-fila-4, .asist-2col, .asist-par { grid-template-columns: 1fr; }
+}
