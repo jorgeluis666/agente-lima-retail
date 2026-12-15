@@ -803,3 +803,8 @@ a { color: var(--azul); }
   .act-pasos { grid-template-columns: 1fr; }
   .asist-fila-4, .asist-2col, .asist-par { grid-template-columns: 1fr; }
 }
+
+/* La franja de aviso empuja la página hacia abajo con un relleno; la disposición, que mide 100vh,
+   tiene que restárselo o la página queda más alta que la ventana y sale scroll sin necesidad.
+   `--franja` la pone app.js (0 si no hay franja). */
+.disposicion { min-height: calc(100vh - var(--franja, 0px)); }
