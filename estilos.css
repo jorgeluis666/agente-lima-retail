@@ -446,7 +446,7 @@ a { color: var(--azul); }
 .campo-ancho { grid-column: 1 / -1; }
 .config label { display: block; font-size: 13px; font-weight: 550; }
 .config label small { display: block; font-weight: 400; margin-top: 3px; font-size: 12px; }
-.config input[type="text"], .config input[type="number"], .config textarea, .config select {
+.config input[type="text"], .config input[type="number"], .config input[type="date"], .config textarea, .config select {
   display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px;
   padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px;
   background: #fff; color: var(--tinta);
@@ -515,4 +515,61 @@ a { color: var(--azul); }
   .lateral nav { flex-direction: row; flex-wrap: wrap; gap: 6px; width: 100%; }
   .modulo { grid-template-columns: auto auto; padding: 7px 10px; }
   .modulo-pie, .modulo-flecha { display: none; }
+}
+
+/* ── Super Admin ────────────────────────────────────────────────────────────
+   La misma tarjeta blanca de borde fino del resto del panel; lo único nuevo es que aquí hay más
+   columnas que en cualquier otra vista, así que la lista es una rejilla y no un apilado. */
+.admin { padding: 20px 22px 32px; display: flex; flex-direction: column; gap: 16px; }
+.admin-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.admin-kpi { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px 16px; box-shadow: var(--sombra); }
+.admin-kpi-nombre { font-size: 12px; color: var(--suave); }
+.admin-kpi-cifra { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 2px 0; }
+.admin-kpi-pie { font-size: 12px; color: var(--suave); }
+.admin-kpi-pie .malo { color: var(--rojo); }
+.admin-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.admin-barra .lista-filtros { border: 0; padding: 0; flex: 1; }
+.admin-barra input[type="search"] { font: inherit; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 8px; min-width: 240px; background: #fff; }
+.admin-barra input:focus { outline: 0; border-color: var(--azul); }
+.admin-lista { display: flex; flex-direction: column; gap: 8px; }
+.admin-fila {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto;
+  gap: 14px; align-items: center; background: var(--tarjeta); border: 1px solid var(--borde);
+  border-radius: var(--radio); padding: 12px 16px; box-shadow: var(--sombra);
+}
+.admin-fila .barra { margin-top: 4px; }
+.admin-negocio { font-weight: 600; overflow-wrap: anywhere; }
+.admin-insignia { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--borde); background: var(--fondo); color: var(--suave); }
+.admin-insignia.active { background: #f0fdf4; border-color: #bbf7d0; color: var(--verde); }
+.admin-insignia.trial { background: #eff4ff; border-color: #c7d9ff; color: var(--azul); }
+.admin-insignia.past_due { background: #fffbeb; border-color: #fde68a; color: var(--ambar); }
+.admin-insignia.suspended { background: #fef2f2; border-color: #fecaca; color: var(--rojo); }
+.admin-vacio { text-align: center; padding: 28px 0; }
+
+.admin-velo { position: fixed; inset: 0; background: rgba(6, 19, 43, .35); z-index: 40; }
+.admin-cajon {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 41;
+  background: #fff; border-left: 1px solid var(--borde); box-shadow: -8px 0 24px rgba(6, 19, 43, .12);
+  display: flex; flex-direction: column;
+}
+.admin-cajon-cab { display: flex; justify-content: space-between; gap: 12px; padding: 16px 18px 8px; }
+.admin-cajon-titulo { font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+.admin-cajon .lista-filtros { border-bottom: 1px solid var(--borde); padding: 8px 18px 12px; }
+.admin-cajon-cuerpo { overflow-y: auto; flex: 1; padding: 16px 18px 28px; max-width: none; gap: 14px; }
+.admin-sub { font-size: 14px; font-weight: 650; margin: 18px 0 8px; }
+.admin-sub.malo-titulo { color: var(--rojo); }
+.config input.admin-corto { width: 130px; display: inline-block; margin-top: 0; }
+.admin-check { display: flex; align-items: center; gap: 6px; font-weight: 400 !important; }
+.admin-nota { margin-top: 10px; }
+.medidor-fila { margin-bottom: 14px; }
+.medidor-cifras { display: flex; justify-content: space-between; font-size: 13px; }
+.boton.peligro { background: var(--rojo); border-color: var(--rojo); color: #fff; font-weight: 550; }
+.boton.peligro:hover { background: #991b1b; border-color: #991b1b; }
+
+@media (max-width: 1000px) {
+  .admin-kpis { grid-template-columns: repeat(2, 1fr); }
+  .admin-fila { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .admin-kpis { grid-template-columns: 1fr; }
 }

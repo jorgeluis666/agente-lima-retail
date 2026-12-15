@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=18">
+<link rel="stylesheet" href="estilos.css?v=19">
 </head>
 <body>
 
@@ -202,6 +202,23 @@
         <span class="modulo-texto">
           <span class="modulo-nombre">Usuarios y Claves</span>
           <span class="modulo-pie">Quién entra a esta cuenta</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <!-- Solo para Lima Retail. Va escondido y `es_super_admin()` lo enseña: que se vea no da ningún
+           poder, cada acción la vuelve a comprobar `admin-acciones` en el servidor. -->
+      <a class="modulo" href="#superadmin" data-vista="superadmin" id="moduloSuperAdmin" hidden>
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"></path>
+            <path d="M9.5 12l1.8 1.8L14.8 10"></path>
+          </svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Super Admin</span>
+          <span class="modulo-pie">Todos los clientes de Lima Retail</span>
         </span>
         <span class="modulo-flecha" aria-hidden="true">›</span>
       </a>
@@ -584,11 +601,145 @@
         </section>
       </div>
     </div>
+
+    <!-- ── Super Admin ────────────────────────────────────────────────────
+         Todo lo que se pinta aquí lo escribió alguien: el nombre del negocio, el correo, el último
+         error de la bitácora. `textContent` siempre, `innerHTML` nunca. -->
+    <div id="vistaSuperAdmin" class="vista vista-scroll" hidden>
+      <div class="admin">
+        <div class="admin-kpis" id="adminKpis"></div>
+        <div class="admin-barra">
+          <div class="lista-filtros" id="adminFiltros"></div>
+          <input type="search" id="adminBuscar" placeholder="Buscar por correo o negocio" autocomplete="off">
+        </div>
+        <div id="adminAvisoLista" class="aviso malo" hidden></div>
+        <div id="adminLista" class="admin-lista"></div>
+      </div>
+    </div>
+
+    <div id="adminVelo" class="admin-velo" hidden></div>
+    <aside id="adminCajon" class="admin-cajon" hidden aria-label="Gestionar cliente">
+      <header class="admin-cajon-cab">
+        <div>
+          <div class="admin-cajon-titulo" id="adminCajonTitulo">—</div>
+          <div class="suave pequeno" id="adminCajonSub">—</div>
+        </div>
+        <button class="boton pequeno" id="adminCerrar" type="button">Cerrar</button>
+      </header>
+
+      <div class="lista-filtros" id="adminPestanas">
+        <button class="chip activa" type="button" data-pestana="plan">Suscripción y fechas</button>
+        <button class="chip" type="button" data-pestana="consumo">Consumo</button>
+        <button class="chip" type="button" data-pestana="peligro">WhatsApp y peligro</button>
+      </div>
+
+      <div class="admin-cajon-cuerpo config">
+        <div id="adminAviso" class="aviso" hidden></div>
+
+        <section data-panel="plan">
+          <div class="campos">
+            <label>Plan
+              <select id="adminPlan">
+                <option value="emprendedor">Emprendedor</option>
+                <option value="negocio">Negocio</option>
+                <option value="escala">Escala</option>
+              </select>
+            </label>
+            <label>Meses contratados
+              <input type="number" id="adminMeses" min="1" max="36" value="1">
+            </label>
+            <label>Inicio del ciclo
+              <input type="date" id="adminInicio">
+            </label>
+            <label>Último pago
+              <input type="date" id="adminPago">
+            </label>
+            <label>Tarifa pactada (S/, opcional)
+              <input type="number" id="adminTarifa" min="0" step="0.01" placeholder="El precio del plan">
+              <small class="suave">Solo para acuerdos directos. No cambia lo que cobra Mercado Pago.</small>
+            </label>
+          </div>
+          <div class="config-pie">
+            <button class="boton primario" type="button" id="adminActivarPlan">Activar plan</button>
+          </div>
+
+          <h3 class="admin-sub">Prueba gratuita</h3>
+          <div class="config-pie">
+            <button class="boton" type="button" data-trial="7">Activar prueba de 7 días</button>
+            <button class="boton" type="button" data-trial="14">Activar prueba de 14 días</button>
+          </div>
+          <p class="suave pequeno">300 000 tokens y 20 conversaciones nuevas durante la prueba.</p>
+
+          <h3 class="admin-sub">Bono de días</h3>
+          <div class="config-pie">
+            <input type="number" id="adminBono" min="1" max="365" value="7" class="admin-corto">
+            <button class="boton" type="button" id="adminDarBono">+ Regalar bono de días</button>
+          </div>
+          <p class="suave pequeno">Exige nota. En una cuenta que paga por Mercado Pago, la
+            siguiente renovación vuelve a fijar la fecha en 30 días desde el cobro.</p>
+
+          <h3 class="admin-sub">Estado</h3>
+          <div class="config-pie">
+            <button class="boton" type="button" id="adminSuspender">Suspender</button>
+            <button class="boton" type="button" id="adminReactivar">Reactivar</button>
+          </div>
+        </section>
+
+        <section data-panel="consumo" hidden>
+          <div class="medidor-fila">
+            <div class="medidor-cifras">
+              <span>Tokens del ciclo</span>
+              <span id="adminTokensTexto">—</span>
+            </div>
+            <div class="barra"><div class="barra-dentro" id="adminTokensBarra"></div></div>
+          </div>
+          <div class="medidor-fila">
+            <div class="medidor-cifras">
+              <span>Conversaciones nuevas del ciclo</span>
+              <span id="adminLeadsTexto">—</span>
+            </div>
+            <div class="barra"><div class="barra-dentro" id="adminLeadsBarra"></div></div>
+          </div>
+          <p class="suave pequeno" id="adminCostoTexto"></p>
+
+          <h3 class="admin-sub">Recargar tokens</h3>
+          <div class="config-pie">
+            <input type="number" id="adminRecarga" min="1" step="1000" value="1000000" class="admin-corto">
+            <button class="boton primario" type="button" id="adminRecargar">+ Recargar Tokens LR</button>
+          </div>
+          <p class="suave pequeno">Se suman al tope del ciclo actual. La fecha de vencimiento no se mueve.</p>
+        </section>
+
+        <section data-panel="peligro" hidden>
+          <h3 class="admin-sub">WhatsApp</h3>
+          <p id="adminWhatsapp" class="pequeno"></p>
+          <p id="adminUltimoError" class="pequeno"></p>
+          <div class="config-pie">
+            <button class="boton" type="button" id="adminDesvincular">Desvincular WhatsApp</button>
+          </div>
+          <p class="suave pequeno">Exige nota. El cliente conserva su plan y su historial y puede conectar otro chip.</p>
+
+          <h3 class="admin-sub malo-titulo">Zona de peligro</h3>
+          <p class="suave pequeno">Elimina la cuenta, sus conversaciones, su consumo y sus usuarios. No
+            se puede deshacer. Exige nota y escribir el correo del dueño.</p>
+          <label>Correo del dueño
+            <input type="text" id="adminConfirmar" autocomplete="off" placeholder="Escríbelo para confirmar">
+          </label>
+          <div class="config-pie">
+            <button class="boton peligro" type="button" id="adminEliminar">Eliminar cuenta completa</button>
+          </div>
+        </section>
+
+        <label class="admin-nota">Nota para la bitácora
+          <textarea id="adminNota" rows="2" placeholder="Obligatoria para bono, suspender, desvincular y eliminar"></textarea>
+        </label>
+      </div>
+    </aside>
   </main>
 </div>
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

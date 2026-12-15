@@ -39,6 +39,8 @@ name: Desplegar funciones de Supabase
 #   SMTP_NOREPLY_USER/_PASS el buzón del resto: recuperación, cambio de correo, invitaciones
 #   WHATSAPP_VERIFY_TOKEN el que se escribe al dar de alta el webhook en Meta
 #   GEMINI_API_KEY        opcional: sin él las notas de voz se derivan al equipo sin transcribir
+#   TIPO_CAMBIO_USD_PEN   opcional: soles por dólar, para el costo en soles del panel Super Admin.
+#                         Sin él, el panel enseña el costo solo en dólares
 #
 # Lo que NO va en los secretos: el token de WhatsApp de cada cliente. Los secretos son del proyecto
 # entero y aquí hay un token por negocio, así que viven en `lr_agente_numeros`, que solo lee la
@@ -58,6 +60,7 @@ on:
           - webhook-mercadopago
           - crear-suscripcion
           - verificar-suscripcion
+          - admin-acciones
           - webhook-whatsapp
           - conectar-whatsapp
           - send-auth-email
@@ -108,7 +111,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts
 
       - name: Comprobar el token
         env:
@@ -144,6 +147,9 @@ jobs:
         #                        lleva JWT: se autentica con la firma de SEND_EMAIL_HOOK_SECRET, que
         #                        la propia función comprueba. Con JWT, el gancho se rompe entero y
         #                        nadie recibe ni la confirmación de su cuenta.
+        #   admin-acciones       CON verificación de JWT, y además comprueba dentro que el usuario esté
+        #                        en lr_agente_super_admins. Sin el flag, la puerta de fuera tampoco
+        #                        cierra; con --no-verify-jwt cualquiera podría intentarlo sin sesión.
         #   webhook-whatsapp     --no-verify-jwt. La llama Meta, igual que el webhook de pagos. Su
         #                        autenticidad se comprueba con la firma del App Secret.
         #
@@ -157,6 +163,7 @@ jobs:
           desplegar_conectar() { supabase functions deploy conectar-whatsapp --remote="$REF" --yes; }
           desplegar_correo() { supabase functions deploy send-auth-email --remote="$REF" --yes --no-verify-jwt; }
           desplegar_google() { supabase functions deploy conectar-google --remote="$REF" --yes; }
+          desplegar_admin() { supabase functions deploy admin-acciones --remote="$REF" --yes; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
             crear-suscripcion)     desplegar_crear ;;
@@ -165,7 +172,8 @@ jobs:
             conectar-whatsapp)     desplegar_conectar ;;
             send-auth-email)       desplegar_correo ;;
             conectar-google)       desplegar_google ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google ;;
+            admin-acciones)        desplegar_admin ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin ;;
           esac
 
       - name: Comprobar que responden
@@ -193,6 +201,8 @@ jobs:
               conectar-whatsapp:401) ;;
               send-auth-email:401) ;;
               conectar-google:401) ;;
+              admin-acciones:401) ;;
+              admin-acciones:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               # El motor contesta 403 a un POST sin la firma de Meta, que es lo correcto. Un 200
               # aquí querría decir que está aceptando cualquier cosa que le llegue.
               webhook-whatsapp:403) ;;
@@ -212,5 +222,6 @@ jobs:
             conectar-whatsapp)     mirar conectar-whatsapp ;;
             send-auth-email)       mirar send-auth-email ;;
             conectar-google)       mirar conectar-google ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google ;;
+            admin-acciones)        mirar admin-acciones ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones ;;
           esac
