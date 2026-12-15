@@ -47,6 +47,7 @@ import {
   leerCriterios,
   leerEstandares,
   leerGoogle,
+  leerModo,
   marcarConversacion,
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
@@ -248,6 +249,8 @@ async function atender(
     // confirmarse en otro mensaje, nunca en este.
     turno: entrante.waMessageId,
     imagen,
+    // Se vuelve a leer en cada mensaje: nada de la modalidad anterior viaja en el contexto.
+    modo: await leerModo(cliente),
   };
 
   const previos = await historial(cliente, entrante.waId, 20);

@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=35">
+<link rel="stylesheet" href="estilos.css?v=36">
 </head>
 <body>
 
@@ -160,7 +160,7 @@
         <span class="modulo-flecha" aria-hidden="true">›</span>
       </a>
 
-      <a class="modulo" href="#agenda" data-vista="agenda">
+      <a class="modulo" href="#agenda" data-vista="agenda" data-solo="servicios">
         <span class="modulo-icono" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round">
@@ -171,6 +171,42 @@
         <span class="modulo-texto">
           <span class="modulo-nombre">Agenda</span>
           <span class="modulo-pie">El calendario donde el agente deja las citas</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#productos" data-vista="productos" data-solo="ecommerce" hidden>
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4-8 4-8-4z"></path><path d="M4 8v8l8 4 8-4V8"></path></svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Mis Productos</span>
+          <span class="modulo-pie">Lo que vendes por WhatsApp</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#resultados" data-vista="resultados" data-solo="ecommerce" hidden>
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Resultados de Venta</span>
+          <span class="modulo-pie">Qué se consulta y qué se vende</span>
+        </span>
+        <span class="modulo-flecha" aria-hidden="true">›</span>
+      </a>
+
+      <a class="modulo" href="#anuncios" data-vista="anuncios" data-solo="ecommerce" hidden>
+        <span class="modulo-icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"></path><path d="M17 9a4 4 0 0 1 0 6"></path></svg>
+        </span>
+        <span class="modulo-texto">
+          <span class="modulo-nombre">Anuncios</span>
+          <span class="modulo-pie">Cuánto rinde tu publicidad</span>
         </span>
         <span class="modulo-flecha" aria-hidden="true">›</span>
       </a>
@@ -295,6 +331,19 @@
            encima de otra y el tercero quedaba fuera de la pantalla: quien llega a contratar no
            debería tener que bajar para saber qué más falta. Un paso hecho no se vuelve a enseñar, y
            uno que depende del plan no se puede abrir hasta tenerlo. -->
+      <section class="modo-alta" id="tarjetaModo" hidden>
+        <h2>¿Qué quieres hacer con tu WhatsApp?</h2>
+        <div class="modo-opciones" id="modoOpcionesAlta">
+          <button type="button" class="modo-opcion" data-modo="servicios">
+            <b>Agendar citas</b><span>Tu agente ofrece horarios y deja las citas en tu agenda.</span>
+          </button>
+          <button type="button" class="modo-opcion" data-modo="ecommerce">
+            <b>Vender productos</b><span>Tu agente responde por tus productos, precios y fotos.</span>
+          </button>
+        </div>
+        <p class="pequeno" id="modoAltaAviso" role="status"></p>
+      </section>
+
       <ol class="act-pasos" id="actPasos">
         <li><button type="button" data-act="plan"><span class="act-numero">1</span><span class="act-pasos-txt"><b>Activa tu plan</b><small>Elige cuántos leads al mes</small></span></button></li>
         <li><button type="button" data-act="numero"><span class="act-numero">2</span><span class="act-pasos-txt"><b>Conecta tu WhatsApp</b><small>Con tu cuenta de Meta</small></span></button></li>
@@ -558,6 +607,7 @@
           <button type="button" class="paso" data-ir-paso="horario">Horario</button>
           <button type="button" class="paso" data-ir-paso="criterio">Afinación de criterio</button>
           <button type="button" class="paso" data-ir-paso="whatsapp">WhatsApp</button>
+          <button type="button" class="paso" data-ir-paso="modalidad">Modalidad</button>
         </nav>
         <div class="agente-config-cuerpo">
           <header class="paso-cab">
@@ -712,6 +762,28 @@
            `lr_agente_numeros`, que guarda el token del cliente y está cerrada entera a la sesión
            —ni un select—. El token no baja al navegador en ningún momento, y por eso aquí no se
            puede enseñar el número: solo si está conectado o no. -->
+      <section class="config-bloque" data-paso="modalidad" id="bloqueModalidad" hidden>
+        <h2>¿Qué quieres hacer con tu WhatsApp?</h2>
+        <p class="suave" id="modoActualTexto"></p>
+        <div class="modo-opciones" id="modoOpcionesConfig">
+          <button type="button" class="modo-opcion" data-modo="servicios">
+            <b>Agendar citas</b><span>Tu agente ofrece horarios y deja las citas en tu agenda.</span>
+          </button>
+          <button type="button" class="modo-opcion" data-modo="ecommerce">
+            <b>Vender productos</b><span>Tu agente responde por tus productos, precios y fotos.</span>
+          </button>
+        </div>
+        <p class="suave pequeno" id="modoSoloAdmin" hidden>Solo quien administra la cuenta puede cambiar esto.</p>
+        <div class="modo-confirma" id="modoConfirma" hidden>
+          <p id="modoConfirmaTexto"></p>
+          <div class="modo-confirma-botones">
+            <button type="button" class="boton" id="modoConfirmar">Sí, cambiar</button>
+            <button type="button" class="boton secundario" id="modoCancelar">No, dejarlo como está</button>
+          </div>
+        </div>
+        <p class="pequeno" id="modoAviso" role="status"></p>
+      </section>
+
       <section class="config-bloque" id="bloqueWhatsApp" data-paso="whatsapp" hidden>
         <h2>WhatsApp</h2>
         <div class="estado-wa">
@@ -791,6 +863,33 @@
          Dos cosas: quién entra y cambiar tu propia contraseña. Los correos salen de
          `lr_agente_mis_usuarios()`, que cruza auth.users por dentro de la base: esa tabla no se
          expone al navegador y no va a empezar a exponerse por una lista. -->
+    <div id="vistaProductos" class="vista vista-scroll" hidden>
+      <div class="config">
+        <section class="config-bloque">
+          <h2>Mis Productos</h2>
+          <p class="suave">Aquí vas a subir tus fotos y poner precio a lo que vendes. Todavía no está listo: lo estamos terminando.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="vistaResultados" class="vista vista-scroll" hidden>
+      <div class="config">
+        <section class="config-bloque">
+          <h2>Resultados de Venta</h2>
+          <p class="suave">Aquí verás qué productos preguntan tus clientes y cuánto vendes. Todavía no está listo: lo estamos terminando.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="vistaAnuncios" class="vista vista-scroll" hidden>
+      <div class="config">
+        <section class="config-bloque">
+          <h2>Anuncios</h2>
+          <p class="suave">Aquí verás cuánto gastas en publicidad y cuánto te devuelve. Todavía no está listo: lo estamos terminando.</p>
+        </section>
+      </div>
+    </div>
+
     <div id="vistaUsuarios" class="vista vista-scroll" hidden>
       <div class="config">
         <section class="config-bloque">
@@ -1000,6 +1099,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

@@ -99,6 +99,25 @@ export type Mensaje = {
   wa_message_id?: string | null;
 };
 
+// La modalidad del negocio: «servicios» (agenda citas) o «ecommerce» (vende productos). Se lee en
+// cada mensaje y nunca se guarda en el contexto de una conversación anterior: si el dueño cambia de
+// modalidad, el siguiente mensaje ya se atiende con la nueva. Si no se puede leer, se asume
+// «servicios», que es lo que hacían todas las cuentas antes de que existiera la columna.
+export type Modo = "servicios" | "ecommerce";
+export async function leerModo(cliente: Cliente): Promise<Modo> {
+  try {
+    const { data, error } = await db()
+      .from("lr_agente_tenants")
+      .select("modo_negocio")
+      .eq("id", cliente.tenantId)
+      .maybeSingle();
+    if (error) return "servicios";
+    return data?.modo_negocio === "ecommerce" ? "ecommerce" : "servicios";
+  } catch {
+    return "servicios";
+  }
+}
+
 export async function leerConfig(cliente: Cliente): Promise<Config> {
   const { data, error } = await db()
     .from("lr_suite_agenda_config")
