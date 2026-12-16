@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=42">
+<link rel="stylesheet" href="estilos.css?v=43">
 </head>
 <body>
 
@@ -894,14 +894,16 @@
           </div>
 
           <form id="formProd" class="prod-form" novalidate>
-            <div class="prod-adjuntas" id="prodAdjuntas"></div>
             <input type="file" id="prodArchivos" accept="image/jpeg,image/png,image/webp" multiple hidden>
-            <p class="pequeno suave" id="prodTopeFotos">Puedes mandar hasta 6 fotos por mensaje. Si tienes más, mándalas en otro mensaje, así no se mezclan.</p>
             <label class="solo-lectores" for="prodTexto">Tu mensaje</label>
-            <div class="prod-barra">
-              <button type="button" class="boton secundario prod-clip" id="prodSubir" aria-label="Subir fotos" title="Subir fotos">📷 Fotos</button>
-              <textarea id="prodTexto" rows="2" maxlength="1500" placeholder="Escribe aquí. Ej: Polo algodón azul, tallas M y L"></textarea>
-              <button type="submit" class="boton primario" id="prodEnviar">Enviar</button>
+            <div class="chat-caja">
+              <div class="prod-adjuntas" id="prodAdjuntas"></div>
+              <textarea id="prodTexto" rows="1" maxlength="1500" placeholder="Escribe aquí. Ej: Polo algodón azul, tallas M y L"></textarea>
+              <div class="chat-fila">
+                <button type="button" class="chat-redondo chat-mas" id="prodSubir" aria-label="Subir fotos" title="Subir fotos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button>
+                <span class="chat-ayuda" id="prodTopeFotos">Hasta 6 fotos por mensaje</span>
+                <button type="submit" class="chat-redondo chat-enviar" id="prodEnviar" aria-label="Enviar" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path></svg></button>
+              </div>
             </div>
           </form>
           <p class="pequeno" id="prodAviso" role="status"></p>
@@ -1034,8 +1036,13 @@
       <div id="negocioSugerencias" class="negocio-sugerencias"></div>
       <form id="negocioForm" class="negocio-form">
         <label class="solo-lectores" for="negocioTexto">Escribe lo que quieres saber o hacer</label>
-        <textarea id="negocioTexto" rows="2" maxlength="1500" placeholder="Escribe aquí. Por ejemplo: ¿cuánto vendí esta semana?"></textarea>
-        <button type="submit" class="boton primario" id="negocioEnviar">Enviar</button>
+        <div class="chat-caja">
+          <textarea id="negocioTexto" rows="1" maxlength="1500" placeholder="¿Qué quieres saber o hacer hoy?"></textarea>
+          <div class="chat-fila">
+            <span class="chat-ayuda">Enter envía · Mayús+Enter baja de línea</span>
+            <button type="submit" class="chat-redondo chat-enviar" id="negocioEnviar" aria-label="Enviar" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path></svg></button>
+          </div>
+        </div>
       </form>
       <p id="negocioAviso" class="suave negocio-aviso" role="status"></p>
     </div>
@@ -1290,6 +1297,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

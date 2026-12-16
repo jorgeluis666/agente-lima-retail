@@ -240,7 +240,8 @@ test('la pantalla es legible para quien no es técnico: 18 px y botones de 48 px
   const bloque = css.slice(css.indexOf('.negocio-msg {'), css.indexOf('.negocio-sugerencias {'));
   assert.match(bloque, /font-size: 18px/);
   assert.match(css, /\.negocio-sugerencias \.boton \{ min-height: 48px/);
-  assert.match(css, /\.negocio-form \.boton \{ min-height: 52px/);
+  assert.match(css, /\.chat-redondo \{ width: 48px; height: 48px/);
+  assert.match(css, /\.chat-caja textarea \{[^}]*font-size: 18px/);
 });
 
 test('el panel manda un identificador por intento y solo el texto: nada que aplique cambios', () => {

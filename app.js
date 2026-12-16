@@ -1990,11 +1990,24 @@
     a.textContent = texto || "";
   }
 
-  function burbuja(rol, texto) {
-    const b = nodo("div", "prod-burbuja " + rol);
-    b.append(nodo("b", null, rol === "yo" ? "Tú" : "Asistente"), nodo("p", null, texto));
+  // Como en Claude: el asistente habla sin caja y lo tuyo va en una burbuja suave. El nombre de quien
+  // habla se queda solo para lectores de pantalla.
+  function burbuja(rol, texto, extra) {
+    const b = nodo("div", "prod-burbuja " + rol + (extra ? " " + extra : ""));
+    b.append(nodo("span", "solo-lectores", rol === "yo" ? "Tú: " : "Asistente: "), nodo("p", null, texto));
     $("prodHilo").append(b);
     $("prodHilo").scrollTop = $("prodHilo").scrollHeight;
+    return b;
+  }
+
+  // La caja de escribir crece con el texto (hasta un tope) y el botón de enviar solo se enciende
+  // cuando hay algo que enviar.
+  function autoalto(ta) {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 200) + "px";
+  }
+  function refrescarEnvioProd() {
+    $("prodEnviar").disabled = prodOcupado || (!$("prodTexto").value.trim() && !prodAdjuntas.length);
   }
 
   // Lo que dice el asistente antes de que el dueño escriba nada. Es texto fijo, no una llamada al
@@ -2055,8 +2068,9 @@
       return c;
     }));
     $("prodTopeFotos").textContent = prodAdjuntas.length
-      ? prodAdjuntas.length + " de " + MAX_FOTOS_TURNO + " fotos en este mensaje. Si tienes más, mándalas en otro mensaje."
-      : "Puedes mandar hasta " + MAX_FOTOS_TURNO + " fotos por mensaje. Si tienes más, mándalas en otro mensaje, así no se mezclan.";
+      ? prodAdjuntas.length + " de " + MAX_FOTOS_TURNO + " fotos. Si tienes más, en otro mensaje."
+      : "Hasta " + MAX_FOTOS_TURNO + " fotos por mensaje";
+    refrescarEnvioProd();
   }
 
   // Se achica la foto antes de subirla: 1600 px de lado alcanzan para que el asistente la vea bien, y
@@ -2110,7 +2124,10 @@
     if (!texto && !prodAdjuntas.length) { avisoProd("Escribe algo o sube una foto.", true); return; }
     prodOcupado = true;
     $("prodEnviar").disabled = true;
-    avisoProd("El asistente está pensando…");
+    avisoProd("");
+    // Se ve enseguida lo que escribiste y que el asistente está pensando; si falla, se quita.
+    const mio = texto ? burbuja("yo", texto) : null;
+    const pensando = burbuja("asistente", "Pensando", "pensando");
     // La clave se queda hasta que el mensaje sale bien: si falla la red y se vuelve a enviar, es la
     // misma operación y no se cobra dos veces.
     prodOp = prodOp || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -2120,15 +2137,18 @@
       prodOp = null;
       prodAdjuntas = [];
       $("prodTexto").value = "";
+      autoalto($("prodTexto"));
       avisoProd("");
       prodAcabaDeGuardar = false;
       await pintarBorrador();
       await pintarAdjuntas();
     } catch (err) {
+      pensando.remove();
+      if (mio) mio.remove();
       avisoProd(mensajeDeError(err) + (err.motivo ? "" : " Tu mensaje sigue escrito: vuelve a enviarlo."), true);
     } finally {
       prodOcupado = false;
-      $("prodEnviar").disabled = false;
+      refrescarEnvioProd();
     }
   }
 
@@ -2278,6 +2298,7 @@
   $("prodSubir").addEventListener("click", () => $("prodArchivos").click());
   $("prodArchivos").addEventListener("change", (ev) => { if (ev.target.files.length) subirFotos(ev.target.files); });
   $("formProd").addEventListener("submit", enviarProd);
+  $("prodTexto").addEventListener("input", () => { autoalto($("prodTexto")); refrescarEnvioProd(); });
   // Enter envía y Mayús+Enter baja de línea, como en cualquier chat.
   $("prodTexto").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $("formProd").requestSubmit(); }
@@ -2939,6 +2960,16 @@
     }
   }
 
+  function autoaltoNegocio() {
+    const ta = $("negocioTexto");
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 200) + "px";
+  }
+  function refrescarEnvioNegocio() {
+    $("negocioEnviar").disabled = negocio.enviando || !$("negocioTexto").value.trim();
+  }
+  $("negocioTexto").addEventListener("input", () => { autoaltoNegocio(); refrescarEnvioNegocio(); });
+
   async function enviarNegocio(texto) {
     texto = String(texto || "").trim();
     if (!texto || negocio.enviando) return;
@@ -2949,13 +2980,14 @@
     // intento y el servidor devuelve lo ya contestado, sin cobrar otra vez.
     if (!negocio.op || negocio.opTexto !== texto) { negocio.op = crypto.randomUUID(); negocio.opTexto = texto; }
     const mia = negocioBurbuja("usuario", texto);
-    const pensando = negocioBurbuja("asistente", "Un momento…", "pensando");
+    const pensando = negocioBurbuja("asistente", "Pensando", "pensando");
     try {
       const r = await llamarNegocio({accion: "mensaje", texto, op_id: negocio.op});
       pensando.remove();
       negocioBurbuja("asistente", r.texto);
       negocio.op = null;
       $("negocioTexto").value = "";
+      autoaltoNegocio();
       pintarSugerenciasNegocio([]);
       // Si confirmó una venta o una oferta, las otras pantallas tienen que volver a mirar.
       cargados.delete("resultados");
@@ -2967,7 +2999,7 @@
       negocioAviso(e.message + " Tu mensaje sigue aquí: puedes enviarlo otra vez.", true);
     } finally {
       negocio.enviando = false;
-      $("negocioEnviar").disabled = false;
+      refrescarEnvioNegocio();
       $("negocioTexto").focus();
     }
   }
