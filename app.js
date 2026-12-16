@@ -2050,6 +2050,8 @@
     pintarSugerenciasProd();
     await pintarFilaBorrador();
     await pintarVistaPrevia();
+    // La tarjeta cambia de alto al aparecer el avance: se vuelve al último mensaje.
+    hilo.scrollTop = hilo.scrollHeight;
   }
 
   // «Vista previa en tiempo real»: lo que la ficha lleva reunido, aunque todavía no se pueda guardar.

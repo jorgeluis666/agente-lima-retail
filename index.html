@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=46">
+<link rel="stylesheet" href="estilos.css?v=47">
 </head>
 <body>
 
@@ -872,7 +872,7 @@
          expone al navegador y no va a empezar a exponerse por una lista. -->
     <div id="vistaProductos" class="vista vista-scroll prod" hidden>
       <header class="prod-cab">
-        <h1 class="prod-titulo">Mis Productos</h1>
+        <h1 class="solo-lectores">Mis Productos</h1>
         <label class="solo-lectores" for="prodBuscar">Buscar productos</label>
         <input type="search" id="prodBuscar" class="prod-buscar" placeholder="Buscar productos…" autocomplete="off" maxlength="60">
         <button type="button" class="boton primario" id="prodNuevo">+ Agregar producto</button>
@@ -891,7 +891,6 @@
         <div class="prod-arriba">
           <section class="prod-chat" aria-label="Asistente de carga">
             <h2>Asistente de Carga · Cuéntame qué vendes</h2>
-            <p class="suave">Conversemos: yo te voy preguntando lo que falta para que tu agente pueda vender cada producto.</p>
             <div class="prod-progreso" id="prodProgreso" hidden>
               <p class="prod-progreso-texto" id="prodProgresoTexto"></p>
               <div class="prod-barra" id="prodBarra" role="progressbar" aria-label="Completitud del producto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prodBarraRelleno"></span></div>
@@ -1353,6 +1352,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>

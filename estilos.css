@@ -924,12 +924,17 @@ a { color: var(--azul); }
 .prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
 .prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-.prod-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 16px 0; }
-.prod-titulo { flex: 1 1 auto; margin: 0; font-size: 1.75rem; }
+.prod-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 0; }
 .prod-buscar { flex: 0 1 280px; min-height: 48px; font: inherit; padding: 8px 14px; border: 2px solid var(--borde); border-radius: 12px; background: #fff; }
 .prod-confirma-nuevo { margin: 12px 16px 0; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
-.prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
+   (título, avance y caja de escribir son de alto fijo). */
+.prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.prod-arriba .prod-chat { display: flex; flex-direction: column; height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 520px; padding: 14px 18px; }
+.prod-arriba .prod-chat h2 { font-size: 1.125rem; margin: 0 0 4px; }
+.prod-arriba .prod-hilo { flex: 1 1 auto; min-height: 0; max-height: none; margin: 8px 0; }
+.prod-arriba .prod-form { flex: 0 0 auto; }
 .prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; position: sticky; top: 12px; }
 .prod-prev { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; margin: 10px 0; }
 .prod-prev-foto .prod-foto { width: 96px; height: 96px; }
@@ -937,8 +942,8 @@ a { color: var(--azul); }
 .prod-prev-nombre { font-weight: 700; font-size: 1.1875rem; margin: 0 0 4px; }
 .prod-prev-precio { font-weight: 700; margin: 0 0 6px; }
 .prod-prev-datos p { margin: 4px 0; }
-.prod-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
-.prod-chip { padding: 4px 12px; border: 2px solid var(--borde); border-radius: 999px; font-size: .95rem; color: var(--suave); background: #fff; }
+.prod-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
+.prod-chip { padding: 2px 10px; border: 2px solid var(--borde); border-radius: 999px; font-size: .875rem; color: var(--suave); background: #fff; }
 .prod-chip.hecho { color: #166534; border-color: #166534; background: #f0fdf4; font-weight: 700; }
 .prod-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .prod-filtro { min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 999px; cursor: pointer; }
@@ -963,9 +968,9 @@ a { color: var(--azul); }
 .prod-adjunta { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .prod-quitar { min-height: 44px; min-width: 44px; font: inherit; background: #fff; border: 2px solid var(--borde); border-radius: 10px; cursor: pointer; }
 .prod-foto-mini { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: #e5e7eb; }
-.prod-progreso { margin: 12px 0 4px; }
-.prod-progreso-texto { margin: 0 0 6px; font-weight: 700; }
-.prod-barra { height: 12px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+.prod-progreso { margin: 4px 0 0; }
+.prod-progreso-texto { margin: 0 0 4px; font-weight: 700; font-size: 1rem; }
+.prod-barra { height: 10px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
 .prod-barra span { display: block; height: 100%; width: 0; background: var(--azul, #2563eb); transition: width .3s ease; }
 .prod-tabla-caja { margin-top: 12px; overflow-x: auto; }
 .prod-tabla { width: 100%; border-collapse: collapse; font-size: 1rem; }
@@ -987,6 +992,8 @@ a { color: var(--azul); }
   .prod-pestanas { display: flex; }
   .prod-layout { grid-template-columns: 1fr; }
   .prod-arriba { grid-template-columns: 1fr; }
+  .prod-arriba .prod-chat { height: auto; min-height: 0; }
+  .prod-arriba .prod-hilo { max-height: 60vh; min-height: 260px; }
   .prod-vista { position: static; }
   .prod-layout[data-pestana="chat"] .prod-lista { display: none; }
   .prod-layout[data-pestana="lista"] .prod-arriba { display: none; }
