@@ -30,14 +30,18 @@
      A partir de aquí: estas ocho medidas mandan, y lo que las aplica es el bloque del final del
      archivo. Para cambiar el tamaño de todos los títulos, o el ancho de todas las pantallas, se
      toca aquí y en ningún otro sitio. */
-  --titulo: 28px;          /* los H1 de cabecera: «Resultados de Venta», «Anuncios», «Bandeja…» */
-  --subtitulo: 20px;       /* los H2 dentro de las tarjetas */
-  --texto: 16px;           /* el párrafo normal */
-  --texto-pequeno: 14px;   /* la letra chica: notas al pie, avisos, ayudas de campo */
+  /* La escala del contenido va atada a la de la barra lateral, que trabaja en 14 px el nombre del
+     módulo y 11,5 la línea de debajo. Con el contenido un punto por encima, el lado derecho pesaba
+     más que el izquierdo y la pantalla se veía descompensada. */
+  --titulo: 26px;          /* los H1 de cabecera: «Resultados de Venta», «Anuncios», «Bandeja…» */
+  --subtitulo: 18px;       /* los H2 dentro de las tarjetas */
+  --texto: 15px;           /* el párrafo normal */
+  --texto-pequeno: 13px;   /* la letra chica: notas al pie, avisos, ayudas de campo */
   --texto-alto: 1.55;      /* el interlineado de los dos */
-  --boton-alto: 44px;      /* 44 y no 40: es el mínimo que se acierta con el dedo en el celular */
-  --boton-texto: 15px;
-  --subtitulo-chico: 17px;   /* los H3: los apartados dentro de una tarjeta */
+  --cifra: 26px;           /* el número grande de una tarjeta de métrica */
+  --boton-alto: 40px;      /* en el escritorio se apunta con el ratón; con el dedo, más abajo */
+  --boton-texto: 14px;
+  --subtitulo-chico: 16px;   /* los H3: los apartados dentro de una tarjeta */
   --ancho-contenido: 1280px; /* el tope del área de contenido, igual en todos los módulos */
   --ancho-lectura: 820px;    /* la excepción escrita: una columna de chat a 1280 px no se lee */
   --pad-contenido: 24px;     /* el mismo margen interior que la cabecera, para que las dos cuadren */
@@ -676,7 +680,7 @@ a { color: var(--azul); }
 /* La métrica de la Suite: la etiqueta en mayúsculas, la cifra grande y con cifras de ancho fijo. */
 .admin-kpi { min-height: 126px; padding: 18px; }
 .admin-kpi-nombre { font-size: 13px; font-weight: 500; text-transform: uppercase; }
-.admin-kpi-cifra { margin: 18px 0 0; font-size: 24px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.admin-kpi-cifra { margin: 18px 0 0; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .admin-kpi-pie { margin-top: 9px; }
 .admin-kpis { gap: 16px; }
 .admin-insignia { border-radius: 6px; padding: 5px 8px; font-weight: 500; }
@@ -1084,7 +1088,7 @@ a { color: var(--azul); }
 .res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
 .res-tarjeta { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
 .res-etiqueta { font-weight: 600; }
-.res-cifra { font-size: 2rem; line-height: 1.1; }
+.res-cifra { line-height: 1.1; }
 .res-nota { color: var(--suave); font-size: var(--texto-pequeno); }
 .res-n { color: var(--suave); font-weight: 500; }
 .res-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -1315,3 +1319,14 @@ a { color: var(--azul); }
 /* La frase que explica una tarjeta va justo debajo de su H2. Unos módulos la escribían con la
    letra chica y otros con la normal; es el mismo renglón y se lee igual en todos. */
 #app .config-bloque > h2 + p, #app .paso-cab p { font-size: var(--texto); }
+
+/* La cifra grande de una tarjeta de métrica: la de «Pedidos confirmados» y la de los KPI del Super
+   Admin eran 32 y 24 px. Es el mismo elemento en dos pantallas, así que es una sola medida. */
+.res-cifra, .admin-kpi-cifra { font-size: var(--cifra); }
+
+/* El botón mide 40 px donde se apunta con un ratón y 44 donde se apunta con el dedo: 44 es el
+   mínimo que se acierta, y 40 es lo que no desentona al lado de una barra lateral de 14 px.
+   `pointer: coarse` es el dedo —teléfono y tableta—, mire como mire el ancho de la ventana. */
+@media (pointer: coarse) {
+  :root { --boton-alto: 44px; }
+}
