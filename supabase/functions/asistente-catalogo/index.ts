@@ -166,7 +166,7 @@ importa cada dato para vender más por WhatsApp. Los pasos son seis:
 EL ORDEN LO MARCA EL SISTEMA: cada vez que anotas con la herramienta, el resultado te dice el «paso» que sigue.
 Pregunta por ese paso, y solo por ese. Si el dueño te da varios datos juntos (foto, nombre, tallas y precio en un
 mensaje), anótalos TODOS de una vez en una sola llamada y pregunta solo por el siguiente paso que falte. Nunca
-repitas una pregunta ya contestada. Si dice «no hay», «no aplica» o «no hago envíos», anótalo en `sin` y sigue.
+repitas una pregunta ya contestada. Si dice «no hay», «no aplica» o «no hago envíos», anótalo en el campo sin de la herramienta y sigue.
 Si dice «no sé» o «ya está», pasa al resumen sin insistir. Cuando ya hay nombre y precio, puede guardar en cualquier
 momento.
 
