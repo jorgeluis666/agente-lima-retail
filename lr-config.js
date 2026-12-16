@@ -29,6 +29,10 @@ window.LR_AGENTE_CONFIG = {
     mensaje: "Hola, necesito ayuda con el Agente Lima Retail.",
   },
 
+  // El número administrativo de Lima Retail («Mi negocio» por WhatsApp), con código de país y sin «+».
+  // Mientras esté vacío el panel dice que todavía no está disponible.
+  negocioWhatsapp: "",
+
   meta: {
     appId: "3806828459457916",
     configId: "1912109973553271",
