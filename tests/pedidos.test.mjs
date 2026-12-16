@@ -156,8 +156,10 @@ test('pantalla: las cuatro tarjetas, los tres periodos y el ranking', () => {
 test('pantalla: el estado de cada cosa va con texto y los botones son grandes', () => {
   assert.match(html, /Marcar venta/);
   assert.match(html, /Revisar y confirmar|Confirmar venta/);
-  assert.match(css, /\.res \.boton \{ min-height: 48px; font-size: 18px; \}/);
-  assert.match(css, /\.res \{ font-size: 18px; \}/);
+  // El tamaño ya no lo decide este módulo. Lo que se vigila aquí es que no se lo vuelva a
+  // poner: las medidas del panel viven en :root y se reparten en el bloque del final.
+  assert.doesNotMatch(css, /\.res \{ font-size/);
+  assert.doesNotMatch(css, /\.res \.boton \{/);
 });
 
 test('pantalla: confirmar pide cómo pagó, el descuento no pasa de la venta y no se manda el total', () => {
@@ -182,8 +184,12 @@ test('pantalla: anular pide motivo y quien no administra no ve los botones', () 
 test('pantalla: contador de pedidos pendientes en el menú y caché subida a 39', () => {
   assert.match(html, /id="resContador"/);
   assert.match(app, /contarPendientes/);
-  assert.match(html, /estilos\.css\?v=57/);
-  assert.match(html, /app\.js\?v=57/);
+  // El número sube en cada despliegue que toque app.js o estilos.css; lo que no puede pasar es
+  // que suba en uno y no en el otro, ni que se quede atrás.
+  const vCss = Number(html.match(/estilos\.css\?v=(\d+)/)[1]);
+  const vApp = Number(html.match(/app\.js\?v=(\d+)/)[1]);
+  assert.equal(vCss, vApp);
+  assert.ok(vCss >= 58, "el ?v= se quedó en " + vCss);
 });
 
 test('el bloque de pedidos no escribe HTML a mano', () => {

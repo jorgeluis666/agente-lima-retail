@@ -21,6 +21,26 @@
   --rojo: #dc2626;
   --radio: 8px;
   --sombra: 0 18px 60px rgba(15, 23, 42, .04);
+
+  /* ── Las medidas del panel, en un solo sitio ──────────────────────────────
+     Cada módulo se fue haciendo su propia versión de lo mismo y el panel acabó con tres anchos de
+     contenido (880, 1137 y todo el ancho), cuatro tamaños de párrafo (13, 14, 15 y 18) y botones de
+     37, 40 y 48 px de alto. Un cliente que pasa de «Resultados de Venta» a «Anuncios» no debería
+     notar que cambia de producto.
+     A partir de aquí: estas ocho medidas mandan, y lo que las aplica es el bloque del final del
+     archivo. Para cambiar el tamaño de todos los títulos, o el ancho de todas las pantallas, se
+     toca aquí y en ningún otro sitio. */
+  --titulo: 28px;          /* los H1 de cabecera: «Resultados de Venta», «Anuncios», «Bandeja…» */
+  --subtitulo: 20px;       /* los H2 dentro de las tarjetas */
+  --texto: 16px;           /* el párrafo normal */
+  --texto-pequeno: 14px;   /* la letra chica: notas al pie, avisos, ayudas de campo */
+  --texto-alto: 1.55;      /* el interlineado de los dos */
+  --boton-alto: 44px;      /* 44 y no 40: es el mínimo que se acierta con el dedo en el celular */
+  --boton-texto: 15px;
+  --subtitulo-chico: 17px;   /* los H3: los apartados dentro de una tarjeta */
+  --ancho-contenido: 1280px; /* el tope del área de contenido, igual en todos los módulos */
+  --ancho-lectura: 820px;    /* la excepción escrita: una columna de chat a 1280 px no se lee */
+  --pad-contenido: 24px;     /* el mismo margen interior que la cabecera, para que las dos cuadren */
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +60,7 @@ h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
 a { color: var(--azul); }
 
 .suave { color: var(--suave); }
-.pequeno { font-size: 13px; }
+.pequeno { font-size: var(--texto-pequeno); }
 [hidden] { display: none !important; }
 
 /* ── Marca ──────────────────────────────────────────────────────────────── */
@@ -79,7 +99,7 @@ a { color: var(--azul); }
    entender el producto. */
 .act-paso[data-estado="espera"] { opacity: .55; }
 .act-cabecera { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
-.act-cabecera h2 { margin: 0 0 3px; font-size: 16px; font-weight: 650; }
+.act-cabecera h2 { margin: 0 0 3px; }
 .act-cabecera p { margin: 0; }
 .act-numero {
   flex: none;
@@ -99,7 +119,7 @@ a { color: var(--azul); }
 .plan-nombre { font-weight: 650; }
 .plan-precio { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 .plan-precio small { font-size: 12px; font-weight: 500; color: var(--suave); letter-spacing: 0; }
-.plan-topes { margin: 0; padding-left: 16px; font-size: 13px; color: var(--suave); }
+.plan-topes { margin: 0; padding-left: 16px; font-size: var(--texto-pequeno); color: var(--suave); }
 .plan-topes li { margin-bottom: 2px; }
 .plan button { margin-top: auto; }
 
@@ -227,13 +247,11 @@ a { color: var(--azul); }
 .boton {
   appearance: none; font: inherit; cursor: pointer;
   background: #fff; color: var(--tinta);
-  border: 1px solid var(--borde); border-radius: 8px; padding: 8px 14px;
+  border: 1px solid var(--borde); border-radius: 8px;
 }
 .boton:hover { border-color: #cfd8e5; }
 .boton.primario { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 550; }
 .boton.primario:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); }
-.boton.ancho { width: 100%; padding: 10px; }
-.boton.pequeno { padding: 5px 10px; font-size: 13px; }
 .boton[disabled] { opacity: .55; cursor: default; }
 /* Un botón azul translúcido sigue pareciendo pulsable, y el que lo pulsa cree que la app no
    responde. Deshabilitado se ve gris, sin medias tintas. */
@@ -441,11 +459,11 @@ a { color: var(--azul); }
 .vista-scroll { overflow-y: auto; }
 
 /* ── La configuración ──────────────────────────────────────────────────── */
-.config { padding: 20px 22px 32px; max-width: 880px; display: flex; flex-direction: column; gap: 18px; }
+.config { display: flex; flex-direction: column; gap: 18px; }
 .config-bloque {
   padding: 18px 20px; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
 }
-.config-bloque h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.config-bloque h2 { margin: 0 0 4px; }
 .config-bloque > p { margin: 0 0 14px; }
 
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -489,7 +507,7 @@ a { color: var(--azul); }
 .criterio textarea { background: #fff; }
 /* Abajo, no arriba: arriba se alinearía con la etiqueta y no con el cuadro que borra. */
 .criterio > button { align-self: end; }
-.criterios-vacio { color: var(--suave); font-size: 13px; }
+.criterios-vacio { color: var(--suave); font-size: var(--texto-pequeno); }
 
 .config-pie {
   display: flex; align-items: center; gap: 12px;
@@ -527,7 +545,7 @@ a { color: var(--azul); }
 /* ── Super Admin ────────────────────────────────────────────────────────────
    La misma tarjeta blanca de borde fino del resto del panel; lo único nuevo es que aquí hay más
    columnas que en cualquier otra vista, así que la lista es una rejilla y no un apilado. */
-.admin { padding: 20px 22px 32px; display: flex; flex-direction: column; gap: 16px; }
+.admin { display: flex; flex-direction: column; gap: 16px; }
 .admin-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .admin-kpi { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px 16px; box-shadow: var(--sombra); }
 .admin-kpi-nombre { font-size: 12px; color: var(--suave); }
@@ -623,27 +641,23 @@ a { color: var(--azul); }
 /* La franja del plan comparte línea con el título: una fila menos, y más alto para lo que se lee. */
 .superior .medidor { flex: 1 1 480px; min-width: 0; position: static; border: 0; background: transparent; padding: 0; gap: 18px; }
 @media (max-width: 860px) { .superior .medidor { flex-basis: 100%; } }
-.superior h1 { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
+.superior h1 { margin: 0; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
 .superior p { margin: 8px 0 0; }
 
 .boton {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 500;
+  border-radius: 8px; font-weight: 500;
   transition: background .18s ease, border-color .18s ease, color .18s ease;
 }
 .boton:hover { border-color: var(--azul-linea); background: var(--azul-suave); color: var(--azul-oscuro); }
 .boton.primario { font-weight: 500; }
 .boton.primario:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); color: #fff; }
-.boton.ancho { height: 44px; width: 100%; }
-.boton.pequeno { height: 34px; padding: 0 12px; font-size: 13px; }
 .boton.peligro:hover { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .boton.primario[disabled]:hover { background: #94a3b8; border-color: #94a3b8; color: #fff; }
 
-.config { padding: 24px; }
 .config-bloque, .tarjeta, .act-paso, .admin-kpi, .admin-fila {
   border-color: var(--borde); border-radius: 8px; box-shadow: var(--sombra);
 }
-.config-bloque h2 { font-size: 20px; font-weight: 600; letter-spacing: 0; }
 .usuario { border-radius: 8px; background: var(--fondo); }
 
 /* Los campos que se quedaban con el aspecto del navegador: la contraseña, el buscador, el correo. */
@@ -668,7 +682,6 @@ a { color: var(--azul); }
 .admin-insignia { border-radius: 6px; padding: 5px 8px; font-weight: 500; }
 .chip { border-radius: 8px; padding: 6px 12px; font-weight: 500; }
 .chip.activa { background: var(--azul-suave); border-color: var(--azul-linea); color: var(--azul-oscuro); }
-.admin { padding: 24px; gap: 16px; }
 .admin-fila { border-radius: 8px; padding: 14px 18px; }
 
 /* ── La zona de Configuración de «Mejora tu Agente» ──────────────────────────
@@ -676,8 +689,8 @@ a { color: var(--azul); }
    derecha. Es el orden de la ficha de un agente en la Suite: la etiqueta «CONFIGURACIÓN» en
    mayúsculas pequeñas, cada paso como texto plano y el activo en azul claro. */
 .agente-config {
-  display: grid; grid-template-columns: 224px minmax(0, 880px); gap: 20px;
-  padding: 24px; align-items: start;
+  display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 20px;
+  align-items: start;
 }
 .paso-nav {
   position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px;
@@ -695,7 +708,7 @@ a { color: var(--azul); }
 .paso:hover { background: var(--fondo); color: var(--tinta); }
 .paso.activo { background: var(--azul-suave); color: var(--azul-oscuro); font-weight: 500; }
 .paso:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
-.paso-cab h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0; }
+.paso-cab h2 { margin: 0; }
 .paso-cab p { margin: 4px 0 16px; font-size: 14px; color: var(--suave); }
 .agente-config-cuerpo .config { padding: 0; max-width: none; }
 
@@ -707,7 +720,7 @@ a { color: var(--azul); }
 #vistaMejora .config label small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; }
 
 @media (max-width: 860px) {
-  .agente-config { grid-template-columns: 1fr; padding: 16px; }
+  .agente-config { grid-template-columns: 1fr; }
   .paso-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .paso-nav-titulo { width: 100%; }
   .paso { width: auto; }
@@ -738,7 +751,7 @@ a { color: var(--azul); }
 .asist-cuenta { margin: 8px 0 14px; }
 .asist-pantalla { display: flex; flex-direction: column; gap: 12px; min-height: 220px; }
 .asist-pantalla[hidden] { display: none; }
-.asist-pantalla h3 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0; }
+.asist-pantalla h3 { margin: 0; }
 .asist-pantalla label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--tinta); }
 .asist-pantalla label small { font-weight: 400; }
 .asist-pantalla input:not([type="checkbox"]), .asist-pantalla textarea { width: 100%; box-sizing: border-box; }
@@ -791,10 +804,8 @@ a { color: var(--azul); }
 .planes { gap: 10px; margin-bottom: 8px; }
 .plan { padding: 12px; gap: 6px; }
 .plan-precio { font-size: 22px; }
-.act-paso .plan .boton { height: 36px; }
 .asist { max-width: none; }
 .asist-pantalla { min-height: 0; gap: 8px; }
-.asist-pantalla h3 { font-size: 16px; }
 .asist-cuenta { margin: 6px 0 10px; }
 .asist-nav { margin-top: 12px; }
 .asist-fila-4 { grid-template-columns: repeat(4, 1fr); }
@@ -815,7 +826,6 @@ a { color: var(--azul); }
 .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: middle; flex: none; }
 .punto.verde { background: #16a34a; }
 .punto.amarillo { background: #f59e0b; }
-.boton.grande { padding: 12px 20px; font-size: 1rem; font-weight: 600; min-height: 46px; }
 
 /* ── Planes en dos bloques y ciclos de pago ─────────────────────────────── */
 .bloque-costo { margin: 12px 0; }
@@ -824,12 +834,12 @@ a { color: var(--azul); }
 .ciclos .chip { font-size: 14px; padding: 8px 14px; }
 .plan-ahorro { font-size: 12px; color: var(--verde); font-weight: 550; }
 .bloque-meta { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; background: #fafbfc; }
-.bloque-meta p { margin: 4px 0; font-size: 14px; }
+.bloque-meta p { margin: 4px 0; font-size: var(--texto-pequeno); }
 .meta-gratis b { color: var(--verde); }
 
 /* Las promesas bajo las tarjetas de plan: garantía y «todo incluido». */
 .promesas { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
-.promesas li { font-size: 14px; padding: 9px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; color: var(--tinta); }
+.promesas li { font-size: var(--texto-pequeno); padding: 9px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; color: var(--tinta); }
 .promesas b { color: var(--verde); }
 
 /* Los campos de los cupones: el mismo aspecto que los de «Mejora tu Agente». */
@@ -847,7 +857,7 @@ a { color: var(--azul); }
 .cupon label { display: block; font-size: 14px; font-weight: 550; color: var(--tinta); }
 .cupon-fila { display: flex; gap: 8px; align-items: flex-start; }
 .cupon-fila input { flex: 1 1 auto; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
-.cupon-fila .boton { flex: 0 0 auto; min-height: 40px; }
+.cupon-fila .boton { flex: 0 0 auto; }
 .cupon p { margin: 8px 0 0; }
 
 /* Cupones en el Super Admin: una tarjeta con el formulario y, debajo, la lista. */
@@ -860,7 +870,7 @@ a { color: var(--azul); }
 }
 .admin-cupon-form input::placeholder { text-transform: none; letter-spacing: 0; }
 .admin-cupon-form .ancho { grid-column: 1 / -1; }
-.admin-cupon-form .boton { grid-column: 1 / -1; justify-self: start; min-height: 40px; padding: 0 22px; }
+.admin-cupon-form .boton { grid-column: 1 / -1; justify-self: start; }
 .admin-cupones #cuponAdmAviso { margin: 12px 0 0; }
 .admin-cupones .admin-lista { margin-top: 14px; display: grid; gap: 10px; }
 .admin-cupon { border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; background: #f8fafc; justify-items: start; }
@@ -874,7 +884,7 @@ a { color: var(--azul); }
 .admin-conectar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .admin-conectar label { display: block; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
 .admin-conectar label.ancho, .admin-conectar .boton { grid-column: 1 / -1; }
-.admin-conectar .boton { justify-self: start; min-height: 40px; padding: 0 22px; }
+.admin-conectar .boton { justify-self: start; }
 .admin-conectar input {
   display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 14px; text-transform: none; letter-spacing: 0;
   padding: 8px 10px; min-height: 40px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--tinta);
@@ -892,7 +902,7 @@ a { color: var(--azul); }
   padding: 20px;
   margin-bottom: 16px;
 }
-.modo-alta h2 { font-size: 1.25rem; margin: 0 0 12px; }
+.modo-alta h2 { margin: 0 0 12px; }
 .modo-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modo-opcion {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
@@ -912,7 +922,6 @@ a { color: var(--azul); }
   background: #fffbeb; border: 2px solid #f59e0b; border-radius: 14px;
 }
 .modo-confirma-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
-.modo-confirma-botones .boton { min-height: 48px; font-size: 1.0625rem; }
 @media (max-width: 720px) {
   .modo-opciones { grid-template-columns: 1fr; }
 }
@@ -921,9 +930,7 @@ a { color: var(--azul); }
    Para dueños que no viven en pantallas: texto de 18 px, botones de al menos 48 px, el estado
    escrito en palabras, y en el celular una sola columna con dos pestañas (el borrador no se pierde
    al cambiar de una a otra porque vive en el servidor). */
-.prod { font-size: 1.125rem; }
-.prod .boton { min-height: 48px; font-size: 1.0625rem; padding: 10px 18px; }
-.prod h2 { font-size: 1.375rem; margin: 0 0 6px; }
+.prod h2 { margin: 0 0 6px; }
 .prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
 .prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
@@ -959,19 +966,16 @@ a { color: var(--azul); }
 .prod-campo.ancho { grid-column: 1 / -1; }
 .prod-campo input { min-height: 48px; font: inherit; font-weight: 400; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 10px; }
 .prod-cola-form .prod-botones { grid-column: 1 / -1; }
-.prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
+.prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 /* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
    (título, avance y caja de escribir son de alto fijo). */
 .prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; align-items: stretch;
   height: var(--prod-alto, calc(100dvh - 130px)); min-height: 480px; }
 .prod-arriba .prod-chat { display: flex; flex-direction: column; height: auto; min-height: 0; padding: 14px 18px; }
-.prod-arriba .prod-chat h2 { font-size: 1rem; margin: 0 0 4px; }
+.prod-arriba .prod-chat h2 { margin: 0 0 4px; }
 /* El asistente, 2 px más chico: más líneas a la vista sin gastar pantalla. */
-.prod-chat .prod-burbuja { font-size: 1rem; }
 .prod-chat .prod-progreso-texto { font-size: .875rem; }
 .prod-chat .prod-chip { font-size: .75rem; }
-.prod-chat .boton { font-size: .9375rem; min-height: 44px; padding: 8px 14px; }
-.prod-chat .chat-caja textarea { font-size: 16px; }
 .prod-chat .chat-ayuda { font-size: 12px; }
 .prod-arriba .prod-hilo { flex: 1 1 auto; min-height: 0; max-height: none; margin: 8px 0; }
 .prod-arriba .prod-form { flex: 0 0 auto; }
@@ -994,7 +998,7 @@ a { color: var(--azul); }
 .prod-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .prod-sugerencias .boton { border-radius: 999px; }
 .prod-adjuntas:empty { display: none; }
-.prod-burbuja { padding: 4px 2px; line-height: 1.6; font-size: 1.125rem; }
+.prod-burbuja { padding: 4px 2px; }
 .prod-burbuja p { margin: 4px 0 0; white-space: pre-wrap; }
 .prod-burbuja.yo { background: #f1f2f4; align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; }
 .prod-burbuja.asistente { max-width: 100%; }
@@ -1049,16 +1053,14 @@ a { color: var(--azul); }
 /* ── Anuncios ─────────────────────────────────────────────────────────────────
    Mismo criterio que Resultados de Venta: letra de 18 px, botones de 48 px y el veredicto siempre
    escrito en palabras (no solo con color). */
-.anu { font-size: 18px; }
-.anu .boton { min-height: 48px; font-size: 18px; }
-.anu h3 { font-size: 1.25rem; margin: 22px 0 10px; }
+.anu h3 { margin: 22px 0 10px; }
 .anu-cuenta { margin: 0 0 6px; font-weight: 600; }
 .anu-cuentas { display: grid; gap: 10px; }
 .anu-cuentas .boton { text-align: left; }
 .anu-lista { display: grid; gap: 12px; }
 .anu-fila { border: 1px solid var(--borde); border-radius: 14px; padding: 16px; background: #fff; }
 .anu-fila h4 { margin: 0 0 2px; font-size: 1.1875rem; }
-.anu-campana { margin: 0 0 10px; color: var(--suave); font-size: 1rem; }
+.anu-campana { margin: 0 0 10px; color: var(--suave); }
 .anu-veredicto { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 2px solid; font-weight: 700; font-size: 1rem; margin-bottom: 10px; }
 .anu-veredicto.ventas { color: #166534; border-color: #166534; background: #f0fdf4; }
 .anu-veredicto.mensajes { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
@@ -1077,15 +1079,13 @@ a { color: var(--azul); }
 /* ── Resultados de Venta ──────────────────────────────────────────────────────
    Para quien no es de tecnología: letra de 18 px, botones de 48 px, el estado siempre con texto. */
 .modulo-contador { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--azul); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
-.res { font-size: 18px; }
 .res-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
-.res .boton { min-height: 48px; font-size: 18px; }
 .res-filtro.activo { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
 .res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
 .res-tarjeta { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
 .res-etiqueta { font-weight: 600; }
 .res-cifra { font-size: 2rem; line-height: 1.1; }
-.res-nota { color: var(--suave); font-size: 15px; }
+.res-nota { color: var(--suave); font-size: var(--texto-pequeno); }
 .res-n { color: var(--suave); font-weight: 500; }
 .res-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .res-pedido { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
@@ -1117,16 +1117,16 @@ a { color: var(--azul); }
    Pensado para quien no es técnico: letra de 18 px, botones de 48 px de alto y una sola cosa por
    pantalla. Los mensajes del asistente conservan los saltos de línea (white-space: pre-wrap)
    porque las propuestas llegan en varias líneas. */
-.negocio { padding: 0 22px 18px; max-width: 880px; width: 100%; margin: 0 auto; }
+.negocio { width: 100%; }
 .negocio-vinculo { margin: 0 0 10px; padding: 14px 16px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; font-size: 17px; }
 .negocio-vinculo p { margin: 0 0 8px; }
 .negocio-vinculo-botones { display: flex; flex-wrap: wrap; gap: 10px; }
-.negocio-vinculo .boton { min-height: 48px; font-size: 17px; display: inline-flex; align-items: center; text-decoration: none; }
+.negocio-vinculo .boton { text-decoration: none; }
 .negocio-codigo { margin: 8px 0; padding: 12px 14px; border-radius: 12px; background: #eff6ff; border: 1px solid #bfdbfe; }
 .negocio-codigo-cifra { font-size: 36px; font-weight: 700; letter-spacing: .18em; margin: 0 0 6px; color: #1d4ed8; }
-.negocio-privado { margin: 14px 0 8px; font-size: 14px; color: var(--suave); }
+.negocio-privado { margin: 14px 0 8px; font-size: var(--texto-pequeno); color: var(--suave); }
 .negocio-hilo { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 6px 0 12px; }
-.negocio-msg { max-width: 100%; padding: 4px 2px; font-size: 18px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.negocio-msg { max-width: 100%; padding: 4px 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .negocio-msg.asistente { align-self: flex-start; color: var(--tinta); }
 .negocio-msg.usuario { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; background: #f1f2f4; }
 .negocio-msg.pensando { color: var(--suave); }
@@ -1137,9 +1137,9 @@ a { color: var(--azul); }
 /* La caja para escribir, como en Claude: una sola pieza redondeada con el botón de enviar adentro. */
 .chat-caja { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 10px 16px; background: #fff; border: 1px solid var(--borde); border-radius: 26px; box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
 .chat-caja:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
-.chat-caja textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 18px; line-height: 1.5; padding: 4px 0; min-height: 30px; max-height: 200px; color: var(--tinta); }
+.chat-caja textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; font: inherit; line-height: 1.5; padding: 4px 0; min-height: 30px; max-height: 200px; color: var(--tinta); }
 .chat-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.chat-ayuda { flex: 1; font-size: 14px; color: var(--suave); }
+.chat-ayuda { flex: 1; font-size: var(--texto-pequeno); color: var(--suave); }
 .chat-redondo { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--borde); background: #fff; color: var(--tinta); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .chat-redondo svg { width: 22px; height: 22px; }
 .chat-redondo:hover:not(:disabled) { background: #f3f4f6; }
@@ -1148,9 +1148,9 @@ a { color: var(--azul); }
 .chat-enviar:disabled { background: #e5e7eb; border-color: #e5e7eb; color: #9ca3af; cursor: default; }
 .chat-redondo:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .negocio-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 10px; }
-.negocio-sugerencias .boton { min-height: 48px; font-size: 17px; text-align: left; white-space: normal; }
+.negocio-sugerencias .boton { text-align: left; white-space: normal; }
 .negocio-form { display: block; }
-.negocio-aviso { min-height: 22px; margin: 8px 0 0; font-size: 15px; }
+.negocio-aviso { min-height: 22px; margin: 8px 0 0; font-size: var(--texto-pequeno); }
 .negocio-aviso.error { color: var(--rojo); }
 .lateral-nombre[role="link"] { cursor: pointer; }
 .lateral-nombre[role="link"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 4px; }
@@ -1181,7 +1181,7 @@ a { color: var(--azul); }
 }
 
 /* ── La cola de aprobación: pastillas compactas ─────────────────────────────────── */
-.prod-vista h2 { font-size: 1.125rem; margin: 0 0 2px; }
+.prod-vista h2 { margin: 0 0 2px; }
 .prod-cola-lista { display: grid; gap: 12px; }
 #prodActual { display: grid; gap: 12px; margin-bottom: 12px; }
 /* asa | foto | cuerpo (título, tags y botones). Lo que se abre debajo ocupa todo el ancho. */
@@ -1211,7 +1211,7 @@ a { color: var(--azul); }
 .prod-tag-lapiz { display: inline-flex; color: #64748b; }
 .prod-tag.malo .prod-tag-lapiz { color: #b42318; }
 .prod-pastilla-acciones { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 44px; gap: 8px; margin-top: 4px; }
-.prod-pastilla-acciones .boton { min-height: 44px; padding: 6px 12px; font-size: 1rem; white-space: nowrap; }
+.prod-pastilla-acciones .boton { padding: 6px 12px; white-space: nowrap; }
 .prod-papelera { display: grid; place-items: center; padding: 0 !important; color: #475569; }
 .prod-pastilla > .prod-editor, .prod-pastilla > .prod-fotos-panel, .prod-pastilla > .prod-confirma { grid-column: 1 / -1; }
 .prod-editor { display: grid; gap: 6px; padding: 8px 10px 10px; background: #f8fbff; border: 1px solid #bfdbfe; border-radius: 12px; }
@@ -1239,3 +1239,79 @@ a { color: var(--azul); }
   .prod-tabla td .prod-acciones { justify-content: flex-start; }
   .prod-foto-tabla { width: 56px; height: 56px; }
 }
+
+/* ── Una sola medida para todas las pantallas ────────────────────────────────
+   Este es el sitio donde se deciden el título, el subtítulo, el párrafo, el botón y el ancho del
+   contenido. Los valores están arriba, en :root; aquí solo se reparten. Lo de más arriba en el
+   archivo ya no toca ninguna de estas cinco cosas: si un módulo vuelve a ponerse su propio tamaño
+   de letra o su propio ancho, el panel vuelve a parecer siete productos distintos.
+
+   Va al final, como el bloque «Al formato de LR Suite», por la misma razón: lo último que se lee
+   es lo que manda, y así se ve de un vistazo qué comparten todas las pantallas. */
+
+/* El título de la pantalla, el que cambia al pasar de módulo. */
+.superior h1 { font-size: var(--titulo); }
+
+/* Los subtítulos. Da igual que estén en una tarjeta de Resultados, en un paso de «Mejora tu
+   Agente» o en el cajón del Super Admin: el mismo tamaño y el mismo peso. */
+#app h2 { font-size: var(--subtitulo); font-weight: 600; letter-spacing: 0; line-height: 1.25; }
+#app h3 { font-size: var(--subtitulo-chico); font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+
+/* El texto. El tamaño y el interlineado se ponen una vez en el panel y todo lo hereda; así un
+   párrafo nuevo sale bien sin que nadie tenga que acordarse de ponerle tamaño.
+   Dos tamaños y dos colores, no más: el normal y el chico, la tinta y el gris de `.suave`. */
+#app { font-size: var(--texto); line-height: var(--texto-alto); }
+#app .pequeno { font-size: var(--texto-pequeno); }
+
+/* Los botones. Uno solo: «Conectar Meta Ads», «Marcar venta», «Cambiar» y los tres de periodo
+   —«Hoy», «Últimos 7 días», «Este mes»— miden lo mismo porque todos son `.boton`.
+   `.pequeno` es la única excepción, y está para las filas de tabla donde un botón de 44 px rompe
+   la fila. */
+.boton { min-height: var(--boton-alto); padding: 0 16px; font-size: var(--boton-texto); }
+.boton.pequeno { min-height: 36px; padding: 0 12px; font-size: var(--texto-pequeno); }
+.boton.ancho { width: 100%; }
+
+/* El ancho del contenido, que es lo que más se nota. Antes había tres: 880 px en Resultados,
+   Anuncios, Agenda y Usuarios; 1137 en Mis Productos y Mejora; y todo el ancho en Super Admin. La
+   tarjeta se cortaba antes del borde mientras la franja del plan llegaba al final.
+   Ahora los cinco contenedores de módulo son el mismo: mismo tope y mismo relleno, el de la
+   cabecera, para que los bordes de arriba y los de la tarjeta queden en la misma línea. */
+.vista > .config,
+.vista > .admin,
+.vista > .agente-config,
+.vista > .prod-layout,
+.vista.negocio {
+  width: 100%;
+  max-width: var(--ancho-contenido);
+  padding: var(--pad-contenido);
+}
+/* Un `.config` dentro de otro es un formulario, no una pantalla: ni repite el relleno ni el tope. */
+.config .config { padding: 0; max-width: none; }
+/* «Mi negocio» es una conversación, y una línea de 1280 px no se lee. Es la única pantalla que no
+   usa el ancho común, y usa el otro valor del sistema en vez de un número suelto. */
+.vista.negocio { max-width: var(--ancho-lectura); margin-inline: auto; }
+
+@media (max-width: 860px) {
+  :root { --titulo: 24px; --subtitulo: 18px; --pad-contenido: 16px; }
+  /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en
+     el archivo, pero el bloque «Al formato de LR Suite» volvía a fijar las dos columnas de 288 px
+     sin condición de ancho y, al ir después, ganaba: el panel salía con la barra de 288 px y el
+     contenido en una tira de 87 px. Se repite aquí, al final, que es donde se decide. */
+  .disposicion { grid-template-columns: 1fr; }
+  /* De dos en dos: con ocho módulos uno debajo de otro, el contenido empieza a pantalla y media. */
+  .lateral nav .modulo { flex: 1 1 140px; }
+
+}
+
+/* Los filtros de Mis Productos eran píldoras de borde doble y los de Resultados de Venta eran
+   botones: dos formas de decir «enséñame solo esto». Se quedan con la del botón, y el elegido se
+   pinta igual en los dos módulos. */
+.prod-filtro, .res-filtro { font-weight: 500; }
+.prod-filtro { border-width: 1px; border-radius: 8px; padding: 0 16px; font-size: var(--boton-texto); }
+.prod-filtro.activo, .res-filtro.activo {
+  background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 500;
+}
+
+/* La frase que explica una tarjeta va justo debajo de su H2. Unos módulos la escribían con la
+   letra chica y otros con la normal; es el mismo renglón y se lee igual en todos. */
+#app .config-bloque > h2 + p, #app .paso-cab p { font-size: var(--texto); }
