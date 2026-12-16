@@ -924,8 +924,26 @@ a { color: var(--azul); }
 .prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
 .prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+.prod-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 16px 0; }
+.prod-titulo { flex: 1 1 auto; margin: 0; font-size: 1.75rem; }
+.prod-buscar { flex: 0 1 280px; min-height: 48px; font: inherit; padding: 8px 14px; border: 2px solid var(--borde); border-radius: 12px; background: #fff; }
+.prod-confirma-nuevo { margin: 12px 16px 0; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
-.prod-chat { max-width: 880px; width: 100%; margin: 0 auto; }
+.prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; position: sticky; top: 12px; }
+.prod-prev { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; margin: 10px 0; }
+.prod-prev-foto .prod-foto { width: 96px; height: 96px; }
+.prod-foto-vacia { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 12px; background: #e5e7eb; color: var(--suave); font-size: .9rem; text-align: center; }
+.prod-prev-nombre { font-weight: 700; font-size: 1.1875rem; margin: 0 0 4px; }
+.prod-prev-precio { font-weight: 700; margin: 0 0 6px; }
+.prod-prev-datos p { margin: 4px 0; }
+.prod-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.prod-chip { padding: 4px 12px; border: 2px solid var(--borde); border-radius: 999px; font-size: .95rem; color: var(--suave); background: #fff; }
+.prod-chip.hecho { color: #166534; border-color: #166534; background: #f0fdf4; font-weight: 700; }
+.prod-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.prod-filtro { min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 999px; cursor: pointer; }
+.prod-filtro.activo { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+.prod-chat { width: 100%; }
 .prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; }
 .prod-hilo { min-height: 260px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 4px; }
 .prod-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
@@ -968,8 +986,10 @@ a { color: var(--azul); }
 @media (max-width: 900px) {
   .prod-pestanas { display: flex; }
   .prod-layout { grid-template-columns: 1fr; }
+  .prod-arriba { grid-template-columns: 1fr; }
+  .prod-vista { position: static; }
   .prod-layout[data-pestana="chat"] .prod-lista { display: none; }
-  .prod-layout[data-pestana="lista"] .prod-chat { display: none; }
+  .prod-layout[data-pestana="lista"] .prod-arriba { display: none; }
   .prod-foto { width: 80px; height: 80px; }
   /* En el celular la tabla se apila: cada producto es una tarjeta y cada dato lleva su título. */
   .prod-tabla thead { position: absolute; left: -9999px; }

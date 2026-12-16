@@ -1938,6 +1938,8 @@
   const MAX_FOTOS_TURNO = 6;
   const BUCKET_PRODUCTOS = "productos-catalogo";
   let prodBorrador = null;      // lo último que dijo el servidor del borrador
+  let prodDatos = [];           // los productos guardados, tal como llegaron de la base
+  let prodFiltro = "todos";     // pestaña del catálogo: todos | venta | agotados | borradores
   let prodAdjuntas = [];        // rutas subidas que irán en el próximo mensaje
   let prodOp = null;            // clave del mensaje en curso: un reintento NO cobra dos veces
   let prodOcupado = false;
@@ -2047,13 +2049,39 @@
     }
     pintarSugerenciasProd();
     await pintarFilaBorrador();
-    $("prodBorrador").hidden = !(b && b.listo);
-    if (b && b.listo) {
-      await firmarFotos(b.producto.fotos);
-      $("prodResumen").textContent = b.resumen;
-      const caja = $("prodBorradorFotos");
-      caja.replaceChildren(...b.producto.fotos.map((r) => foto(r, b.producto.nombre, "prod-foto-mini")));
+    await pintarVistaPrevia();
+  }
+
+  // «Vista previa en tiempo real»: lo que la ficha lleva reunido, aunque todavía no se pueda guardar.
+  // «Guardar producto» solo aparece cuando el servidor dice que ya está completo.
+  async function pintarVistaPrevia() {
+    const b = prodBorrador;
+    const f = b?.ficha;
+    const hay = !!f && !!(f.nombre || f.precio || (f.fotos || []).length || Object.keys(f.atributos || {}).length);
+    $("prodBorrador").hidden = !hay;
+    $("prodBotonesPrev").hidden = !hay;
+    $("prodGuardar").hidden = !(b && b.listo);
+    $("prodResumen").textContent = b && b.listo ? b.resumen : "";
+    if (!hay) {
+      $("prodPrevTitulo").textContent = "Aquí verás cómo va quedando tu producto.";
+      $("prodBorradorFotos").replaceChildren();
+      return;
     }
+    const pr = b.progreso || {paso: 1, total: 6};
+    $("prodPrevTitulo").textContent = "Borrador en proceso (paso " + pr.paso + " de " + pr.total + ")";
+    await firmarFotos(f.fotos);
+    $("prodPrevFoto").replaceChildren(f.fotos?.[0]
+      ? foto(f.fotos[0], f.nombre, "prod-foto")
+      : nodo("span", "prod-foto-vacia", "Sin foto"));
+    $("prodPrevNombre").textContent = f.nombre || "Sin nombre todavía";
+    const oferta = f.oferta != null && Number(f.oferta) < Number(f.precio);
+    $("prodPrevPrecio").textContent = f.precio
+      ? solesPrecio(f.precio) + (oferta ? " · Oferta: " + solesPrecio(f.oferta) : "")
+      : "Falta el precio";
+    $("prodPrevAtributos").textContent = "Atributos: " + (textoAtributos(f.atributos) || "sin definir");
+    $("prodPrevEntrega").textContent = "Envío: " + (f.entrega || "sin definir");
+    $("prodPrevEstado").textContent = "Borrador";
+    $("prodBorradorFotos").replaceChildren(...(f.fotos || []).slice(1).map((r) => foto(r, f.nombre, "prod-foto-mini")));
   }
 
   async function pintarAdjuntas() {
@@ -2210,6 +2238,7 @@
   // Lleva al chat para seguir con un producto: el asistente conoce el catálogo y lo edita por su id.
   function irAlChat(texto) {
     pestanaProductos("chat");
+    $("prodHilo").scrollIntoView({block: "center", behavior: "smooth"});
     const t = $("prodTexto");
     if (texto) { t.value = texto; autoalto(t); refrescarEnvioProd(); }
     t.focus();
@@ -2309,11 +2338,17 @@
     const caja = $("prodFilaBorrador");
     const bloque = $("prodProgreso");
     bloque.hidden = !hay;
-    if (!hay) { caja.replaceChildren(); return; }
+    if (!hay) { caja.replaceChildren(); pintarCatalogo(); return; }
     const pr = b.progreso || {paso: 1, total: 6, pct: 0};
     $("prodProgresoTexto").textContent = "Paso " + pr.paso + " de " + pr.total + " · Completitud del producto: " + pr.pct + "%";
     $("prodBarra").setAttribute("aria-valuenow", String(pr.pct));
     $("prodBarraRelleno").style.width = pr.pct + "%";
+    // Cada dato en palabras y con marca: no depende solo del color.
+    const nombres = ["Foto y nombre", "Precio y oferta", "Variantes", "Entrega", "Disponibilidad"];
+    $("prodChips").replaceChildren(...nombres.map((n, k) => {
+      const hecho = !!(pr.hechos || [])[k];
+      return nodo("li", "prod-chip" + (hecho ? " hecho" : ""), (hecho ? "✓ " : "") + n);
+    }));
 
     await firmarFotos(f.fotos);
     const fila = nodo("tr", "prod-borrador-fila");
@@ -2321,12 +2356,12 @@
       nombre: f.nombre, descripcion_comercial: f.descripcion, precio_pen: f.precio, precio_oferta_pen: f.oferta,
       atributos: f.atributos, condiciones_entrega: f.entrega, fotos: f.fotos,
     }, {clase: "borrador", texto: "Borrador · paso " + pr.paso + " de " + pr.total}));
-    const completar = nodo("button", "boton primario", "Completar");
+    const completar = nodo("button", "boton primario", "Continuar");
     completar.type = "button";
     completar.addEventListener("click", () => irAlChat(""));
     fila.append(celda("Acciones", completar));
     caja.replaceChildren(fila);
-    $("prodVacio").hidden = true;
+    pintarCatalogo();
   }
 
   async function cargarListaProductos() {
@@ -2345,8 +2380,29 @@
     }
     if (!aviso.querySelector("button")) aviso.textContent = "";
     await firmarFotos((data || []).map((p) => p.fotos?.[0]));
-    $("prodFilas").replaceChildren(...(data || []).map(tarjetaProducto));
-    $("prodVacio").hidden = (data || []).length > 0 || !$("prodProgreso").hidden;
+    prodDatos = data || [];
+    pintarCatalogo();
+  }
+
+  // Lo que se ve en la tabla según la pestaña y lo que se busque. Todo en el navegador: son hasta 200 filas.
+  function pintarCatalogo() {
+    const q = $("prodBuscar").value.trim().toLowerCase();
+    const coincide = (nombre) => !q || String(nombre || "").toLowerCase().includes(q);
+    const f = prodFiltro;
+    const visibles = prodDatos.filter((p) =>
+      coincide(p.nombre) && (f === "todos" || (f === "venta" && p.activo) || (f === "agotados" && !p.activo)));
+    $("prodFilas").replaceChildren(...visibles.map(tarjetaProducto));
+    // La fila Borrador acompaña a «Todos» y a «Borradores».
+    const filaBorrador = $("prodFilaBorrador");
+    const borrador = prodBorrador?.ficha;
+    const quiereBorrador = (f === "todos" || f === "borradores") && coincide(borrador?.nombre);
+    filaBorrador.hidden = !quiereBorrador;
+    const hayBorrador = !$("prodProgreso").hidden && quiereBorrador;
+    const vacio = $("prodVacio");
+    vacio.hidden = visibles.length > 0 || hayBorrador;
+    vacio.textContent = prodDatos.length === 0 && !q
+      ? "Todavía no tienes productos. Sube una foto y cuéntame qué es: en un minuto tienes el primero."
+      : "No hay productos que coincidan con lo que elegiste.";
   }
 
   async function cargarProductos() {
@@ -2377,6 +2433,28 @@
   // Enter envía y Mayús+Enter baja de línea, como en cualquier chat.
   $("prodTexto").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $("formProd").requestSubmit(); }
+  });
+  for (const b of document.querySelectorAll(".prod-filtro")) {
+    b.addEventListener("click", () => {
+      prodFiltro = b.dataset.filtro;
+      for (const x of document.querySelectorAll(".prod-filtro")) {
+        x.classList.toggle("activo", x === b);
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      }
+      pintarCatalogo();
+    });
+  }
+  $("prodBuscar").addEventListener("input", pintarCatalogo);
+  // «Agregar producto»: con un borrador a medias se pregunta antes de descartarlo.
+  $("prodNuevo").addEventListener("click", () => {
+    if (!$("prodProgreso").hidden) { $("prodConfirmaNuevo").hidden = false; return; }
+    irAlChat("");
+  });
+  $("prodNuevoNo").addEventListener("click", () => { $("prodConfirmaNuevo").hidden = true; });
+  $("prodNuevoSi").addEventListener("click", async () => {
+    $("prodConfirmaNuevo").hidden = true;
+    await descartarBorrador();
+    irAlChat("");
   });
   $("prodGuardar").addEventListener("click", guardarProducto);
   $("prodDescartar").addEventListener("click", descartarBorrador);

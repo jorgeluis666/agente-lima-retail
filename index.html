@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=45">
+<link rel="stylesheet" href="estilos.css?v=46">
 </head>
 <body>
 
@@ -871,31 +871,34 @@
          `lr_agente_mis_usuarios()`, que cruza auth.users por dentro de la base: esa tabla no se
          expone al navegador y no va a empezar a exponerse por una lista. -->
     <div id="vistaProductos" class="vista vista-scroll prod" hidden>
+      <header class="prod-cab">
+        <h1 class="prod-titulo">Mis Productos</h1>
+        <label class="solo-lectores" for="prodBuscar">Buscar productos</label>
+        <input type="search" id="prodBuscar" class="prod-buscar" placeholder="Buscar productos…" autocomplete="off" maxlength="60">
+        <button type="button" class="boton primario" id="prodNuevo">+ Agregar producto</button>
+      </header>
+      <div class="prod-confirma prod-confirma-nuevo" id="prodConfirmaNuevo" hidden>
+        <p>Ya tienes un producto a medias. Si empiezas uno nuevo, ese borrador se descarta.</p>
+        <button type="button" class="boton primario" id="prodNuevoSi">Sí, empezar uno nuevo</button>
+        <button type="button" class="boton" id="prodNuevoNo">No, seguir con este</button>
+      </div>
       <div class="prod-pestanas" role="tablist" aria-label="Mis Productos">
         <button type="button" role="tab" class="prod-pestana activa" id="prodTabChat" aria-selected="true">Conversar</button>
         <button type="button" role="tab" class="prod-pestana" id="prodTabLista" aria-selected="false">Mis productos</button>
       </div>
       <div class="prod-layout" id="prodLayout" data-pestana="chat">
 
-        <section class="prod-chat" aria-label="Asistente de productos">
-          <h2>Cuéntame qué vendes</h2>
-          <p class="suave">Conversemos: yo te voy preguntando lo que falta para que tu agente pueda vender cada producto.</p>
-          <div class="prod-progreso" id="prodProgreso" hidden>
-            <p class="prod-progreso-texto" id="prodProgresoTexto"></p>
-            <div class="prod-barra" id="prodBarra" role="progressbar" aria-label="Completitud del producto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prodBarraRelleno"></span></div>
-          </div>
-          <div class="prod-hilo" id="prodHilo" aria-live="polite"></div>
-          <div class="prod-sugerencias" id="prodSugerencias"></div>
-
-          <div class="prod-borrador" id="prodBorrador" hidden>
-            <h3>Así quedaría</h3>
-            <div class="prod-borrador-fotos" id="prodBorradorFotos"></div>
-            <p class="prod-resumen" id="prodResumen"></p>
-            <div class="prod-botones">
-              <button type="button" class="boton primario" id="prodGuardar">Guardar producto</button>
-              <button type="button" class="boton secundario" id="prodDescartar">Empezar de nuevo</button>
+        <div class="prod-arriba">
+          <section class="prod-chat" aria-label="Asistente de carga">
+            <h2>Asistente de Carga · Cuéntame qué vendes</h2>
+            <p class="suave">Conversemos: yo te voy preguntando lo que falta para que tu agente pueda vender cada producto.</p>
+            <div class="prod-progreso" id="prodProgreso" hidden>
+              <p class="prod-progreso-texto" id="prodProgresoTexto"></p>
+              <div class="prod-barra" id="prodBarra" role="progressbar" aria-label="Completitud del producto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prodBarraRelleno"></span></div>
+              <ul class="prod-chips" id="prodChips" aria-label="Datos del producto"></ul>
             </div>
-          </div>
+            <div class="prod-hilo" id="prodHilo" aria-live="polite"></div>
+            <div class="prod-sugerencias" id="prodSugerencias"></div>
 
           <form id="formProd" class="prod-form" novalidate>
             <input type="file" id="prodArchivos" accept="image/jpeg,image/png,image/webp" multiple hidden>
@@ -910,11 +913,39 @@
               </div>
             </div>
           </form>
-          <p class="pequeno" id="prodAviso" role="status"></p>
-        </section>
+            <p class="pequeno" id="prodAviso" role="status"></p>
+          </section>
 
-        <section class="prod-lista" aria-label="Tus productos">
-          <h2>Mis productos</h2>
+          <aside class="prod-vista" aria-label="Vista previa en tiempo real">
+            <h2>Vista previa en tiempo real</h2>
+            <p class="suave" id="prodPrevTitulo">Aquí verás cómo va quedando tu producto.</p>
+            <div class="prod-prev" id="prodBorrador" hidden>
+              <div class="prod-prev-foto" id="prodPrevFoto"></div>
+              <div class="prod-prev-datos">
+                <p class="prod-prev-nombre" id="prodPrevNombre"></p>
+                <p class="prod-prev-precio" id="prodPrevPrecio"></p>
+                <p class="pequeno" id="prodPrevAtributos"></p>
+                <p class="pequeno" id="prodPrevEntrega"></p>
+                <p class="prod-estado borrador" id="prodPrevEstado"></p>
+              </div>
+            </div>
+            <div class="prod-borrador-fotos" id="prodBorradorFotos"></div>
+            <p class="prod-resumen" id="prodResumen"></p>
+            <div class="prod-botones" id="prodBotonesPrev" hidden>
+              <button type="button" class="boton primario" id="prodGuardar" hidden>Guardar producto</button>
+              <button type="button" class="boton secundario" id="prodDescartar">Empezar de nuevo</button>
+            </div>
+          </aside>
+        </div>
+
+        <section class="prod-lista" aria-label="Catálogo de productos">
+          <h2>Catálogo de Productos</h2>
+          <div class="prod-filtros" role="group" aria-label="Filtrar productos">
+            <button type="button" class="prod-filtro activo" data-filtro="todos" aria-pressed="true">Todos</button>
+            <button type="button" class="prod-filtro" data-filtro="venta" aria-pressed="false">En venta</button>
+            <button type="button" class="prod-filtro" data-filtro="agotados" aria-pressed="false">Agotados</button>
+            <button type="button" class="prod-filtro" data-filtro="borradores" aria-pressed="false">Borradores</button>
+          </div>
           <div class="prod-tabla-caja">
             <table class="prod-tabla" id="prodTabla">
               <thead><tr>
@@ -1322,6 +1353,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
