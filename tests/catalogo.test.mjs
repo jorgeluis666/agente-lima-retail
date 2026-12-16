@@ -322,7 +322,7 @@ test('la pantalla: progreso, tabla de siete columnas, fila Borrador y celular ap
 });
 
 test('la pantalla: encabezado, asistente + vista previa arriba, catálogo con pestañas abajo', () => {
-  assert.match(html, /<h1 class="prod-titulo">Mis Productos<\/h1>/);
+  assert.match(html, /<h1 class="solo-lectores">Mis Productos<\/h1>/);   // el título ya está en la barra de arriba
   for (const id of ['prodBuscar', 'prodNuevo', 'prodChips', 'prodPrevTitulo', 'prodPrevFoto', 'prodPrevNombre', 'prodPrevPrecio', 'prodPrevEntrega', 'prodGuardar', 'prodDescartar']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
@@ -341,4 +341,12 @@ test('la pantalla: encabezado, asistente + vista previa arriba, catálogo con pe
   assert.match(css, /\.prod-layout\[data-pestana="lista"\] \.prod-arriba \{ display: none; \}/);
   assert.match(css, /\.prod-filtro \{ min-height: 44px/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
+});
+
+test('el chat gana la pantalla: tarjeta del alto de la ventana, hilo flexible y cabecera compacta', () => {
+  assert.match(css, /\.prod-arriba \.prod-chat \{ display: flex; flex-direction: column; height: calc\(100vh - 250px\)/);
+  assert.match(css, /\.prod-arriba \.prod-hilo \{ flex: 1 1 auto; min-height: 0; max-height: none/);
+  assert.match(css, /\.prod-arriba \.prod-chat \{ height: auto; min-height: 0; \}/);   // en celular, alto libre
+  assert.doesNotMatch(html, /Conversemos: yo te voy preguntando/);                     // el saludo ya lo dice el chat
+  assert.match(app, /hilo\.scrollTop = hilo\.scrollHeight;\s*\}/);
 });
