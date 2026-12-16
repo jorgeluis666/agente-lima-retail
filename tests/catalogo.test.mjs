@@ -198,8 +198,9 @@ test('la pantalla: eliminar confirma y se puede deshacer; el estado va en palabr
 test('la pantalla: una columna en celular, pestañas y botones táctiles', () => {
   assert.match(html, /id="prodTabChat"/);
   assert.match(html, /id="prodTabLista"/);
-  assert.match(css, /\.prod \{ font-size: 1\.125rem; \}/);
-  assert.match(css, /\.prod \.boton \{ min-height: 48px/);
+  // Ni la letra ni el botón son de este módulo: salen de :root, como en el resto del panel.
+  assert.doesNotMatch(css, /\.prod \{ font-size/);
+  assert.doesNotMatch(css, /\.prod \.boton \{/);
   assert.match(css, /@media \(max-width: 900px\) \{\s*\.prod-pestanas \{ display: flex; \}\s*\.prod-layout \{ grid-template-columns: 1fr; \}/);
 });
 
@@ -353,13 +354,15 @@ test('el asistente y la vista previa ocupan el alto visible; el catálogo queda 
   assert.match(app, /hilo\.scrollTop = hilo\.scrollHeight;\s*\}/);
 });
 
-test('la letra del asistente de carga baja 2 px: mensajes, avance, chips, botones y caja de escribir', () => {
-  assert.match(css, /\.prod-chat \.prod-burbuja \{ font-size: 1rem; \}/);            // 18 → 16
-  assert.match(css, /\.prod-chat \.prod-progreso-texto \{ font-size: \.875rem; \}/);  // 16 → 14
-  assert.match(css, /\.prod-chat \.prod-chip \{ font-size: \.75rem; \}/);            // 14 → 12
-  assert.match(css, /\.prod-chat \.boton \{ font-size: \.9375rem; min-height: 44px/);  // 17 → 15, sigue táctil
-  assert.match(css, /\.prod-chat \.chat-caja textarea \{ font-size: 16px; \}/);        // 18 → 16
-  assert.match(css, /\.prod-arriba \.prod-chat h2 \{ font-size: 1rem/);                // 18 → 16
+test('el asistente de carga no se fija tamaños propios y lo accesorio sigue siendo menor', () => {
+  // Este módulo bajaba su letra 2 px para que cupieran más líneas, partiendo de los 18 px que se
+  // ponía él mismo. Ahora el panel entero arranca de --texto, así que esos arreglos sobran: lo que
+  // queda son el avance y los chips, que son accesorios y sí van más chicos a propósito.
+  assert.doesNotMatch(css, /\.prod-chat \.prod-burbuja \{ font-size/);
+  assert.doesNotMatch(css, /\.prod-chat \.boton \{/);
+  assert.doesNotMatch(css, /\.prod-chat \.chat-caja textarea \{ font-size/);
+  assert.match(css, /\.prod-chat \.prod-progreso-texto \{ font-size: \.875rem; \}/);
+  assert.match(css, /\.prod-chat \.prod-chip \{ font-size: \.75rem; \}/);
 });
 
 test('el panel lateral se minimiza a iconos con tooltips, como en LR Suite', () => {

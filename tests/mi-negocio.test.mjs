@@ -235,13 +235,15 @@ test('Mi negocio es la pantalla de inicio y no añade botones al menú', () => {
   assert.match(html, /id="irAInicio"/);
 });
 
-test('la pantalla es legible para quien no es técnico: 18 px y botones de 48 px', () => {
+test('la pantalla usa las medidas del panel y no las suyas', () => {
   const css = leer('estilos.css');
-  const bloque = css.slice(css.indexOf('.negocio-msg {'), css.indexOf('.negocio-sugerencias {'));
-  assert.match(bloque, /font-size: 18px/);
-  assert.match(css, /\.negocio-sugerencias \.boton \{ min-height: 48px/);
+  // Antes esta pantalla se ponía 18 px y botones de 48 px por su cuenta, y era la única. Ahora el
+  // tamaño del texto y el alto del botón salen de :root, iguales para los siete módulos.
+  assert.doesNotMatch(css, /\.negocio-msg \{[^}]*font-size/);
+  assert.doesNotMatch(css, /\.negocio-sugerencias \.boton \{[^}]*min-height/);
+  assert.doesNotMatch(css, /\.chat-caja textarea \{[^}]*font-size/);
+  // El botón redondo de enviar sí conserva su medida: es un círculo, no un `.boton`.
   assert.match(css, /\.chat-redondo \{ width: 48px; height: 48px/);
-  assert.match(css, /\.chat-caja textarea \{[^}]*font-size: 18px/);
 });
 
 test('el panel manda un identificador por intento y solo el texto: nada que aplique cambios', () => {
