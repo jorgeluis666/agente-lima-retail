@@ -1997,14 +1997,42 @@
     $("prodHilo").scrollTop = $("prodHilo").scrollHeight;
   }
 
+  // Lo que dice el asistente antes de que el dueño escriba nada. Es texto fijo, no una llamada al
+  // modelo: no gasta tokens y el saludo sale al instante.
+  const SALUDO_PRODUCTOS = "Hola 👋 Vamos a armar tu tienda, de a un producto por vez.\n\n" +
+    "Sube una o varias fotos del primero y dime cómo se llama. Yo te iré preguntando lo que falte: " +
+    "precio, tallas o colores, si está en oferta… Todo lo que me digas es lo que tu agente le contará a tus clientes.";
+  const SALUDO_OTRO = "¡Listo! Tu producto ya está en el catálogo. ¿Cargamos otro?";
+  let prodAcabaDeGuardar = false;
+
+  function pintarSugerenciasProd() {
+    const caja = $("prodSugerencias");
+    caja.replaceChildren();
+    const b = prodBorrador;
+    const vacio = !(b?.turnos || []).length && !(b && b.listo);
+    if (!vacio) return;
+    const opciones = prodAcabaDeGuardar
+      ? [["📷 Subir fotos del siguiente", () => $("prodArchivos").click()]]
+      : [["📷 Subir fotos", () => $("prodArchivos").click()],
+         ["✍️ Prefiero escribirlo", () => $("prodTexto").focus()]];
+    for (const [texto, accion] of opciones) {
+      const bt = nodo("button", "boton", texto);
+      bt.type = "button";
+      bt.addEventListener("click", accion);
+      caja.append(bt);
+    }
+  }
+
   async function pintarBorrador() {
     const b = prodBorrador;
     const hilo = $("prodHilo");
     hilo.replaceChildren();
+    if (!(b?.turnos || []).length) burbuja("asistente", prodAcabaDeGuardar ? SALUDO_OTRO : SALUDO_PRODUCTOS);
     for (const t of (b?.turnos || [])) {
       if (t.usuario) burbuja("yo", t.usuario);
       burbuja("asistente", t.asistente);
     }
+    pintarSugerenciasProd();
     $("prodBorrador").hidden = !(b && b.listo);
     if (b && b.listo) {
       await firmarFotos(b.producto.fotos);
@@ -2093,6 +2121,7 @@
       prodAdjuntas = [];
       $("prodTexto").value = "";
       avisoProd("");
+      prodAcabaDeGuardar = false;
       await pintarBorrador();
       await pintarAdjuntas();
     } catch (err) {
@@ -2113,10 +2142,11 @@
       const r = await llamarCatalogo({accion: "estado_borrador"});
       prodBorrador = r.borrador;
       prodAdjuntas = [];
+      prodAcabaDeGuardar = true;
       await pintarBorrador();
       await pintarAdjuntas();
       await cargarListaProductos();
-      avisoProd("¡Listo! Tu producto ya está en tu catálogo.");
+      avisoProd("");
     } catch (err) {
       avisoProd(mensajeDeError(err), true);
     } finally {
@@ -2133,6 +2163,7 @@
       prodBorrador = r.borrador;
       prodAdjuntas = [];
       prodOp = null;
+      prodAcabaDeGuardar = false;
       avisoProd("");
       await pintarBorrador();
       await pintarAdjuntas();
@@ -2247,6 +2278,10 @@
   $("prodSubir").addEventListener("click", () => $("prodArchivos").click());
   $("prodArchivos").addEventListener("change", (ev) => { if (ev.target.files.length) subirFotos(ev.target.files); });
   $("formProd").addEventListener("submit", enviarProd);
+  // Enter envía y Mayús+Enter baja de línea, como en cualquier chat.
+  $("prodTexto").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $("formProd").requestSubmit(); }
+  });
   $("prodGuardar").addEventListener("click", guardarProducto);
   $("prodDescartar").addEventListener("click", descartarBorrador);
 

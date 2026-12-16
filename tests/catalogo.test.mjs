@@ -211,3 +211,22 @@ test('el módulo despliega con sesión obligatoria y la interfaz sigue sin inner
   assert.doesNotMatch(app, /\.innerHTML\s*(=|\+=)/);
   assert.equal(html.match(/app\.js\?v=(\d+)/)[1], html.match(/estilos\.css\?v=(\d+)/)[1]);
 });
+
+// ── Mis Productos como conversación guiada ──
+test('el chat de productos saluda primero, ofrece botones y envía con Enter', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="prodSugerencias"/);
+  assert.match(html, /id="prodSubir"[^>]*aria-label="Subir fotos"/);
+  assert.match(app, /SALUDO_PRODUCTOS/);
+  assert.match(app, /ev\.key === "Enter" && !ev\.shiftKey/);
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*(=|\+=)/);
+});
+
+test('el asistente de catálogo entrevista en orden, con una pregunta por turno y sin inventar', () => {
+  const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  for (const t of ['Nombre', 'Precio en soles', 'Variantes', 'Material o medidas', 'precio de oferta']) assert.ok(fn.includes(t), t);
+  assert.match(fn, /UNA sola pregunta breve por turno/);
+  assert.match(fn, /NO inventes composición/);
+  assert.match(fn, /CATALOGO_MODELO/);
+});
