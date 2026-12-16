@@ -1996,7 +1996,9 @@
   // habla se queda solo para lectores de pantalla.
   function burbuja(rol, texto, extra) {
     const b = nodo("div", "prod-burbuja " + rol + (extra ? " " + extra : ""));
-    b.append(nodo("span", "solo-lectores", rol === "yo" ? "Tú: " : "Asistente: "), nodo("p", null, texto));
+    // Sin renglones en blanco: el asistente escribe en bloques pegados, y si el modelo deja uno vacío aquí se quita.
+    const limpio = String(texto ?? "").replace(/\n[ \t]*\n+/g, "\n").trim();
+    b.append(nodo("span", "solo-lectores", rol === "yo" ? "Tú: " : "Asistente: "), nodo("p", null, limpio));
     $("prodHilo").append(b);
     $("prodHilo").scrollTop = $("prodHilo").scrollHeight;
     return b;
@@ -2014,7 +2016,7 @@
 
   // Lo que dice el asistente antes de que el dueño escriba nada. Es texto fijo, no una llamada al
   // modelo: no gasta tokens y el saludo sale al instante.
-  const SALUDO_PRODUCTOS = "Hola 👋 Vamos a armar tu tienda, de a un producto por vez.\n\n" +
+  const SALUDO_PRODUCTOS = "Hola 👋 Vamos a armar tu tienda, de a un producto por vez.\n" +
     "Sube una o varias fotos del primero y dime cómo se llama. Yo te iré preguntando lo que falte: " +
     "precio, tallas o colores, si está en oferta… Todo lo que me digas es lo que tu agente le contará a tus clientes.";
   const SALUDO_OTRO = "¡Listo! Tu producto ya está en el catálogo. ¿Cargamos otro?";

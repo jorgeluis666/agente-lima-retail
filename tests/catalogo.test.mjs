@@ -390,3 +390,11 @@ test('pantalla: la franja del plan comparte línea con el título y la fila repe
   assert.match(html, /class="prod-lista-cab"/);
   assert.match(css, /\.superior \.medidor \{ flex: 1 1 480px/);
 });
+
+test('el chat de productos no deja renglones en blanco: ni el saludo, ni lo que escribe el modelo', () => {
+  assert.match(app, /replace\(\/\\n\[ \\t\]\*\\n\+\/g, "\\n"\)\.trim\(\)/);
+  const saludo = app.slice(app.indexOf('const SALUDO_PRODUCTOS'), app.indexOf('const SALUDO_OTRO'));
+  assert.doesNotMatch(saludo, /\\n\\n/);
+  const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /Escribe sin renglones en blanco/);
+});
