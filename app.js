@@ -2402,13 +2402,25 @@
   function repintarTarjetas() { pintarCola(); pintarVistaPrevia(); }
 
   // El lápiz de una pastilla: abre el campo para corregirlo ahí mismo.
+  // Íconos de trazo fino (lápiz y papelera), dibujados con nodos SVG: se ven igual en todos los equipos.
+  function iconoSvg(trazos, tam) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    for (const [k, v] of Object.entries({viewBox: "0 0 24 24", width: tam, height: tam, fill: "none", stroke: "currentColor",
+      "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true"})) svg.setAttribute(k, v);
+    for (const d of trazos) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
+    return svg;
+  }
+  const TRAZO_LAPIZ = ["M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"];
+  const TRAZO_PAPELERA = ["M3 6h18", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6", "M10 11v6", "M14 11v6", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"];
+
   function botonLapiz(clase, texto, etiqueta, alClick) {
     const b = nodo("button", clase);
     b.type = "button";
     b.setAttribute("aria-label", etiqueta);
     b.title = etiqueta;
-    if (texto) b.append(nodo("span", "prod-tag-lapiz", "✎"), nodo("span", null, texto));
-    else b.textContent = "✎";
+    if (texto) { const l = nodo("span", "prod-tag-lapiz"); l.append(iconoSvg(TRAZO_LAPIZ, 13)); b.append(l, nodo("span", null, texto)); }
+    else b.append(iconoSvg(TRAZO_LAPIZ, 17));
     b.addEventListener("click", alClick);
     return b;
   }
@@ -2513,7 +2525,8 @@
     const fotos = f.fotos || [];
 
     if (id !== "actual") {
-      const asa = nodo("button", "prod-arrastre", "⋮⋮");
+      const asa = nodo("button", "prod-arrastre");
+      for (let k = 0; k < 6; k++) asa.append(nodo("i"));
       asa.type = "button";
       asa.setAttribute("aria-label", "Mover «" + (f.nombre || "producto") + "» (flechas arriba y abajo, o arrastrar)");
       asa.title = "Arrastra para cambiar el orden";
@@ -2563,6 +2576,7 @@
     const tags = nodo("div", "prod-tags");
     for (const def of CAMPOS_FICHA) {
       if (!def.tag) continue;
+      if (def.clave === "disponible" && f.disponible !== false) continue;   // «En venta» es lo normal: solo se marca «Agotado»
       const g = def.tag(f);
       const b = botonLapiz("prod-tag" + (g.malo ? " malo" : ""), g.texto, "Editar " + def.etiqueta.toLowerCase() + ": " + g.texto,
         () => { prodCampo = {id, clave: def.clave}; prodEliminando = null; repintarTarjetas(); });
@@ -2574,7 +2588,8 @@
     const aprobar = nodo("button", "boton primario", "Aprobar");
     const eliminar = nodo("button", "boton prod-eliminar");
     eliminar.textContent = "Eliminar";
-    const papelera = nodo("button", "boton prod-papelera", "🗑");
+    const papelera = nodo("button", "boton prod-papelera");
+    papelera.append(iconoSvg(TRAZO_PAPELERA, 19));
     papelera.setAttribute("aria-label", "Eliminar este producto");
     aprobar.type = eliminar.type = papelera.type = "button";
     aprobar.disabled = !listo;

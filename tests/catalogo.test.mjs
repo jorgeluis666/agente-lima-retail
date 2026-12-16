@@ -500,7 +500,9 @@ test('la cola de aprobación: pastillas con foto y lápiz, micro-tags con lápiz
   assert.match(app, /prod-tag" \+ \(g\.malo \? " malo" : ""\)/);
   assert.match(css, /\.prod-tag\.malo \{ color: #b42318/);
   // asa ⋮⋮: arrastrar y también flechas ↑ ↓ (teclado)
-  assert.match(app, /"⋮⋮"/);
+  assert.match(app, /for \(let k = 0; k < 6; k\+\+\) asa\.append\(nodo\("i"\)\)/);   // asa de seis puntos
+  assert.match(app, /createElementNS\(NS, "svg"\)/);                              // lápiz y papelera en SVG
+  assert.match(app, /def\.clave === "disponible" && f\.disponible !== false\) continue/);   // «En venta» no ocupa un tag
   assert.match(app, /ev\.key !== "ArrowUp" && ev\.key !== "ArrowDown"/);
   assert.match(app, /accion: "ordenar_cola", ids/);
   assert.match(app, /fotos_primera: r/);
