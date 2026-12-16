@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=48">
+<link rel="stylesheet" href="estilos.css?v=49">
 </head>
 <body>
 
@@ -290,35 +290,35 @@
         <h1 id="tituloBandeja">Bandeja de entrada</h1>
         <p class="suave pequeno" id="resumenBandeja"></p>
       </div>
-      <!-- ── El medidor del ciclo ───────────────────────────────────────────
-         Se ve en las dos vistas y siempre, no escondido en una pestaña de facturación. Lo que
-         mide es lo que frena al agente: cuando cualquiera de las dos barras se llena, deja de
-         contestar. Que el cliente lo vea venir es la diferencia entre renovar y descubrir un
-         lunes que lleva tres días sin agente.
-         Sale de lr_agente_mi_consumo(), que no devuelve el costo en dólares: eso es nuestro. -->
-    <div id="medidor" class="medidor" hidden>
-      <div class="medida">
-        <div class="medida-fila">
-          <span class="medida-nombre">Clientes nuevos del mes</span>
-          <span class="medida-cifra" id="medidaLeadsCifra">—</span>
-        </div>
-        <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
-      </div>
-      <div class="medida">
-        <div class="medida-fila">
-          <span class="medida-nombre" title="Se mide en Tokens LR: lo que lee tu vendedor IA más cuatro veces lo que escribe, porque contestar cuesta más que leer.">Capacidad de atención del mes</span>
-          <span class="medida-cifra" id="medidaTokensCifra">—</span>
-        </div>
-        <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
-      </div>
-      <div class="medida medida-corte">
-        <div class="medida-fila">
-          <span class="medida-nombre" id="medidaCorteNombre">Se renueva</span>
-          <span class="medida-cifra" id="medidaCorte">—</span>
-        </div>
-        <div class="suave pequeno" id="medidaCorteNota"></div>
-      </div>
-    </div>
+      <!-- ── El medidor del ciclo ───────────────────────────────────────────
+         Se ve en las dos vistas y siempre, no escondido en una pestaña de facturación. Lo que
+         mide es lo que frena al agente: cuando cualquiera de las dos barras se llena, deja de
+         contestar. Que el cliente lo vea venir es la diferencia entre renovar y descubrir un
+         lunes que lleva tres días sin agente.
+         Sale de lr_agente_mi_consumo(), que no devuelve el costo en dólares: eso es nuestro. -->
+    <div id="medidor" class="medidor" hidden>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre">Clientes nuevos del mes</span>
+          <span class="medida-cifra" id="medidaLeadsCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
+      </div>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre" title="Se mide en Tokens LR: lo que lee tu vendedor IA más cuatro veces lo que escribe, porque contestar cuesta más que leer.">Capacidad de atención del mes</span>
+          <span class="medida-cifra" id="medidaTokensCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
+      </div>
+      <div class="medida medida-corte">
+        <div class="medida-fila">
+          <span class="medida-nombre" id="medidaCorteNombre">Se renueva</span>
+          <span class="medida-cifra" id="medidaCorte">—</span>
+        </div>
+        <div class="suave pequeno" id="medidaCorteNota"></div>
+      </div>
+    </div>
       <div class="fila">
         <!-- La bandeja no vive en tiempo real: se actualiza a mano. En la Suite se hizo así porque
              el tiempo real por filas agotó la cuota de tráfico de salida del plan gratuito, y la
@@ -1361,6 +1361,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
