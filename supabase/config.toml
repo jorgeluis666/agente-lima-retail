@@ -57,3 +57,7 @@ verify_jwt = false
 # propone y la base aplica cuando el dueño dice «Confirmar N».
 [functions.mi-negocio]
 verify_jwt = true
+
+# Anuncios con Meta (solo lectura): el negocio y el usuario salen del JWT; el token no sale del servidor.
+[functions.anuncios-meta]
+verify_jwt = true

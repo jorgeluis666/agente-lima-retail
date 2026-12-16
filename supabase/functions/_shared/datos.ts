@@ -283,6 +283,22 @@ export async function abrirConversacion(
   return data as Conversacion;
 }
 
+// De qué anuncio llegó este cliente. Nunca debe tumbar la atención: si falla, se anota y se sigue.
+export async function registrarOrigenAnuncio(
+  cliente: Cliente,
+  waId: string,
+  anuncio: { adId: string; clid: string | null; titular: string | null },
+): Promise<void> {
+  try {
+    const { error } = await db().rpc("lr_agente_registrar_origen", {
+      p_tenant: cliente.tenantId, p_wa: waId, p_ad: anuncio.adId, p_clid: anuncio.clid, p_titular: anuncio.titular,
+    });
+    if (error) console.error("[origen-anuncio]", error.message);
+  } catch (e) {
+    console.error("[origen-anuncio]", e);
+  }
+}
+
 // El adjunto de un mensaje, cuando no es solo texto. ruta es la del bucket privado «wa-media»;
 // null significa «llegó pero no se pudo guardar», y el hilo lo dirá en vez de ofrecer un enlace
 // roto. Ver _shared/media.ts.

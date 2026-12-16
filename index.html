@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=41">
+<link rel="stylesheet" href="estilos.css?v=42">
 </head>
 <body>
 
@@ -1040,11 +1040,43 @@
       <p id="negocioAviso" class="suave negocio-aviso" role="status"></p>
     </div>
 
-    <div id="vistaAnuncios" class="vista vista-scroll" hidden>
+    <div id="vistaAnuncios" class="vista vista-scroll anu" hidden>
       <div class="config">
         <section class="config-bloque">
           <h2>Anuncios</h2>
-          <p class="suave">Aquí verás cuánto gastas en publicidad y cuánto te devuelve. Todavía no está listo: lo estamos terminando.</p>
+          <p class="suave">Conecta tu cuenta de Meta Ads y te muestro qué anuncios te traen mensajes y ventas. Solo lectura: no puedo crear ni pausar anuncios, ni gastar tu dinero.</p>
+
+          <div id="anuConectar" hidden>
+            <button type="button" class="boton primario" id="anuBotonConectar">Conectar Meta Ads</button>
+            <p class="pequeno suave" id="anuSoloAdmin" hidden>Solo quien administra la cuenta puede conectarla.</p>
+          </div>
+
+          <div id="anuElegir" hidden>
+            <h3>¿Cuál es tu cuenta de anuncios?</h3>
+            <div class="anu-cuentas" id="anuCuentas"></div>
+          </div>
+
+          <div id="anuPanel" hidden>
+            <p class="anu-cuenta" id="anuCuenta"></p>
+            <div class="res-filtros" role="group" aria-label="Periodo">
+              <button type="button" class="boton res-filtro activo" data-dias="7" aria-pressed="true">Últimos 7 días</button>
+              <button type="button" class="boton res-filtro" data-dias="30" aria-pressed="false">Últimos 30 días</button>
+              <button type="button" class="boton" id="anuActualizar">Actualizar</button>
+              <button type="button" class="boton" id="anuDesconectar">Desconectar</button>
+            </div>
+            <div class="res-tarjetas">
+              <div class="res-tarjeta"><span class="res-etiqueta">Gastaste</span><strong class="res-cifra" id="anuGasto">—</strong><span class="res-nota">En anuncios, en estos días</span></div>
+              <div class="res-tarjeta"><span class="res-etiqueta">Mensajes que trajeron</span><strong class="res-cifra" id="anuMensajes">—</strong><span class="res-nota">Según Meta</span></div>
+              <div class="res-tarjeta"><span class="res-etiqueta">Ventas por anuncios</span><strong class="res-cifra" id="anuVentas">—</strong><span class="res-nota" id="anuIngresos"></span></div>
+              <div class="res-tarjeta"><span class="res-etiqueta">Costo por venta</span><strong class="res-cifra" id="anuCosto">—</strong><span class="res-nota">Lo gastado ÷ ventas</span></div>
+            </div>
+            <h3>Tus anuncios</h3>
+            <div class="anu-lista" id="anuLista"></div>
+            <p class="pequeno suave" id="anuVacio" hidden>Todavía no hay anuncios con movimiento. Toca «Actualizar».</p>
+            <p class="pequeno suave">Una venta se cuenta para un anuncio solo si ese cliente te escribió desde ese anuncio y compró dentro de los 7 días siguientes.</p>
+          </div>
+
+          <p class="pequeno" id="anuAviso" role="status"></p>
         </section>
       </div>
     </div>
@@ -1258,6 +1290,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>

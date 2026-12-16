@@ -966,6 +966,30 @@ a { color: var(--azul); }
   .prod-foto { width: 80px; height: 80px; }
 }
 
+/* ── Anuncios ─────────────────────────────────────────────────────────────────
+   Mismo criterio que Resultados de Venta: letra de 18 px, botones de 48 px y el veredicto siempre
+   escrito en palabras (no solo con color). */
+.anu { font-size: 18px; }
+.anu .boton { min-height: 48px; font-size: 18px; }
+.anu h3 { font-size: 1.25rem; margin: 22px 0 10px; }
+.anu-cuenta { margin: 0 0 6px; font-weight: 600; }
+.anu-cuentas { display: grid; gap: 10px; }
+.anu-cuentas .boton { text-align: left; }
+.anu-lista { display: grid; gap: 12px; }
+.anu-fila { border: 1px solid var(--borde); border-radius: 14px; padding: 16px; background: #fff; }
+.anu-fila h4 { margin: 0 0 2px; font-size: 1.1875rem; }
+.anu-campana { margin: 0 0 10px; color: var(--suave); font-size: 1rem; }
+.anu-veredicto { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 2px solid; font-weight: 700; font-size: 1rem; margin-bottom: 10px; }
+.anu-veredicto.ventas { color: #166534; border-color: #166534; background: #f0fdf4; }
+.anu-veredicto.mensajes { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
+.anu-veredicto.nada { color: #92400e; border-color: #92400e; background: #fffbeb; }
+.anu-veredicto.sin_datos { color: #4b5563; border-color: #9ca3af; background: #f9fafb; }
+.anu-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.anu-numeros div { min-width: 0; }
+.anu-numeros dt { font-size: 1rem; color: var(--suave); }
+.anu-numeros dd { margin: 0; font-weight: 700; font-size: 1.1875rem; }
+@media (max-width: 720px) { .anu-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* Enlaces legales de la pantalla de entrada: discretos, pero con tamaño legible. */
 .gate-legal { margin: 14px 0 0; text-align: center; font-size: 15px; color: var(--suave); }
 .gate-legal a { color: var(--suave); }

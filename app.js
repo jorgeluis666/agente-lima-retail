@@ -730,7 +730,7 @@
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
     productos:  {vista: "vistaProductos",  titulo: "Mis Productos", cargar: () => cargarProductos()},
     resultados: {vista: "vistaResultados", titulo: "Resultados de Venta", cargar: () => cargarVentas()},
-    anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios"},
+    anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios", cargar: () => cargarAnuncios()},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
     usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
     superadmin: {vista: "vistaSuperAdmin", titulo: "Super Admin", cargar: () => cargarAdmin()},
@@ -2284,6 +2284,205 @@
   });
   $("prodGuardar").addEventListener("click", guardarProducto);
   $("prodDescartar").addEventListener("click", descartarBorrador);
+
+  // ── Anuncios (Meta Ads, solo lectura) ──────────────────────────────────
+  //
+  // El permiso de Meta se pide con la ventana de Facebook y devuelve un `code` de un solo uso; el canje
+  // y el token viven en `anuncios-meta`, nunca aquí. Lo que se pinta (nombres de anuncios, campañas)
+  // lo escribió alguien en Meta: `textContent` siempre.
+  const anu = {dias: 7, ocupado: false};
+
+  async function llamarAnuncios(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/anuncios-meta", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      const e = new Error(j.error || "No se pudo completar. Inténtalo de nuevo.");
+      e.reconectar = j.reconectar === true;
+      throw e;
+    }
+    return j;
+  }
+
+  function avisoAnu(texto, malo) {
+    const a = $("anuAviso");
+    a.className = "pequeno" + (malo ? " aviso malo" : " suave");
+    a.textContent = texto || "";
+  }
+
+  // Meta entrega el gasto en la moneda de la cuenta: en soles se escribe «S/», en otra, el código.
+  function dineroAnu(valor, moneda) {
+    if (!moneda || moneda === "PEN") return solesPrecio(valor);
+    const n = Number(valor) || 0;
+    return moneda + " " + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  // Misma regla que `veredicto` de _compartido/anuncios.js: solo hechos, nunca «rentable».
+  function veredictoAnu(a) {
+    if (a.ventas > 0) return {clave: "ventas", texto: a.ventas === 1 ? "Te trajo 1 venta" : "Te trajo " + a.ventas + " ventas"};
+    if (a.clientes > 0 || a.mensajes > 0) return {clave: "mensajes", texto: "Trae mensajes, todavía sin ventas confirmadas"};
+    if (a.gasto > 0) return {clave: "nada", texto: "Gastó y no trajo mensajes"};
+    return {clave: "sin_datos", texto: "Sin movimiento en estos días"};
+  }
+
+  function pintarAnuncios(r) {
+    const m = r.moneda;
+    const t = r.totales;
+    $("anuCuenta").textContent = "Cuenta conectada: " + (r.cuenta || "—") +
+      (r.ultima_sync ? " · Actualizado " + new Date(r.ultima_sync).toLocaleString("es-PE", {timeZone: "America/Lima", dateStyle: "short", timeStyle: "short"}) : "");
+    $("anuGasto").textContent = dineroAnu(t.gasto, m);
+    $("anuMensajes").textContent = String(t.mensajes);
+    $("anuVentas").textContent = String(t.ventas);
+    $("anuIngresos").textContent = t.ventas ? "Por " + solesPrecio(t.ingresos) : "Confirmadas por ti";
+    $("anuCosto").textContent = t.costoPorVenta == null ? "—" : dineroAnu(t.costoPorVenta, m);
+    $("anuVacio").hidden = r.filas.length > 0;
+    $("anuLista").replaceChildren(...r.filas.map((a) => {
+      const v = veredictoAnu(a);
+      const fila = nodo("article", "anu-fila");
+      fila.append(nodo("h4", null, a.nombre));
+      if (a.campana) fila.append(nodo("p", "anu-campana", "Campaña: " + a.campana));
+      fila.append(nodo("span", "anu-veredicto " + v.clave, v.texto));
+      const num = nodo("dl", "anu-numeros");
+      const dato = (et, val) => { const d = nodo("div"); d.append(nodo("dt", null, et), nodo("dd", null, val)); num.append(d); };
+      dato("Gastaste", dineroAnu(a.gasto, m));
+      dato("Mensajes", String(a.mensajes));
+      dato("Ventas", a.ventas ? a.ventas + " · " + solesPrecio(a.ingresos) : "0");
+      dato("Costo por venta", a.ventas ? dineroAnu(a.gasto / a.ventas, m) : "—");
+      fila.append(num);
+      return fila;
+    }));
+  }
+
+  function mostrarAnu(cual) {
+    $("anuConectar").hidden = cual !== "conectar";
+    $("anuElegir").hidden = cual !== "elegir";
+    $("anuPanel").hidden = cual !== "panel";
+  }
+
+  function pintarCuentasAnu(lista) {
+    $("anuCuentas").replaceChildren(...lista.map((c) => {
+      const b = nodo("button", "boton", c.nombre + (c.moneda ? " (" + c.moneda + ")" : ""));
+      b.type = "button";
+      b.addEventListener("click", async () => {
+        if (anu.ocupado) return;
+        anu.ocupado = true;
+        avisoAnu("Guardando…");
+        try {
+          await llamarAnuncios({accion: "elegir", ad_account_id: c.id});
+          await cargarAnuncios(true);
+        } catch (err) {
+          avisoAnu(mensajeDeError(err), true);
+        } finally {
+          anu.ocupado = false;
+        }
+      });
+      return b;
+    }));
+  }
+
+  async function cargarAnuncios(forzar) {
+    avisoAnu("");
+    try {
+      const e = await llamarAnuncios({accion: "estado"});
+      $("anuSoloAdmin").hidden = e.puede_cambiar;
+      $("anuBotonConectar").hidden = !e.puede_cambiar;
+      if (e.estado === "elegir_cuenta") {
+        const c = await llamarAnuncios({accion: "cuentas"});
+        pintarCuentasAnu(c.cuentas);
+        return mostrarAnu("elegir");
+      }
+      if (!e.conectado) {
+        mostrarAnu("conectar");
+        if (e.estado === "error") avisoAnu("Meta pide que vuelvas a conectar tu cuenta de anuncios.", true);
+        return;
+      }
+      mostrarAnu("panel");
+      $("anuActualizar").hidden = $("anuDesconectar").hidden = !e.puede_cambiar;
+      // Si hace más de 6 horas que no se actualiza, se actualiza solo al entrar.
+      const vieja = !e.ultima_sync || Date.now() - Date.parse(e.ultima_sync) > 6 * 3600 * 1000;
+      if (e.puede_cambiar && (forzar || vieja)) {
+        avisoAnu("Trayendo tus anuncios de Meta…");
+        try { await llamarAnuncios({accion: "actualizar"}); } catch (err) {
+          if (err.reconectar) return cargarAnuncios();
+          avisoAnu(mensajeDeError(err), true);
+        }
+      }
+      const r = await llamarAnuncios({accion: "resultados", dias: anu.dias});
+      pintarAnuncios(r);
+      if (!$("anuAviso").classList.contains("malo")) avisoAnu("");
+    } catch (err) {
+      avisoAnu(mensajeDeError(err), true);
+    }
+  }
+
+  async function conectarAnuncios() {
+    if (anu.ocupado) return;
+    const meta = window.LR_AGENTE_CONFIG?.meta;
+    if (!meta?.appId) return avisoAnu("La conexión con Meta todavía no está configurada en este sitio.", true);
+    anu.ocupado = true;
+    $("anuBotonConectar").disabled = true;
+    avisoAnu("Abriendo la ventana de Meta…");
+    try {
+      const FB = await cargarSdkDeMeta(meta.appId);
+      const opciones = meta.adsConfigId
+        ? {config_id: meta.adsConfigId, response_type: "code", override_default_response_type: true}
+        : {scope: "ads_read", response_type: "code", override_default_response_type: true};
+      const respuesta = await new Promise((resolver) => FB.login(resolver, opciones));
+      const code = respuesta?.authResponse?.code;
+      if (!code) { avisoAnu("No se completó la conexión. Puedes intentarlo cuando quieras."); return; }
+      avisoAnu("Conectando…");
+      const r = await llamarAnuncios({accion: "conectar", code});
+      if (r.cuentas && r.cuentas.length) { pintarCuentasAnu(r.cuentas); mostrarAnu("elegir"); avisoAnu(""); }
+      else await cargarAnuncios(true);
+    } catch (err) {
+      avisoAnu(err.message === "bloqueado"
+        ? "No se pudo cargar la ventana de Meta. Suele ser un bloqueador de anuncios: desactívalo para este sitio."
+        : mensajeDeError(err), true);
+    } finally {
+      anu.ocupado = false;
+      $("anuBotonConectar").disabled = false;
+    }
+  }
+
+  $("anuBotonConectar").addEventListener("click", conectarAnuncios);
+  $("anuActualizar").addEventListener("click", async () => {
+    if (anu.ocupado) return;
+    anu.ocupado = true;
+    $("anuActualizar").disabled = true;
+    await cargarAnuncios(true);
+    anu.ocupado = false;
+    $("anuActualizar").disabled = false;
+  });
+  $("anuDesconectar").addEventListener("click", () => {
+    if ($("anuPanel").querySelector(".prod-confirma")) return;
+    const pregunta = nodo("div", "prod-confirma");
+    pregunta.append(nodo("p", null, "¿Desconectar tu cuenta de anuncios? Se borra el permiso; lo que ya se trajo se conserva."));
+    const si = nodo("button", "boton primario", "Sí, desconectar");
+    const no = nodo("button", "boton", "No");
+    si.type = no.type = "button";
+    no.addEventListener("click", () => pregunta.remove());
+    si.addEventListener("click", async () => {
+      si.disabled = true;
+      try { await llamarAnuncios({accion: "desconectar"}); await cargarAnuncios(); }
+      catch (err) { avisoAnu(mensajeDeError(err), true); }
+    });
+    pregunta.append(si, no);
+    $("anuPanel").prepend(pregunta);
+  });
+  for (const b of document.querySelectorAll("#anuPanel .res-filtro")) {
+    b.addEventListener("click", async () => {
+      anu.dias = Number(b.dataset.dias);
+      for (const x of document.querySelectorAll("#anuPanel .res-filtro")) {
+        x.classList.toggle("activo", x === b);
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      }
+      try { pintarAnuncios(await llamarAnuncios({accion: "resultados", dias: anu.dias})); } catch (err) { avisoAnu(mensajeDeError(err), true); }
+    });
+  }
 
   // ── Resultados de Venta y pedidos ───────────────────────────────────────
   //
