@@ -313,10 +313,32 @@ test('la pantalla: progreso, tabla de siete columnas, fila Borrador y celular ap
   assert.match(html, /id="prodFilaBorrador"/);
   assert.match(app, /"Paso " \+ pr\.paso \+ " de " \+ pr\.total \+ " · Completitud del producto: " \+ pr\.pct \+ "%"/);
   assert.match(app, /"Borrador · paso "/);
-  assert.match(app, /"Completar"/);
+  assert.match(app, /"Continuar"/);
   assert.match(app, /"Editar"/);
   assert.match(app, /"Archivar"/);
   assert.match(app, /\/condiciones_entrega\/\.test\(error\.message/);          // sigue andando antes de correr el SQL
   assert.match(css, /data-etiqueta|attr\(data-etiqueta\)/);
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
+});
+
+test('la pantalla: encabezado, asistente + vista previa arriba, catálogo con pestañas abajo', () => {
+  assert.match(html, /<h1 class="prod-titulo">Mis Productos<\/h1>/);
+  for (const id of ['prodBuscar', 'prodNuevo', 'prodChips', 'prodPrevTitulo', 'prodPrevFoto', 'prodPrevNombre', 'prodPrevPrecio', 'prodPrevEntrega', 'prodGuardar', 'prodDescartar']) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  for (const t of ['Asistente de Carga', 'Vista previa en tiempo real', 'Catálogo de Productos']) assert.ok(html.includes(t), t);
+  for (const f of ['todos', 'venta', 'agotados', 'borradores']) assert.ok(html.includes(`data-filtro="${f}"`), f);
+  // «Guardar producto» vive en la vista previa y solo aparece con la ficha completa
+  assert.match(app, /\$\("prodGuardar"\)\.hidden = !\(b && b\.listo\)/);
+  // agregar con un borrador a medias pregunta antes de descartarlo
+  assert.match(html, /Si empiezas uno nuevo, ese borrador se descarta/);
+  assert.match(app, /\$\("prodConfirmaNuevo"\)\.hidden = false/);
+  // filtros y buscador en el navegador; los datos se pintan con textContent
+  assert.match(app, /function pintarCatalogo\(\)/);
+  assert.match(app, /f === "venta" && p\.activo/);
+  assert.match(app, /"✓ " : ""/);
+  assert.match(css, /\.prod-arriba \{ display: grid; grid-template-columns: minmax\(0, 1\.5fr\) minmax\(0, 1fr\)/);
+  assert.match(css, /\.prod-layout\[data-pestana="lista"\] \.prod-arriba \{ display: none; \}/);
+  assert.match(css, /\.prod-filtro \{ min-height: 44px/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
