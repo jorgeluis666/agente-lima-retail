@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=49">
+<link rel="stylesheet" href="estilos.css?v=50">
 </head>
 <body>
 
@@ -907,22 +907,7 @@
           <aside class="prod-vista" aria-label="Vista previa y productos por aprobar">
             <h2>Vista previa en tiempo real</h2>
             <p class="suave" id="prodPrevTitulo">Aquí verás cómo va quedando tu producto.</p>
-            <div class="prod-prev" id="prodBorrador" hidden>
-              <div class="prod-prev-foto" id="prodPrevFoto"></div>
-              <div class="prod-prev-datos">
-                <p class="prod-prev-nombre" id="prodPrevNombre"></p>
-                <p class="prod-prev-precio" id="prodPrevPrecio"></p>
-                <p class="pequeno" id="prodPrevAtributos"></p>
-                <p class="pequeno" id="prodPrevEntrega"></p>
-                <p class="prod-estado borrador" id="prodPrevEstado"></p>
-              </div>
-            </div>
-            <div class="prod-borrador-fotos" id="prodBorradorFotos"></div>
-            <p class="prod-resumen" id="prodResumen"></p>
-            <div class="prod-botones" id="prodBotonesPrev" hidden>
-              <button type="button" class="boton" id="prodGuardar" hidden>Pasar a la lista</button>
-              <button type="button" class="boton secundario" id="prodDescartar">Empezar de nuevo</button>
-            </div>
+            <div id="prodActual"></div>
 
             <div class="prod-cola" id="prodColaCaja" hidden>
               <div class="prod-cola-cab">
@@ -931,8 +916,8 @@
               </div>
               <p class="pequeno suave">Revisa cada uno. Al aprobarlo pasa a tu catálogo y tu agente ya puede venderlo.</p>
               <div class="prod-cola-lista" id="prodCola"></div>
-              <p class="pequeno" id="prodColaAviso" role="status"></p>
             </div>
+            <p class="pequeno" id="prodColaAviso" role="status"></p>
           </aside>
         </div>
 
@@ -1361,6 +1346,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

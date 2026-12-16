@@ -2057,36 +2057,29 @@
     hilo.scrollTop = hilo.scrollHeight;
   }
 
-  // «Vista previa en tiempo real»: lo que la ficha lleva reunido, aunque todavía no se pueda guardar.
-  // «Guardar producto» solo aparece cuando el servidor dice que ya está completo.
+  // «Vista previa en tiempo real»: el producto en curso, en una tarjeta que se corrige con el lápiz de cada campo
+  // y se aprueba o se elimina desde ahí. Es la misma tarjeta que usan los de la lista «Por aprobar».
   async function pintarVistaPrevia() {
     const b = prodBorrador;
     const f = b?.ficha;
     const hay = !!f && !!(f.nombre || f.precio || (f.fotos || []).length || Object.keys(f.atributos || {}).length);
-    $("prodBorrador").hidden = !hay;
-    $("prodBotonesPrev").hidden = !hay;
-    $("prodGuardar").hidden = !(b && b.listo);
-    $("prodResumen").textContent = b && b.listo ? b.resumen : "";
+    const caja = $("prodActual");
     if (!hay) {
       $("prodPrevTitulo").textContent = "Aquí verás cómo va quedando tu producto.";
-      $("prodBorradorFotos").replaceChildren();
+      caja.replaceChildren();
       return;
     }
     const pr = b.progreso || {paso: 1, total: 6};
-    $("prodPrevTitulo").textContent = "Borrador en proceso (paso " + pr.paso + " de " + pr.total + ")";
+    $("prodPrevTitulo").textContent = "Producto en proceso (paso " + pr.paso + " de " + pr.total + ")";
     await firmarFotos(f.fotos);
-    $("prodPrevFoto").replaceChildren(f.fotos?.[0]
-      ? foto(f.fotos[0], f.nombre, "prod-foto")
-      : nodo("span", "prod-foto-vacia", "Sin foto"));
-    $("prodPrevNombre").textContent = f.nombre || "Sin nombre todavía";
-    const oferta = f.oferta != null && Number(f.oferta) < Number(f.precio);
-    $("prodPrevPrecio").textContent = f.precio
-      ? solesPrecio(f.precio) + (oferta ? " · Oferta: " + solesPrecio(f.oferta) : "")
-      : "Falta el precio";
-    $("prodPrevAtributos").textContent = "Atributos: " + (textoAtributos(f.atributos) || "sin definir");
-    $("prodPrevEntrega").textContent = "Envío: " + (f.entrega || "sin definir");
-    $("prodPrevEstado").textContent = "Borrador";
-    $("prodBorradorFotos").replaceChildren(...(f.fotos || []).slice(1).map((r) => foto(r, f.nombre, "prod-foto-mini")));
+    caja.replaceChildren(tarjetaFicha(f, "actual", !!b.listo));
+  }
+
+  // Todo el panel derecho de una vez: se llama al cambiar un campo, sin tocar el chat.
+  async function repintarPanel() {
+    await pintarFilaBorrador();
+    await pintarVistaPrevia();
+    await pintarCola();
   }
 
   async function pintarAdjuntas() {
@@ -2183,27 +2176,6 @@
     } finally {
       prodOcupado = false;
       refrescarEnvioProd();
-    }
-  }
-
-  // «Pasar a la lista»: un producto con nombre y precio puede irse a «Por aprobar» sin esperar al último paso.
-  async function guardarProducto() {
-    if (prodOcupado || !prodBorrador?.listo) return;
-    prodOcupado = true;
-    $("prodGuardar").disabled = true;
-    avisoProd("Pasándolo a la lista…");
-    try {
-      const r = await llamarCatalogo({accion: "a_la_lista"});
-      prodBorrador = r.borrador;
-      prodAdjuntas = [];
-      await pintarBorrador();
-      await pintarAdjuntas();
-      avisoProd("");
-    } catch (err) {
-      avisoProd(mensajeDeError(err), true);
-    } finally {
-      prodOcupado = false;
-      $("prodGuardar").disabled = false;
     }
   }
 
@@ -2335,8 +2307,9 @@
   // ── «Por aprobar» ───────────────────────────────────────────────────────
   // Los productos completos esperan aquí hasta que el dueño los aprueba; solo entonces bajan a la base y al
   // catálogo. Lo que se muestra lo escribió el dueño o el asistente: textContent siempre.
-  let prodEditando = null;      // id de la ficha cuyo formulario corto está abierto
-  let prodQuitando = null;      // id de la ficha que está pidiendo confirmación para quitarse
+  let prodCampo = null;         // {id, clave}: el campo que se está editando
+  let prodFotosAbierto = null;  // id de la tarjeta cuyo panel de fotos está abierto
+  let prodEliminando = null;    // id de la tarjeta que pide confirmar «Eliminar»
 
   function avisoCola(texto, malo) {
     const a = $("prodColaAviso");
@@ -2350,8 +2323,7 @@
     try {
       const r = await llamarCatalogo(cuerpo);
       prodBorrador = r.borrador;
-      prodEditando = null;
-      prodQuitando = null;
+      prodCampo = prodFotosAbierto = prodEliminando = null;
       await pintarBorrador();
       if (r.aprobados) await cargarListaProductos();
       const fallos = (r.fallos || []).length;
@@ -2363,79 +2335,170 @@
     }
   }
 
-  function campoCola(etiqueta, valor, ancho) {
-    const caja = nodo("label", "prod-campo" + (ancho ? " ancho" : ""));
-    caja.append(nodo("span", null, etiqueta));
-    const i = nodo("input");
-    i.type = "text";
-    i.value = valor == null ? "" : String(valor);
-    i.maxLength = 120;
-    caja.append(i);
-    return {caja, input: i};
+  // Cambia campos de una tarjeta («actual» o el id de la lista) y repinta solo el panel.
+  async function editarFicha(id, campos) {
+    if (prodOcupado) return false;
+    prodOcupado = true;
+    try {
+      const r = await llamarCatalogo({accion: "editar_ficha", ficha_id: id, campos});
+      prodBorrador = r.borrador;
+      prodCampo = null;
+      avisoCola("");
+      await repintarPanel();
+      return true;
+    } catch (err) {
+      avisoCola(mensajeDeError(err), true);
+      return false;
+    } finally {
+      prodOcupado = false;
+    }
   }
 
-  function tarjetaCola(c) {
-    const p = c.producto;
-    const t = nodo("article", "prod-cola-item");
-    if (!p) {
-      t.append(nodo("p", "pequeno aviso malo", c.error || "A este producto le falta un dato."));
+  // Los campos que tienen lápiz. `valor` es lo que se ve en el campo de edición; `texto`, lo que se lee.
+  const CAMPOS_FICHA = [
+    {clave: "nombre", etiqueta: "Nombre",
+      valor: (f) => f.nombre || "", texto: (f) => f.nombre || "Sin nombre todavía"},
+    {clave: "precio", etiqueta: "Precio",
+      valor: (f) => (f.precio == null ? "" : String(f.precio)), texto: (f) => (f.precio == null ? "Falta el precio" : solesPrecio(f.precio))},
+    {clave: "oferta", etiqueta: "Oferta",
+      valor: (f) => (f.oferta == null ? "" : String(f.oferta)), texto: (f) => (f.oferta == null ? "Sin oferta" : solesPrecio(f.oferta))},
+    {clave: "atributos", etiqueta: "Atributos", ayuda: "Ej.: Talla: M, L; Color: negro",
+      valor: (f) => Object.entries(f.atributos || {}).map(([k, v]) => k + ": " + v).join("; "),
+      texto: (f) => textoAtributos(f.atributos) || "Sin definir"},
+    {clave: "entrega", etiqueta: "Envío y condiciones",
+      valor: (f) => f.entrega || "", texto: (f) => f.entrega || "Sin definir"},
+    {clave: "disponible", etiqueta: "Estado", select: true,
+      valor: (f) => (f.disponible === false ? "no" : "si"), texto: (f) => (f.disponible === false ? "Agotado" : "En venta")},
+  ];
+
+  function filaCampo(def, f, id) {
+    const fila = nodo("div", "prod-campo-fila");
+    fila.append(nodo("span", "prod-campo-etiqueta", def.etiqueta));
+    const abierto = prodCampo && prodCampo.id === id && prodCampo.clave === def.clave;
+    if (!abierto) {
+      const valor = nodo("span", "prod-campo-valor" + (def.valor(f) === "" || (def.clave === "oferta" && f.oferta == null) ? " suave" : ""), def.texto(f));
+      const lapiz = nodo("button", "prod-lapiz", "✎");
+      lapiz.type = "button";
+      lapiz.setAttribute("aria-label", "Editar " + def.etiqueta.toLowerCase());
+      lapiz.title = "Editar";
+      lapiz.addEventListener("click", () => { prodCampo = {id, clave: def.clave}; prodEliminando = null; pintarCola(); pintarVistaPrevia(); });
+      fila.append(valor, lapiz);
+      return fila;
+    }
+    let entrada;
+    if (def.select) {
+      entrada = nodo("select");
+      for (const [v, t] of [["si", "En venta"], ["no", "Agotado"]]) { const o = nodo("option", null, t); o.value = v; entrada.append(o); }
+      entrada.value = def.valor(f);
     } else {
-      const fila = nodo("div", "prod-cola-fila");
-      fila.append(foto(p.fotos?.[0], p.nombre, "prod-foto-mini"));
-      const datos = nodo("div");
-      datos.append(nodo("strong", null, p.nombre));
-      const oferta = p.oferta != null && Number(p.oferta) < Number(p.precio);
-      datos.append(nodo("p", "prod-prev-precio", solesPrecio(p.precio) + (oferta ? " · Oferta: " + solesPrecio(p.oferta) : "")));
-      const a = textoAtributos(p.atributos);
-      if (a) datos.append(nodo("p", "pequeno", a));
-      datos.append(nodo("p", "pequeno" + (p.entrega ? "" : " suave"), "Envío: " + (p.entrega || "sin definir")));
-      if (p.disponible === false) datos.append(nodo("p", "pequeno", "Agotado"));
-      fila.append(datos);
-      t.append(fila);
+      entrada = nodo("input");
+      entrada.type = "text";
+      entrada.maxLength = def.clave === "entrega" || def.clave === "atributos" ? 300 : 120;
+      entrada.value = def.valor(f);
+      if (def.clave === "precio" || def.clave === "oferta") entrada.inputMode = "decimal";
+      if (def.ayuda) entrada.placeholder = def.ayuda;
+    }
+    entrada.setAttribute("aria-label", def.etiqueta);
+    const ok = nodo("button", "boton primario", "Guardar");
+    const no = nodo("button", "boton", "Cancelar");
+    ok.type = no.type = "button";
+    no.addEventListener("click", () => { prodCampo = null; pintarCola(); pintarVistaPrevia(); });
+    const guardar = async () => {
+      let v = entrada.value;
+      if (def.clave === "precio" || def.clave === "oferta") v = v.trim().replace(",", ".");
+      if (def.select) v = v === "si";
+      ok.disabled = true;
+      if (!(await editarFicha(id, {[def.clave]: v}))) ok.disabled = false;
+    };
+    ok.addEventListener("click", guardar);
+    entrada.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); guardar(); }
+      if (ev.key === "Escape") no.click();
+    });
+    fila.classList.add("editando");
+    const acciones = nodo("div", "prod-botones");
+    acciones.append(ok, no);
+    fila.append(entrada, acciones);
+    setTimeout(() => entrada.focus(), 0);
+    return fila;
+  }
+
+  // Sube fotos nuevas y las pone en ESTA tarjeta (el chat no se entera: no son un mensaje).
+  async function agregarFotosA(id, archivos) {
+    if (prodOcupado) return;
+    prodOcupado = true;
+    avisoCola("Subiendo…");
+    try {
+      const rutas = [];
+      for (const f of [...archivos].slice(0, MAX_FOTOS_TURNO)) {
+        const r = await llamarCatalogo({accion: "subir_foto", base64: await achicar(f)});
+        rutas.push(r.ruta);
+      }
+      const r = await llamarCatalogo({accion: "editar_ficha", ficha_id: id, campos: {fotos_agregar: rutas}});
+      prodBorrador = r.borrador;
+      avisoCola("");
+      await repintarPanel();
+    } catch (err) {
+      avisoCola(mensajeDeError(err), true);
+    } finally {
+      prodOcupado = false;
+    }
+  }
+
+  // La tarjeta de un producto, en curso o de la lista: foto con lápiz, campos con lápiz, Aprobar y Eliminar.
+  function tarjetaFicha(f, id, listo) {
+    const t = nodo("article", "prod-cola-item");
+    const fotos = f.fotos || [];
+    const cab = nodo("div", "prod-cola-fila");
+    const marco = nodo("div", "prod-foto-marco");
+    marco.append(fotos[0] ? foto(fotos[0], f.nombre, "prod-foto") : nodo("span", "prod-foto-vacia", "Sin foto"));
+    const lapizFoto = nodo("button", "prod-lapiz prod-lapiz-foto", "✎");
+    lapizFoto.type = "button";
+    lapizFoto.setAttribute("aria-label", "Cambiar las fotos");
+    lapizFoto.title = "Fotos";
+    lapizFoto.addEventListener("click", () => { prodFotosAbierto = prodFotosAbierto === id ? null : id; pintarCola(); pintarVistaPrevia(); });
+    marco.append(lapizFoto);
+    cab.append(marco);
+    const campos = nodo("div", "prod-campos");
+    for (const def of CAMPOS_FICHA) campos.append(filaCampo(def, f, id));
+    cab.append(campos);
+    t.append(cab);
+
+    if (prodFotosAbierto === id) {
+      const panel = nodo("div", "prod-fotos-panel");
+      for (const r of fotos) {
+        const c = nodo("div", "prod-adjunta");
+        const quitar = nodo("button", "prod-quitar", "Quitar");
+        quitar.type = "button";
+        quitar.setAttribute("aria-label", "Quitar esta foto");
+        quitar.addEventListener("click", () => editarFicha(id, {fotos_quitar: [r]}));
+        c.append(foto(r, f.nombre, "prod-foto-mini"), quitar);
+        panel.append(c);
+      }
+      const mas = nodo("button", "boton", "+ Agregar fotos");
+      mas.type = "button";
+      const archivos = nodo("input");
+      archivos.type = "file";
+      archivos.accept = "image/jpeg,image/png,image/webp";
+      archivos.multiple = true;
+      archivos.hidden = true;
+      archivos.addEventListener("change", () => { if (archivos.files.length) agregarFotosA(id, archivos.files); });
+      mas.addEventListener("click", () => archivos.click());
+      panel.append(mas, archivos);
+      t.append(panel);
     }
 
-    if (prodEditando === c.id && p) {
-      const f = nodo("div", "prod-cola-form");
-      const n = campoCola("Nombre", p.nombre, true);
-      const pr = campoCola("Precio en soles", p.precio);
-      const of = campoCola("Oferta (déjalo vacío si no hay)", p.oferta);
-      const en = campoCola("Envío y condiciones", p.entrega, true);
-      f.append(n.caja, pr.caja, of.caja, en.caja);
-      const botones = nodo("div", "prod-botones");
-      const ok = nodo("button", "boton primario", "Guardar cambios y aprobar");
-      const no = nodo("button", "boton", "Cancelar");
-      ok.type = no.type = "button";
-      no.addEventListener("click", () => { prodEditando = null; pintarCola(); });
-      ok.addEventListener("click", async () => {
-        if (prodOcupado) return;
-        ok.disabled = true;
-        try {
-          const r = await llamarCatalogo({accion: "editar_ficha", ficha_id: c.id, campos: {
-            nombre: n.input.value, precio: pr.input.value.replace(",", "."),
-            oferta: of.input.value.trim().replace(",", "."), entrega: en.input.value,
-          }});
-          prodBorrador = r.borrador;
-        } catch (err) {
-          avisoCola(mensajeDeError(err), true);
-          ok.disabled = false;
-          return;
-        }
-        await accionCola({accion: "aprobar", ficha_id: c.id}, "Aprobado. Ya está en tu catálogo.");
-      });
-      botones.append(ok, no);
-      f.append(botones);
-      t.append(f);
-      return t;
-    }
-
-    if (prodQuitando === c.id) {
+    if (prodEliminando === id) {
       const q = nodo("div", "prod-confirma");
-      q.append(nodo("p", null, "¿Quitar este producto de la lista? No se guarda en tu catálogo."));
-      const si = nodo("button", "boton primario", "Sí, quitarlo");
+      q.append(nodo("p", null, "¿Eliminar este producto? No se guarda en tu catálogo."));
+      const si = nodo("button", "boton primario", "Sí, eliminarlo");
       const no = nodo("button", "boton", "No");
       si.type = no.type = "button";
-      no.addEventListener("click", () => { prodQuitando = null; pintarCola(); });
-      si.addEventListener("click", () => accionCola({accion: "quitar", ficha_id: c.id}, "Lo quitaste de la lista."));
+      no.addEventListener("click", () => { prodEliminando = null; pintarCola(); pintarVistaPrevia(); });
+      si.addEventListener("click", async () => {
+        if (id === "actual") { prodEliminando = null; await descartarBorrador(); await cargarListaProductos(); }
+        else await accionCola({accion: "quitar", ficha_id: id}, "Lo eliminaste de la lista.");
+      });
       q.append(si, no);
       t.append(q);
       return t;
@@ -2443,15 +2506,15 @@
 
     const botones = nodo("div", "prod-botones");
     const aprobar = nodo("button", "boton primario", "Aprobar");
-    const editar = nodo("button", "boton", "Editar y aprobar");
-    const quitar = nodo("button", "boton", "Quitar");
-    aprobar.type = editar.type = quitar.type = "button";
-    aprobar.disabled = !p;
-    editar.disabled = !p;
-    aprobar.addEventListener("click", () => accionCola({accion: "aprobar", ficha_id: c.id}, "Aprobado. Ya está en tu catálogo."));
-    editar.addEventListener("click", () => { prodEditando = c.id; prodQuitando = null; pintarCola(); });
-    quitar.addEventListener("click", () => { prodQuitando = c.id; prodEditando = null; pintarCola(); });
-    botones.append(aprobar, editar, quitar);
+    const eliminar = nodo("button", "boton", "Eliminar");
+    aprobar.type = eliminar.type = "button";
+    aprobar.disabled = !listo;
+    if (!listo) aprobar.title = "Falta el nombre o el precio";
+    aprobar.addEventListener("click", () => accionCola(
+      id === "actual" ? {accion: "aprobar", ficha_id: "actual", borrador_id: prodBorrador.borrador_id} : {accion: "aprobar", ficha_id: id},
+      "Aprobado. Tu agente ya puede venderlo."));
+    eliminar.addEventListener("click", () => { prodEliminando = id; prodCampo = null; pintarCola(); pintarVistaPrevia(); });
+    botones.append(aprobar, eliminar);
     t.append(botones);
     return t;
   }
@@ -2462,8 +2525,8 @@
     $("prodColaN").textContent = cola.length ? "(" + cola.length + ")" : "";
     $("prodAprobarTodos").hidden = cola.length < 2;
     if (!cola.length) { $("prodCola").replaceChildren(); return; }
-    await firmarFotos(cola.map((c) => c.producto?.fotos?.[0]));
-    $("prodCola").replaceChildren(...cola.map(tarjetaCola));
+    await firmarFotos(cola.flatMap((c) => c.producto?.fotos || []));
+    $("prodCola").replaceChildren(...cola.map((c) => tarjetaFicha(c.producto || {nombre: "", fotos: []}, c.id, !!c.producto)));
   }
 
   // La fila «Borrador»: lo que la ficha lleva reunido aunque todavía no se pueda guardar. Si el dueño
@@ -2593,9 +2656,7 @@
     await descartarBorrador();
     irAlChat("");
   });
-  $("prodGuardar").addEventListener("click", guardarProducto);
   $("prodAprobarTodos").addEventListener("click", () => accionCola({accion: "aprobar_todos"}, "Aprobaste todos. Ya están en tu catálogo."));
-  $("prodDescartar").addEventListener("click", descartarBorrador);
 
   // ── Anuncios (Meta Ads, solo lectura) ──────────────────────────────────
   //
