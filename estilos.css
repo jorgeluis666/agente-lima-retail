@@ -1189,27 +1189,29 @@ a { color: var(--azul); }
 .prod-pastilla.arrastrando { opacity: .45; }
 .prod-pastilla.sobre { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .2); }
 .prod-pastilla .prod-foto-marco, .prod-pastilla .prod-foto-marco .prod-foto, .prod-pastilla .prod-foto-marco .prod-foto-vacia { width: 100px; height: 100px; border-radius: 12px; }
-.prod-pastilla .prod-foto-marco .prod-foto { object-fit: cover; background: #f1f2f4; }
+.prod-pastilla .prod-foto-marco .prod-foto { object-fit: contain; background: #f3f4f6; border: 1px solid #e5e7eb; box-sizing: border-box; padding: 4px; }
 .prod-pastilla .prod-foto-marco .prod-foto-vacia { display: grid; place-items: center; font-size: .75rem; text-align: center; background: #f1f2f4; color: var(--suave); }
-.prod-pastilla .prod-lapiz-foto { min-width: 34px; min-height: 34px; width: 34px; height: 34px; padding: 0; font-size: 1rem; top: -6px; right: -6px; }
-.prod-arrastre { align-self: center; min-width: 22px; height: 56px; padding: 0; border: 0; background: transparent; color: #94a3b8; font-size: 1rem; letter-spacing: -4px; cursor: grab; border-radius: 8px; }
-.prod-arrastre:hover, .prod-arrastre:focus-visible { color: #2563eb; background: #eff6ff; }
+.prod-pastilla .prod-lapiz-foto { display: grid; place-items: center; min-width: 34px; min-height: 34px; width: 34px; height: 34px; padding: 0; top: -8px; right: -8px; border: 1px solid #dbe5f2; }
+.prod-arrastre { align-self: center; display: grid; grid-template-columns: repeat(2, 4px); gap: 4px; justify-content: center; align-content: center; width: 22px; height: 56px; padding: 0; border: 0; background: transparent; cursor: grab; border-radius: 8px; }
+.prod-arrastre i { width: 4px; height: 4px; border-radius: 50%; background: #cbd5e1; }
+.prod-arrastre:hover i, .prod-arrastre:focus-visible i { background: #2563eb; }
+.prod-arrastre:focus-visible { outline: 2px solid #2563eb; }
 .prod-pastilla-cuerpo { min-width: 0; display: grid; gap: 6px; }
 .prod-pastilla-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .prod-nombre { padding: 0; border: 0; background: transparent; font: inherit; font-size: 1.0625rem; font-weight: 700; color: var(--tinta); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .prod-nombre:hover, .prod-nombre:focus-visible { color: #1d4ed8; text-decoration: underline; outline: none; }
 .prod-lapiz-chico { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; font-size: .875rem; border-width: 1px; }
 .prod-etiqueta { font-size: .75rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 10px; }
-.prod-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.prod-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 12px; font: inherit; font-size: .8125rem; color: var(--tinta);
-  background: #fff; border: 1px solid var(--borde); border-radius: 999px; cursor: pointer; }
+.prod-tags { display: flex; flex-wrap: wrap; gap: 6px 6px; }
+.prod-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 2px 10px; font: inherit; font-size: .8125rem; color: var(--tinta);
+  background: #fff; border: 1px solid #dfe3ea; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .prod-tag:hover, .prod-tag:focus-visible { border-color: #2563eb; background: #f8fbff; outline: none; }
 .prod-tag.malo { color: #b42318; background: #fef3f2; border-color: #fecdca; font-weight: 700; }
-.prod-tag-lapiz { color: #64748b; font-size: .8125rem; }
+.prod-tag-lapiz { display: inline-flex; color: #64748b; }
 .prod-tag.malo .prod-tag-lapiz { color: #b42318; }
 .prod-pastilla-acciones { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 44px; gap: 8px; margin-top: 4px; }
 .prod-pastilla-acciones .boton { min-height: 44px; padding: 6px 12px; font-size: 1rem; white-space: nowrap; }
-.prod-papelera { padding: 0 !important; font-size: 1.125rem !important; }
+.prod-papelera { display: grid; place-items: center; padding: 0 !important; color: #475569; }
 .prod-pastilla > .prod-editor, .prod-pastilla > .prod-fotos-panel, .prod-pastilla > .prod-confirma { grid-column: 1 / -1; }
 .prod-editor { display: grid; gap: 6px; padding: 8px 10px 10px; background: #f8fbff; border: 1px solid #bfdbfe; border-radius: 12px; }
 .prod-editor input, .prod-editor select { min-height: 44px; font: inherit; padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
