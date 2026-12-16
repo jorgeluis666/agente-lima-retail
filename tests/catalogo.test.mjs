@@ -100,7 +100,7 @@ test('una ruta de foto es del negocio o no es', () => {
 test('seis fotos por mensaje: el límite existe en la función y avisa en la pantalla', () => {
   assert.equal(MAX_FOTOS_POR_TURNO, 6);
   assert.match(funcion, /fotos\.length > MAX_FOTOS_POR_TURNO/);
-  assert.match(html, /Puedes mandar hasta 6 fotos por mensaje/);
+  assert.match(html, /Hasta 6 fotos por mensaje/);
   assert.match(app, /const MAX_FOTOS_TURNO = 6/);
   assert.match(app, /Solo caben " \+ MAX_FOTOS_TURNO/);
 });
