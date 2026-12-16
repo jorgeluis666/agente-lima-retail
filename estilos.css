@@ -1003,3 +1003,25 @@ a { color: var(--azul); }
   .res-linea-total { text-align: left; }
 }
 @media (max-width: 480px) { .res-tarjetas { grid-template-columns: 1fr; } }
+
+/* ── Mi negocio: la conversación privada del dueño ──────────────────────────────────────────
+   Pensado para quien no es técnico: letra de 18 px, botones de 48 px de alto y una sola cosa por
+   pantalla. Los mensajes del asistente conservan los saltos de línea (white-space: pre-wrap)
+   porque las propuestas llegan en varias líneas. */
+.negocio { padding: 0 22px 18px; max-width: 880px; width: 100%; margin: 0 auto; }
+.negocio-privado { margin: 14px 0 8px; font-size: 14px; color: var(--suave); }
+.negocio-hilo { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 6px 0 12px; }
+.negocio-msg { max-width: 88%; padding: 12px 16px; border-radius: 14px; font-size: 18px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.negocio-msg.asistente { align-self: flex-start; background: var(--tarjeta); border: 1px solid var(--borde); }
+.negocio-msg.usuario { align-self: flex-end; background: var(--azul-suave); border: 1px solid var(--azul-linea); }
+.negocio-msg.pensando { color: var(--suave); font-style: italic; }
+.negocio-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 10px; }
+.negocio-sugerencias .boton { min-height: 48px; font-size: 17px; text-align: left; white-space: normal; }
+.negocio-form { display: flex; gap: 10px; align-items: flex-end; }
+.negocio-form textarea { flex: 1; min-height: 52px; max-height: 160px; resize: vertical; font: inherit; font-size: 18px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--tarjeta); color: var(--tinta); }
+.negocio-form .boton { min-height: 52px; min-width: 96px; font-size: 18px; }
+.negocio-aviso { min-height: 22px; margin: 8px 0 0; font-size: 15px; }
+.negocio-aviso.error { color: var(--rojo); }
+.lateral-nombre[role="link"] { cursor: pointer; }
+.lateral-nombre[role="link"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 4px; }
+.solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

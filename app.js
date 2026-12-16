@@ -725,6 +725,7 @@
   // Un módulo = una vista, un título y, si hace falta, algo que cargar la primera vez. Tenerlo en
   // una tabla y no en una cadena de `if` es lo que hace que añadir el quinto módulo sea una línea.
   const MODULOS = {
+    negocio:  {vista: "vistaNegocio",  titulo: "Mi negocio",        cargar: () => cargarNegocio()},
     agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
     productos:  {vista: "vistaProductos",  titulo: "Mis Productos", cargar: () => cargarProductos()},
@@ -756,7 +757,11 @@
   }
 
   function mostrarVista(cual) {
-    if (!Object.hasOwn(MODULOS, cual)) cual = "agente";
+    // Sin una dirección conocida se abre «Mi negocio», pero solo cuando la cuenta ya está lista: si falta
+    // pagar o conectar el número, lo que hay que ver son esos pasos, que viven en la bandeja.
+    if (!Object.hasOwn(MODULOS, cual)) {
+      cual = cuenta && cuenta.planAlDia && cuenta.numero_conectado ? "negocio" : "agente";
+    }
     // Escribir #agenda en la barra de un negocio que vende productos (o al revés) no abre nada.
     if (MODULO_SOLO[cual] && MODULO_SOLO[cual] !== modoActual()) cual = "agente";
     // Quien no es super admin no llega a esa vista ni escribiendo #superadmin en la barra.
@@ -2628,6 +2633,128 @@
       await Promise.all([cargarResultados(), cargarPedidos()]);
     } catch (err) { avisoRes("resAnularAviso", err.message, true); }
   }));
+
+  // ── Mi negocio: la conversación privada del dueño ────────────────────────
+  // El asistente PROPONE y la base APLICA. Aquí solo se manda el texto que escribió el dueño: no hay
+  // ningún botón que cambie precios ni registre ventas, y el «Confirmar 42» lo lee el servidor. Todo
+  // lo que se pinta (incluido lo que dice el asistente) entra por textContent.
+  const negocio = {enviando: false, op: null, opTexto: ""};
+
+  async function llamarNegocio(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/mi-negocio", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const respuesta = await r.json().catch(() => ({}));
+    if (!r.ok || !respuesta.ok) throw new Error(respuesta.error || "No se pudo completar. Inténtalo de nuevo.");
+    return respuesta;
+  }
+
+  function negocioBurbuja(rol, texto, extra) {
+    const hilo = $("negocioHilo");
+    const b = nodo("div", "negocio-msg " + rol + (extra ? " " + extra : ""), texto);
+    hilo.appendChild(b);
+    hilo.scrollTop = hilo.scrollHeight;
+    return b;
+  }
+
+  function negocioAviso(texto, error) {
+    const a = $("negocioAviso");
+    a.textContent = texto || "";
+    a.classList.toggle("error", !!error);
+  }
+
+  function saludoNegocio(r) {
+    if (r.modo === "ecommerce") {
+      return r.primer_producto
+        ? "Hola. Para empezar, sube la foto y el precio de tu primer producto en «Mis Productos». Después yo te ayudo con las ventas."
+        : "Hola. Pregúntame por tus ventas o dime qué quieres hacer. Por ejemplo: «¿Cuánto vendí esta semana?»";
+    }
+    return "Hola. Soy tu asistente privado. Por ahora te oriento con el panel; tus citas las ves en «Agenda».";
+  }
+
+  function pintarSugerenciasNegocio(lista) {
+    const caja = $("negocioSugerencias");
+    caja.replaceChildren();
+    for (const texto of lista || []) {
+      const b = nodo("button", "boton secundario", texto);
+      b.type = "button";
+      b.addEventListener("click", () => enviarNegocio(texto));
+      caja.appendChild(b);
+    }
+  }
+
+  async function cargarNegocio() {
+    negocioAviso("");
+    try {
+      const r = await llamarNegocio({accion: "inicio"});
+      $("negocioHilo").replaceChildren();
+      if (!r.hilo.length) negocioBurbuja("asistente", saludoNegocio(r));
+      for (const m of r.hilo) negocioBurbuja(m.rol, m.texto);
+      pintarSugerenciasNegocio(r.sugerencias);
+      if (r.modo === "ecommerce" && r.primer_producto) {
+        const ir = nodo("button", "boton primario", "Ir a Mis Productos");
+        ir.type = "button";
+        ir.addEventListener("click", () => { location.hash = "#productos"; mostrarVista("productos"); });
+        $("negocioSugerencias").appendChild(ir);
+      }
+    } catch (e) {
+      negocioAviso(e.message, true);
+    }
+  }
+
+  async function enviarNegocio(texto) {
+    texto = String(texto || "").trim();
+    if (!texto || negocio.enviando) return;
+    negocio.enviando = true;
+    $("negocioEnviar").disabled = true;
+    negocioAviso("");
+    // Un identificador por intento: si se corta la red y se reenvía el MISMO texto, es el mismo
+    // intento y el servidor devuelve lo ya contestado, sin cobrar otra vez.
+    if (!negocio.op || negocio.opTexto !== texto) { negocio.op = crypto.randomUUID(); negocio.opTexto = texto; }
+    const mia = negocioBurbuja("usuario", texto);
+    const pensando = negocioBurbuja("asistente", "Un momento…", "pensando");
+    try {
+      const r = await llamarNegocio({accion: "mensaje", texto, op_id: negocio.op});
+      pensando.remove();
+      negocioBurbuja("asistente", r.texto);
+      negocio.op = null;
+      $("negocioTexto").value = "";
+      pintarSugerenciasNegocio([]);
+      // Si confirmó una venta o una oferta, las otras pantallas tienen que volver a mirar.
+      cargados.delete("resultados");
+      cargados.delete("productos");
+      if (modoActual() === "ecommerce" && typeof contarPendientes === "function") contarPendientes().catch(() => {});
+    } catch (e) {
+      pensando.remove();
+      mia.remove();
+      negocioAviso(e.message + " Tu mensaje sigue aquí: puedes enviarlo otra vez.", true);
+    } finally {
+      negocio.enviando = false;
+      $("negocioEnviar").disabled = false;
+      $("negocioTexto").focus();
+    }
+  }
+
+  $("negocioForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviarNegocio($("negocioTexto").value);
+  });
+  // Enter envía; Mayús + Enter baja de línea.
+  $("negocioTexto").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      enviarNegocio($("negocioTexto").value);
+    }
+  });
+  // El nombre de la marca lleva a la pantalla de inicio. No hay botón nuevo en el menú.
+  const irAInicio = () => { location.hash = "#negocio"; mostrarVista("negocio"); };
+  $("irAInicio").addEventListener("click", irAInicio);
+  $("irAInicio").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); irAInicio(); }
+  });
 
   // ── Super Admin ─────────────────────────────────────────────────────────────
   //

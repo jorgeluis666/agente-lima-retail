@@ -32,7 +32,9 @@ export type Agente =
   // tarifa está también en la tabla de precios.
   | "voz"
   // El asistente que ayuda al dueño a cargar su catálogo desde Mis Productos. Habla con Anthropic.
-  | "catalogo";
+  | "catalogo"
+  // El asistente privado del dueño, «Mi negocio». Habla con Anthropic.
+  | "negocio";
 
 export async function registrarUso(
   agente: Agente,
