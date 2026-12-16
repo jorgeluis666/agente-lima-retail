@@ -313,8 +313,8 @@ test('la pantalla: progreso, tabla de siete columnas, fila Borrador y celular ap
   assert.match(app, /"Paso " \+ pr\.paso \+ " de " \+ pr\.total \+ " · Completitud del producto: " \+ pr\.pct \+ "%"/);
   assert.match(app, /"Borrador · paso "/);
   assert.match(app, /"Continuar"/);
-  assert.match(app, /"Editar"/);
-  assert.match(app, /"Archivar"/);
+  assert.match(app, /"Incompleto"/);
+  assert.match(app, /"Quitar del catálogo"/);
   assert.match(app, /\/condiciones_entrega\/\.test\(error\.message/);          // sigue andando antes de correr el SQL
   assert.match(css, /data-etiqueta|attr\(data-etiqueta\)/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
@@ -546,5 +546,21 @@ test('app.js no declara dos funciones con el mismo nombre: la última taparía a
 test('la tabla del catálogo se arma con su propia función de celda (celdaTabla)', () => {
   assert.match(app, /function celdaTabla\(etiqueta, \.\.\.hijos\)/);
   assert.match(app, /celdaTabla\("Foto", foto\(/);
-  assert.match(app, /fila\.append\(celdaTabla\("Acciones", completar\)\)/);
+  assert.match(app, /fila\.append\(celdaTabla\("Acciones", accionesB\)\)/);
+});
+
+test('la tabla del catálogo es limpia: atributos en líneas, estado en píldora, lápiz y menú ⋮, pestaña Incompletos', () => {
+  assert.match(html, /data-filtro="borradores" aria-pressed="false">Incompletos<\/button>/);
+  assert.match(app, /function atributosEnLineas/);
+  assert.match(app, /"\+" \+ \(pares\.length - 2\) \+ " más"/);                  // hasta dos líneas y «+N más»
+  assert.match(app, /"Por definir" : "Falta el precio"/);
+  assert.match(app, /"Pendiente" : "Sin definir"/);
+  assert.match(app, /aria-haspopup", "menu"/);
+  assert.match(app, /"Marcar agotado" : "Volver a vender"/);                         // dentro del menú ⋮
+  assert.match(app, /ev\.key === "Escape"\) cerrarMenus/);
+  assert.match(css, /\.prod-estado\.incompleto \{ color: #92400e; background: #fef3c7/);
+  assert.match(css, /\.prod-estado\.venta \{ color: #166534; background: #dcfce7/);
+  assert.match(css, /\.prod-icono-btn \{[^}]*min-width: 44px; min-height: 44px/);
+  assert.match(css, /\.prod-foto-tabla \{ width: 44px; height: 44px/);
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
