@@ -54,6 +54,7 @@ import {
 import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
+import { atenderAdministrativo, esNumeroAdmin } from "../_shared/admin-wa.ts";
 
 // Lo que se responde a lo que no se puede leer. Dice qué llegó, para que no parezca que el
 // mensaje se perdió, y qué hacer para avanzar igual.
@@ -351,6 +352,18 @@ async function procesar(payload: unknown) {
 
   for (const entrante of mensajesEntrantes(payload)) {
     const inicio = Date.now();
+
+    // El número administrativo de Lima Retail (el de «Mi negocio») NO es de ningún cliente: no se
+    // busca en `lr_agente_numeros` ni se atiende como a un comprador. Va aparte, y antes de resolver
+    // el cliente a propósito: un mensaje a ese número nunca puede acabar en la conversación de un negocio.
+    if (esNumeroAdmin(entrante.phoneNumberId)) {
+      try {
+        await atenderAdministrativo(entrante);
+      } catch (error) {
+        await anotar("error", "webhook", "no se pudo atender el número administrativo", { error: String(error) });
+      }
+      continue;
+    }
 
     // De quién es este mensaje. Si el número al que llegó no está dado de alta, no se atiende y no
     // se guarda nada: ver _shared/cliente.ts, que explica por qué callarse es aquí la única opción

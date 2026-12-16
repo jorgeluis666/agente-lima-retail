@@ -2941,8 +2941,93 @@
     }
   }
 
+  // ── Vincular el WhatsApp personal ─────────────────────────────────────────
+  // El código se pide con la sesión del panel y se muestra aquí, una vez. Lo que se pinta lo manda el
+  // servidor (teléfonos enmascarados): `textContent` siempre.
+  const vinculo = {reloj: null, fin: 0};
+
+  async function llamarVinculo(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/vincular-whatsapp", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "No se pudo completar. Inténtalo de nuevo.");
+    return j;
+  }
+
+  function pararRelojVinculo() {
+    if (vinculo.reloj) clearInterval(vinculo.reloj);
+    vinculo.reloj = null;
+  }
+
+  async function cargarVinculo() {
+    pararRelojVinculo();
+    const caja = $("negocioVinculo");
+    let e;
+    try { e = await llamarVinculo({accion: "estado"}); } catch { caja.hidden = true; return; }
+    if (!e.puede_vincular) { caja.hidden = true; return; }
+    caja.hidden = false;
+    const numero = window.LR_AGENTE_CONFIG?.negocioWhatsapp || "";
+    $("vinculoCodigo").hidden = true;
+    $("vinculoAbrir").hidden = true;
+    $("vinculoPedir").hidden = true;
+    $("vinculoQuitar").hidden = true;
+    if (!e.disponible || !numero) {
+      $("vinculoTexto").textContent = "Pronto podrás usar «Mi negocio» también desde tu WhatsApp.";
+      return;
+    }
+    if (e.telefonos.length) {
+      $("vinculoTexto").textContent = "Tu WhatsApp está vinculado (" + e.telefonos.map((t) => t.telefono).join(", ") + "). Escríbele a «Mi negocio · Lima Retail» cuando quieras.";
+      $("vinculoAbrir").href = "https://wa.me/" + encodeURIComponent(numero);
+      $("vinculoAbrir").hidden = false;
+      $("vinculoQuitar").hidden = false;
+      return;
+    }
+    $("vinculoTexto").textContent = "Usa «Mi negocio» también desde tu WhatsApp. Es privado: solo tu teléfono, vinculado con un código.";
+    $("vinculoPedir").hidden = false;
+  }
+
+  $("vinculoPedir").addEventListener("click", async () => {
+    $("vinculoPedir").disabled = true;
+    try {
+      const r = await llamarVinculo({accion: "codigo"});
+      const numero = window.LR_AGENTE_CONFIG?.negocioWhatsapp || "";
+      $("vinculoCifra").textContent = r.codigo.slice(0, 3) + " " + r.codigo.slice(3);
+      $("vinculoPasos").textContent = "Escribe este código desde tu WhatsApp al número «Mi negocio · Lima Retail». Vale " + r.vence_en_minutos + " minutos y solo sirve una vez.";
+      $("vinculoCodigo").hidden = false;
+      $("vinculoPedir").hidden = true;
+      $("vinculoAbrir").href = "https://wa.me/" + encodeURIComponent(numero) + "?text=" + encodeURIComponent(r.codigo);
+      $("vinculoAbrir").hidden = false;
+      // Se mira cada pocos segundos si ya lo escribió; pasados 10 minutos, el código se oculta.
+      pararRelojVinculo();
+      vinculo.fin = Date.now() + r.vence_en_minutos * 60000;
+      vinculo.reloj = setInterval(async () => {
+        if (Date.now() > vinculo.fin) return cargarVinculo();
+        try {
+          const e = await llamarVinculo({accion: "estado"});
+          if (e.telefonos.length) cargarVinculo();
+        } catch { /* se reintenta en la siguiente vuelta */ }
+      }, 4000);
+    } catch (err) {
+      negocioAviso(err.message, true);
+    } finally {
+      $("vinculoPedir").disabled = false;
+    }
+  });
+
+  $("vinculoQuitar").addEventListener("click", async () => {
+    $("vinculoQuitar").disabled = true;
+    try { await llamarVinculo({accion: "desvincular"}); await cargarVinculo(); }
+    catch (err) { negocioAviso(err.message, true); }
+    finally { $("vinculoQuitar").disabled = false; }
+  });
+
   async function cargarNegocio() {
     negocioAviso("");
+    cargarVinculo().catch(() => {});
     try {
       const r = await llamarNegocio({accion: "inicio"});
       $("negocioHilo").replaceChildren();

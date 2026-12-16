@@ -140,7 +140,7 @@ test('despliegue: JWT obligatorio, tipos comprobados y respuesta sin sesión rec
   assert.match(flujo, /deno check [^\n]*gestionar-pedidos\/index\.ts/);
   assert.match(flujo, /gestionar-pedidos:401\) ;;/);
   assert.match(flujo, /gestionar-pedidos:200\) echo/);
-  assert.match(flujo, /desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios ;;/);
+  assert.match(flujo, /desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular ;;/);
 });
 
 test('pantalla: las cuatro tarjetas, los tres periodos y el ranking', () => {
@@ -182,8 +182,8 @@ test('pantalla: anular pide motivo y quien no administra no ve los botones', () 
 test('pantalla: contador de pedidos pendientes en el menú y caché subida a 39', () => {
   assert.match(html, /id="resContador"/);
   assert.match(app, /contarPendientes/);
-  assert.match(html, /estilos\.css\?v=43/);
-  assert.match(html, /app\.js\?v=43/);
+  assert.match(html, /estilos\.css\?v=44/);
+  assert.match(html, /app\.js\?v=44/);
 });
 
 test('el bloque de pedidos no escribe HTML a mano', () => {

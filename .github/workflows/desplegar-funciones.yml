@@ -38,6 +38,8 @@ name: Desplegar funciones de Supabase
 #   SMTP_HOLA_USER/_PASS    el buzón desde el que sale la confirmación de cuenta
 #   SMTP_NOREPLY_USER/_PASS el buzón del resto: recuperación, cambio de correo, invitaciones
 #   WHATSAPP_VERIFY_TOKEN el que se escribe al dar de alta el webhook en Meta
+#   NEGOCIO_ADMIN_PHONE_ID / NEGOCIO_ADMIN_TOKEN   el número administrativo de Lima Retail («Mi negocio»,
+#                         por WhatsApp): su phone_number_id y su token. Sin ellos ese canal no existe
 #   GEMINI_API_KEY        opcional: sin él las notas de voz se derivan al equipo sin transcribir
 #   TIPO_CAMBIO_USD_PEN   opcional: soles por dólar, para el costo en soles del panel Super Admin.
 #                         Sin él, el panel enseña el costo solo en dólares
@@ -72,6 +74,7 @@ on:
           - gestionar-pedidos
           - mi-negocio
           - anuncios-meta
+          - vincular-whatsapp
 
 permissions:
   contents: read
@@ -118,7 +121,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts anuncios-meta/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts anuncios-meta/index.ts vincular-whatsapp/index.ts
 
       - name: Comprobar el token
         env:
@@ -177,6 +180,7 @@ jobs:
           desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
           desplegar_negocio() { supabase functions deploy mi-negocio --remote="$REF" --yes; }
           desplegar_anuncios() { supabase functions deploy anuncios-meta --remote="$REF" --yes; }
+          desplegar_vincular() { supabase functions deploy vincular-whatsapp --remote="$REF" --yes; }
           desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
@@ -194,7 +198,8 @@ jobs:
             gestionar-pedidos)     desplegar_pedidos ;;
             mi-negocio)            desplegar_negocio ;;
             anuncios-meta)         desplegar_anuncios ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios ;;
+            vincular-whatsapp)     desplegar_vincular ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular ;;
           esac
 
       - name: Comprobar que responden
@@ -229,8 +234,10 @@ jobs:
               gestionar-pedidos:401) ;;
               mi-negocio:401) ;;
               anuncios-meta:401) ;;
+              vincular-whatsapp:401) ;;
               mi-negocio:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               anuncios-meta:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              vincular-whatsapp:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               gestionar-pedidos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               cambiar-modo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -267,5 +274,6 @@ jobs:
             gestionar-pedidos)     mirar gestionar-pedidos ;;
             mi-negocio)            mirar mi-negocio ;;
             anuncios-meta)         mirar anuncios-meta ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar anuncios-meta ;;
+            vincular-whatsapp)     mirar vincular-whatsapp ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar anuncios-meta && mirar vincular-whatsapp ;;
           esac
