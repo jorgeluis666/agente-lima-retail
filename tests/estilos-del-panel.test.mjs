@@ -53,3 +53,11 @@ test("no quedan botones con alto propio", () => {
     .filter((r) => !r.startsWith(".boton {") && !r.startsWith(".boton.pequeno {"));
   assert.deepEqual(sueltos, [], "botones con medida propia:\n" + sueltos.join("\n"));
 });
+
+test("en el celular el panel es una columna", () => {
+  // El bloque «Al formato de LR Suite» volvía a fijar las dos columnas de 288 px sin condición de
+  // ancho y, al ir después, ganaba también en el celular: la barra se quedaba con 288 px y el
+  // contenido con 87. Se arregla al final del archivo y aquí se vigila que siga arreglado.
+  const movil = css.slice(css.lastIndexOf("@media (max-width: 860px)"));
+  assert.match(movil, /\.disposicion \{ grid-template-columns: 1fr; \}/);
+});

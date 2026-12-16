@@ -1293,6 +1293,13 @@ a { color: var(--azul); }
 
 @media (max-width: 860px) {
   :root { --titulo: 24px; --subtitulo: 18px; --pad-contenido: 16px; }
+  /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en
+     el archivo, pero el bloque «Al formato de LR Suite» volvía a fijar las dos columnas de 288 px
+     sin condición de ancho y, al ir después, ganaba: el panel salía con la barra de 288 px y el
+     contenido en una tira de 87 px. Se repite aquí, al final, que es donde se decide. */
+  .disposicion { grid-template-columns: 1fr; }
+  /* De dos en dos: con ocho módulos uno debajo de otro, el contenido empieza a pantalla y media. */
+  .lateral nav .modulo { flex: 1 1 140px; }
 
 }
 
