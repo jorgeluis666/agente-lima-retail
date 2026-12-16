@@ -1167,13 +1167,54 @@ a { color: var(--azul); }
 @media (max-width: 860px) { .lateral-toggle { display: none; } }
 @media (min-width: 861px) {
   .disposicion { transition: grid-template-columns .2s ease; }
-  .disposicion.lateral-colapsado { grid-template-columns: 88px 1fr; }
-  .disposicion.lateral-colapsado .lateral { padding: 24px 12px 20px; align-items: center; }
-  .disposicion.lateral-colapsado .lateral-marca { flex-direction: column; gap: 12px; }
+  .disposicion.lateral-colapsado { grid-template-columns: 64px 1fr; }
+  .disposicion.lateral-colapsado .lateral { padding: 16px 8px 16px; gap: 16px; align-items: center; }
+  .disposicion.lateral-colapsado .lateral-marca { flex-direction: column; gap: 10px; }
+.disposicion.lateral-colapsado .lateral-marca img { width: 36px; height: 36px; }
   .disposicion.lateral-colapsado .lateral-marca > div,
   .disposicion.lateral-colapsado .modulo-texto,
   .disposicion.lateral-colapsado .modulo-flecha,
   .disposicion.lateral-colapsado .lateral-pie { display: none; }
   .disposicion.lateral-colapsado .lateral nav { width: 100%; }
-  .disposicion.lateral-colapsado .modulo { grid-template-columns: 40px; justify-content: center; min-height: 56px; padding: 7px; }
+  .disposicion.lateral-colapsado .modulo { grid-template-columns: 40px; justify-content: center; min-height: 48px; padding: 3px; }
+}
+
+/* ── La cola de aprobación: pastillas compactas ─────────────────────────────────── */
+.prod-vista h2 { font-size: 1.125rem; margin: 0 0 2px; }
+.prod-cola-lista { display: grid; gap: 10px; }
+#prodActual { display: grid; gap: 10px; margin-bottom: 10px; }
+.prod-pastilla { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 10px; border-radius: 16px; }
+.prod-pastilla.en-curso { grid-template-columns: 64px minmax(0, 1fr) auto; border-color: #c7d9ff; }
+.prod-pastilla.arrastrando { opacity: .45; }
+.prod-pastilla.sobre { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .2); }
+.prod-pastilla .prod-foto-marco, .prod-pastilla .prod-foto-marco .prod-foto, .prod-pastilla .prod-foto-marco .prod-foto-vacia { width: 64px; height: 64px; }
+.prod-pastilla .prod-foto-marco .prod-foto-vacia { display: grid; place-items: center; font-size: .6875rem; text-align: center; }
+.prod-pastilla .prod-lapiz-foto { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; font-size: .9375rem; top: -6px; right: -6px; }
+.prod-arrastre { align-self: stretch; min-width: 26px; padding: 0; border: 0; background: transparent; color: #94a3b8; font-size: 1.125rem; letter-spacing: -3px; cursor: grab; border-radius: 8px; }
+.prod-arrastre:hover, .prod-arrastre:focus-visible { color: #2563eb; background: #eff6ff; }
+.prod-pastilla-cuerpo { min-width: 0; display: grid; gap: 6px; }
+.prod-pastilla-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.prod-pastilla-titulo strong { font-size: 1rem; overflow-wrap: anywhere; }
+.prod-lapiz-chico { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; font-size: .875rem; border-width: 1px; }
+.prod-etiqueta { font-size: .75rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 10px; }
+.prod-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.prod-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 12px; font: inherit; font-size: .8125rem; color: var(--tinta);
+  background: #fff; border: 1px solid var(--borde); border-radius: 999px; cursor: pointer; }
+.prod-tag:hover, .prod-tag:focus-visible { border-color: #2563eb; background: #f8fbff; outline: none; }
+.prod-tag.malo { color: #b42318; background: #fef3f2; border-color: #fecdca; font-weight: 700; }
+.prod-tag-lapiz { color: #64748b; font-size: .8125rem; }
+.prod-tag.malo .prod-tag-lapiz { color: #b42318; }
+.prod-pastilla-acciones { display: grid; gap: 6px; align-self: center; }
+.prod-pastilla-acciones .boton { min-height: 40px; padding: 6px 14px; font-size: .9375rem; white-space: nowrap; }
+.prod-eliminar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.prod-pastilla > .prod-editor, .prod-pastilla > .prod-fotos-panel, .prod-pastilla > .prod-confirma { grid-column: 1 / -1; }
+.prod-editor { display: grid; gap: 6px; padding: 8px 10px 10px; background: #f8fbff; border: 1px solid #bfdbfe; border-radius: 12px; }
+.prod-editor input, .prod-editor select { min-height: 44px; font: inherit; padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
+.prod-editor .prod-botones { display: flex; gap: 8px; }
+.prod-adjunta-acc { display: flex; gap: 4px; margin-top: 4px; }
+@media (max-width: 1180px) {
+  .prod-pastilla, .prod-pastilla.en-curso { grid-template-columns: auto 64px minmax(0, 1fr); }
+  .prod-pastilla.en-curso { grid-template-columns: 64px minmax(0, 1fr); }
+  .prod-pastilla-acciones { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .prod-eliminar-texto { display: inline; }
 }

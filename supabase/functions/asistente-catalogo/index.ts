@@ -30,6 +30,7 @@ import { registrarUso } from "../_shared/uso.ts";
 import { aBase64 } from "../_shared/whatsapp.ts";
 import {
   aplicarCampos,
+  ordenarCola,
   EXTENSION,
   MAX_BYTES_FOTO,
   MAX_FOTOS_POR_PRODUCTO,
@@ -334,6 +335,12 @@ Deno.serve(async (peticion) => {
       const antes = (b.cola ?? []).length;
       b.cola = (b.cola ?? []).filter((c) => c.id !== String(cuerpo.ficha_id ?? ""));
       if (b.cola.length !== antes) await guardarBorrador(tenant, user.id, b, version);
+      return responder({ ok: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
+    }
+    if (accion === "ordenar_cola") {
+      const { b, version } = await leerBorrador(tenant, user.id);
+      b.cola = ordenarCola(b.cola ?? [], cuerpo.ids);
+      await guardarBorrador(tenant, user.id, b, version);
       return responder({ ok: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
     }
     if (accion === "editar_ficha") {
