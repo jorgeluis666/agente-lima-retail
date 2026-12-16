@@ -45,3 +45,25 @@ test('el acceso del sitio enlaza las tres páginas', () => {
   const h = leer('index.html');
   for (const p of paginas) assert.ok(h.includes(`href="${p}"`), p);
 });
+
+test('la privacidad dice lo que el producto hace con la voz, el asistente privado y los anuncios', () => {
+  const h = leer('privacidad.html');
+  assert.match(h, /Gemini/);
+  assert.match(h, /notas de voz se transcriben/);
+  assert.match(h, /audio no se guarda/);
+  assert.match(h, /Mi negocio/);
+  assert.match(h, /ads_read/);
+  assert.match(h, /Click to WhatsApp/);
+  assert.match(h, /No creamos, editamos ni pausamos anuncios/);
+  assert.match(h, /se aplican únicamente cuando el dueño los confirma/);
+});
+
+test('las condiciones y la eliminación cubren el asistente privado y los anuncios', () => {
+  const t = leer('terminos.html');
+  assert.match(t, /asistente privado/);
+  assert.match(t, /estimación/);
+  const e = leer('eliminacion-de-datos.html');
+  assert.match(e, /Mi negocio/);
+  assert.match(e, /Desconectar/);
+  assert.match(e, /anuncios/);
+});
