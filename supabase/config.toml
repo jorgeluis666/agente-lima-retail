@@ -52,3 +52,8 @@ verify_jwt = false
 # propia base compara (lr_agente_seguimiento_autorizar): sin él contesta 401 a todo.
 [functions.enviar-seguimientos]
 verify_jwt = false
+
+# «Mi negocio»: la conversación privada del dueño. El negocio y el usuario salen del JWT; el modelo solo
+# propone y la base aplica cuando el dueño dice «Confirmar N».
+[functions.mi-negocio]
+verify_jwt = true

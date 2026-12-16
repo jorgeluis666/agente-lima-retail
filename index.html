@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=39">
+<link rel="stylesheet" href="estilos.css?v=40">
 </head>
 <body>
 
@@ -143,7 +143,7 @@
     <div class="lateral-marca">
       <img src="./assets/lima-retail-logo-96.png" alt="" width="40" height="40">
       <div>
-        <div class="lateral-nombre">Agente Lima Retail</div>
+        <div class="lateral-nombre" id="irAInicio" role="link" tabindex="0" title="Ir a Mi negocio">Agente Lima Retail</div>
         <!-- `rel="noopener"`: una pestaña abierta con target="_blank" puede manipular la que la
              abrió si no se le quita el acceso. -->
         <a class="lateral-sitio" href="https://www.limaretail.com" target="_blank"
@@ -1023,6 +1023,20 @@
       </div>
     </div>
 
+    <!-- «Mi negocio»: la conversación privada del dueño. Es la pantalla de inicio. El texto de cada
+         mensaje se pone con textContent (lo escribió una persona o un modelo, nunca es HTML). -->
+    <div id="vistaNegocio" class="vista negocio" hidden>
+      <p class="negocio-privado">Solo tú y tu equipo autorizado pueden usar este asistente.</p>
+      <div id="negocioHilo" class="negocio-hilo" role="log" aria-live="polite" aria-label="Conversación con tu asistente"></div>
+      <div id="negocioSugerencias" class="negocio-sugerencias"></div>
+      <form id="negocioForm" class="negocio-form">
+        <label class="solo-lectores" for="negocioTexto">Escribe lo que quieres saber o hacer</label>
+        <textarea id="negocioTexto" rows="2" maxlength="1500" placeholder="Escribe aquí. Por ejemplo: ¿cuánto vendí esta semana?"></textarea>
+        <button type="submit" class="boton primario" id="negocioEnviar">Enviar</button>
+      </form>
+      <p id="negocioAviso" class="suave negocio-aviso" role="status"></p>
+    </div>
+
     <div id="vistaAnuncios" class="vista vista-scroll" hidden>
       <div class="config">
         <section class="config-bloque">
@@ -1241,6 +1255,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>
