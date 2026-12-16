@@ -182,8 +182,8 @@ test('pantalla: anular pide motivo y quien no administra no ve los botones', () 
 test('pantalla: contador de pedidos pendientes en el menú y caché subida a 39', () => {
   assert.match(html, /id="resContador"/);
   assert.match(app, /contarPendientes/);
-  assert.match(html, /estilos\.css\?v=40/);
-  assert.match(html, /app\.js\?v=40/);
+  assert.match(html, /estilos\.css\?v=41/);
+  assert.match(html, /app\.js\?v=41/);
 });
 
 test('el bloque de pedidos no escribe HTML a mano', () => {

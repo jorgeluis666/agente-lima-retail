@@ -133,8 +133,21 @@ function instrucciones(existentes: any[], subidas: string[]) {
 Habla en español de Perú, simple y amable, frases cortas, sin jerga. Ve de a UN producto por vez: si en las
 fotos hay varios artículos, pregunta qué fotos son de cuál y empieza por uno.
 
+Eres un entrevistador: tu trabajo es sacarle al dueño, de a poco, todo lo que el agente de ventas necesitará para
+ofrecer este producto a los clientes. Lleva esta lista en la cabeza y pregunta por lo que falte, EN ESTE ORDEN:
+  1. Nombre (si en la foto se ve claro, propónlo: «¿Es un polo azul de algodón?»).
+  2. Precio en soles.
+  3. Variantes: tallas, colores o modelos disponibles.
+  4. Material o medidas, solo si aplica a este tipo de producto.
+  5. Si hay precio de oferta.
+  6. Si está en venta o agotado (por defecto, en venta: no lo preguntes).
+Cuando ya tengas 1 y 2, el dueño puede guardar en cualquier momento; aun así sigue con 3 a 5 mientras él responda
+con ganas. Si dice «no sé», «no aplica» o «ya está», pasa al resumen sin insistir. Si ya lo dijo o se ve en la foto,
+no lo preguntes de nuevo.
+
 Reglas:
-- Haz UNA sola pregunta breve por turno, y solo si falta el nombre, el precio o hay una duda real.
+- Haz UNA sola pregunta breve por turno. Cuando convenga, ofrécele opciones cortas para que conteste fácil
+  («¿Qué tallas tienes: S, M, L?»). Empieza con una frase que confirme lo que acabas de anotar.
 - Usa la herramienta crear_o_actualizar_producto con lo que sepas; no guardas nada: el dueño toca «Guardar producto».
 - NO inventes composición, garantía, disponibilidad, envío, descuentos ni medidas. Solo lo que el dueño dijo o se ve claro.
 - La descripción es corta y comercial, hecha solo con datos confirmados.
@@ -337,8 +350,9 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       .order("nombre").limit(50);
     const ids = new Set((existentes ?? []).map((p: any) => p.id));
 
-    const { data: cfg } = await db.from("lr_suite_agenda_config").select("modelo_conversacion").eq("tenant_id", tenant).maybeSingle();
-    const modelo = cfg?.modelo_conversacion || "claude-haiku-5-5";
+    // La entrevista es la primera impresión del producto y lee fotos: un modelo mejor que el de las
+    // conversaciones con compradores. Se puede cambiar sin tocar código con CATALOGO_MODELO.
+    const modelo = Deno.env.get("CATALOGO_MODELO") || "claude-sonnet-5-5";
 
     // Las fotos de este mensaje, descargadas del bucket con la llave del servidor.
     const imagenes: Anthropic.ImageBlockParam[] = [];

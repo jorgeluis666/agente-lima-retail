@@ -926,8 +926,13 @@ a { color: var(--azul); }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 16px; }
 .prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; }
-.prod-hilo { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
-.prod-burbuja { padding: 12px 14px; border-radius: 12px; line-height: 1.45; }
+.prod-hilo { min-height: 260px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 4px; }
+.prod-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.prod-sugerencias .boton { border-radius: 999px; }
+.prod-barra { display: flex; gap: 10px; align-items: flex-end; }
+.prod-barra textarea { flex: 1; min-width: 0; }
+.prod-barra .boton { flex: none; min-height: 52px; }
+.prod-burbuja { padding: 12px 14px; border-radius: 12px; line-height: 1.45; font-size: 1.125rem; }
 .prod-burbuja p { margin: 4px 0 0; white-space: pre-wrap; }
 .prod-burbuja.yo { background: #eff6ff; align-self: flex-end; max-width: 90%; }
 .prod-burbuja.asistente { background: #f3f4f6; max-width: 90%; }
