@@ -231,6 +231,24 @@ export function aplicarCampos(propuesta, c, rutasPermitidas = []) {
     }
     if (fotos.length > MAX_FOTOS_POR_PRODUCTO) return {ok: false, error: `Un producto admite hasta ${MAX_FOTOS_POR_PRODUCTO} fotos.`};
   }
+  // «Poner primera»: la primera foto es la que se ve en la tarjeta y en el catálogo.
+  if (typeof cambio.fotos_primera === "string" && fotos.includes(cambio.fotos_primera)) {
+    fotos = [cambio.fotos_primera, ...fotos.filter((f) => f !== cambio.fotos_primera)];
+  }
   p.fotos = fotos;
   return {ok: true, propuesta: p};
+}
+
+// El orden que el dueño dio a la lista «Por aprobar» (arrastrando). Solo reordena: nunca agrega ni quita
+// productos, y lo que no aparezca en `ids` conserva su lugar relativo al final.
+export function ordenarCola(cola, ids) {
+  const lista = Array.isArray(cola) ? cola : [];
+  const pedidos = Array.isArray(ids) ? ids.map(String) : [];
+  const por = new Map(lista.map((c) => [c.id, c]));
+  const nueva = [];
+  for (const id of pedidos) {
+    if (por.has(id)) { nueva.push(por.get(id)); por.delete(id); }
+  }
+  for (const c of lista) if (por.has(c.id)) nueva.push(c);
+  return nueva;
 }

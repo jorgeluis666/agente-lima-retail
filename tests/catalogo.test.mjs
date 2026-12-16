@@ -371,7 +371,7 @@ test('el panel lateral se minimiza a iconos con tooltips, como en LR Suite', () 
   assert.match(app, /"Expandir panel" : "Minimizar panel"/);
   assert.match(app, /m\.title = nombre; m\.setAttribute\("aria-label", nombre\)/);   // tooltip con el nombre del módulo
   assert.match(app, /localStorage\.setItem\(LATERAL_CLAVE/);
-  assert.match(css, /\.disposicion\.lateral-colapsado \{ grid-template-columns: 88px 1fr; \}/);
+  assert.match(css, /\.disposicion\.lateral-colapsado \{ grid-template-columns: 64px 1fr; \}/);
   assert.match(css, /lateral-colapsado \.modulo-texto/);
   // solo con ancho de escritorio
   assert.match(css, /@media \(max-width: 860px\) \{ \.lateral-toggle \{ display: none; \} \}/);
@@ -457,7 +457,7 @@ test('la tarjeta del producto: lápiz en la foto y en cada campo, fotos que se a
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
 
-import {aplicarCampos, leerAtributos, textoDeAtributos} from '../supabase/functions/_compartido/catalogo.js';
+import {aplicarCampos, leerAtributos, textoDeAtributos, ordenarCola} from '../supabase/functions/_compartido/catalogo.js';
 
 test('aplicarCampos valida cada campo y deja corregir una ficha todavía incompleta', () => {
   assert.deepEqual(aplicarCampos({nombre: 'Gorra', fotos: []}, {precio: '39,5'}).propuesta.precio, 39.5);
@@ -485,4 +485,42 @@ test('los atributos se escriben y se leen como «Talla: M, L; Color: negro»', (
   assert.deepEqual(leerAtributos('Color: rojo; Color: azul'), {Color: 'rojo', 'Color 2': 'azul'});
   assert.equal(textoDeAtributos({Talla: 'M, L', Color: 'negro'}), 'Talla: M, L; Color: negro');
   assert.deepEqual(leerAtributos(''), {});
+});
+
+test('el menú arranca minimizado (~64 px) si nadie lo abrió antes, y recuerda la preferencia', () => {
+  assert.match(app, /localStorage\.getItem\(LATERAL_CLAVE\) !== "0", false\)/);
+  assert.match(app, /catch \{ aplicarLateral\(true, false\); \}/);
+});
+
+test('la cola de aprobación: pastillas con foto y lápiz, micro-tags con lápiz, asa de arrastre, Aprobar y Eliminar', () => {
+  assert.match(app, /"Cola de aprobación \("/);
+  assert.match(app, /prod-cola-item prod-pastilla/);
+  // micro-tags: precio (alerta si falta), oferta, atributos, envío y estado
+  for (const t of ['"Falta precio"', '"Sin oferta"', '"Sin variantes"', '"Envío: "', '"s/def"', '"Agotado"']) assert.ok(app.includes(t), t);
+  assert.match(app, /prod-tag" \+ \(g\.malo \? " malo" : ""\)/);
+  assert.match(css, /\.prod-tag\.malo \{ color: #b42318/);
+  // asa ⋮⋮: arrastrar y también flechas ↑ ↓ (teclado)
+  assert.match(app, /"⋮⋮"/);
+  assert.match(app, /ev\.key !== "ArrowUp" && ev\.key !== "ArrowDown"/);
+  assert.match(app, /accion: "ordenar_cola", ids/);
+  assert.match(app, /fotos_primera: r/);
+  // el producto en curso no se arrastra: solo los de la lista
+  assert.match(app, /if \(id !== "actual"\) \{\s*const asa/);
+  assert.match(css, /\.prod-pastilla \{ display: grid; grid-template-columns: auto 64px minmax\(0, 1fr\) auto/);
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
+});
+
+test('ordenarCola solo reordena: no agrega, no quita y conserva lo no mencionado', () => {
+  const cola = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
+  assert.deepEqual(ordenarCola(cola, ['c', 'a', 'b']).map((x) => x.id), ['c', 'a', 'b']);
+  assert.deepEqual(ordenarCola(cola, ['b']).map((x) => x.id), ['b', 'a', 'c']);
+  assert.deepEqual(ordenarCola(cola, ['z', 'c', 'c']).map((x) => x.id), ['c', 'a', 'b']);
+  assert.deepEqual(ordenarCola(cola, 'basura').map((x) => x.id), ['a', 'b', 'c']);
+  assert.deepEqual(ordenarCola(undefined, ['a']), []);
+  assert.match(funcion, /accion === "ordenar_cola"[\s\S]{0,300}ordenarCola\(b\.cola \?\? \[\], cuerpo\.ids\)/);
+});
+
+test('aplicarCampos: «Primera» pone una foto al frente sin perder ninguna', () => {
+  assert.deepEqual(aplicarCampos({fotos: ['a', 'b', 'c']}, {fotos_primera: 'c'}).propuesta.fotos, ['c', 'a', 'b']);
+  assert.deepEqual(aplicarCampos({fotos: ['a', 'b']}, {fotos_primera: 'zzz'}).propuesta.fotos, ['a', 'b']);
 });
