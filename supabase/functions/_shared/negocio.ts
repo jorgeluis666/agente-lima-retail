@@ -396,7 +396,19 @@ export async function turnoNegocio(q: Quien, textoCrudo: string, opId: string, v
 
   // La orden de confirmar o cancelar la lee el CÓDIGO. No pasa por el modelo.
   const orden = leerOrden(texto);
-  if (orden) return await contestar(await aplicarOrden(q, orden));
+  if (orden) {
+    // Por voz, un número mal oído confirmaría OTRA propuesta. Si lo que se oyó no es la propuesta
+    // pendiente, no se aplica nada y se pide repetir con el número correcto.
+    if (voz && orden.tipo === "confirmar") {
+      const { data: ult } = await db().from("lr_agente_admin_propuestas").select("numero")
+        .eq("tenant_id", q.tenantId).eq("user_id", q.userId).eq("estado", "propuesta").gt("expira_at", new Date().toISOString())
+        .order("numero", { ascending: false }).limit(1).maybeSingle();
+      if (ult && ult.numero !== orden.numero) {
+        return await contestar(`Oí «confirmar ${orden.numero}», pero tu propuesta pendiente es la ${ult.numero}. No cambié nada. Si es esa, di o escribe «confirmar ${ult.numero}».`);
+      }
+    }
+    return await contestar(await aplicarOrden(q, orden));
+  }
 
   // El margen de tokens, antes de gastar nada. Sin saldo no se llama al modelo.
   const { data: reserva } = await db().rpc("lr_agente_reservar_tokens", { p_tenant: q.tenantId, p_monto: RESERVA });
