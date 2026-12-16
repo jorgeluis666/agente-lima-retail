@@ -936,7 +936,19 @@ a { color: var(--azul); }
 .prod-cola-cab h3 { margin: 0; font-size: 1.1875rem; }
 .prod-cola-lista { display: grid; gap: 12px; margin-top: 10px; }
 .prod-cola-item { border: 2px solid var(--borde); border-radius: 14px; padding: 12px; background: #fff; }
-.prod-cola-fila { display: grid; grid-template-columns: 72px 1fr; gap: 12px; margin-bottom: 10px; }
+.prod-cola-fila { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
+.prod-foto-marco { position: relative; width: 96px; height: 96px; }
+.prod-foto-marco .prod-foto, .prod-foto-marco .prod-foto-vacia { width: 96px; height: 96px; }
+.prod-lapiz { min-width: 44px; min-height: 44px; font-size: 1.25rem; line-height: 1; color: #1d4ed8; background: #fff; border: 2px solid var(--borde); border-radius: 10px; cursor: pointer; }
+.prod-lapiz:hover, .prod-lapiz:focus-visible { border-color: #2563eb; background: #eff6ff; }
+.prod-lapiz-foto { position: absolute; top: -8px; right: -8px; border-radius: 999px; box-shadow: 0 1px 4px rgba(15, 23, 42, .25); }
+.prod-campos { display: grid; gap: 2px; min-width: 0; }
+.prod-campo-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 4px 0; border-bottom: 1px solid #f1f2f4; }
+.prod-campo-etiqueta { grid-column: 1 / -1; font-size: .8125rem; font-weight: 700; color: var(--suave, #64748b); }
+.prod-campo-valor { min-width: 0; overflow-wrap: anywhere; }
+.prod-campo-fila.editando { grid-template-columns: minmax(0, 1fr); padding: 6px 0 10px; }
+.prod-campo-fila.editando input, .prod-campo-fila.editando select { min-height: 48px; font: inherit; padding: 8px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; }
+.prod-fotos-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 6px 0 10px; padding: 10px; border: 2px dashed var(--borde); border-radius: 12px; }
 .prod-cola-fila p { margin: 3px 0 0; }
 .prod-cola-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .prod-campo { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }

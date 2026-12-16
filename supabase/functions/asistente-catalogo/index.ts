@@ -29,6 +29,7 @@ import { anotar, secreto } from "../_shared/base.ts";
 import { registrarUso } from "../_shared/uso.ts";
 import { aBase64 } from "../_shared/whatsapp.ts";
 import {
+  aplicarCampos,
   EXTENSION,
   MAX_BYTES_FOTO,
   MAX_FOTOS_POR_PRODUCTO,
@@ -138,9 +139,13 @@ function pasarALaLista(b: Borrador, forzar = false): boolean {
   return true;
 }
 
-// Guarda un producto de la lista en la base (la misma función de siempre, que valida de nuevo) y lo quita.
-async function aprobarUno(tenant: string, userId: string, b: Borrador, fichaId: string) {
-  const item = (b.cola ?? []).find((c) => c.id === fichaId);
+// Guarda un producto de la lista —o el que está en curso, pasando `actual`— en la base (la misma función de
+// siempre, que valida de nuevo) y lo quita de donde estaba.
+async function aprobarUno(
+  tenant: string, userId: string, b: Borrador, fichaId: string,
+  actual?: { id: string; edita: string | null; propuesta: Record<string, any> },
+) {
+  const item = actual ?? (b.cola ?? []).find((c) => c.id === fichaId);
   if (!item) return { ok: false as const, status: 404, error: "Ese producto ya no está en la lista." };
   const v = validarProducto(item.propuesta, [...b.subidas, ...(item.propuesta.fotos ?? [])]);
   if (!v.ok) return { ok: false as const, status: 422, error: v.error ?? "Falta el " + (v.falta ?? "dato") + " del producto." };
@@ -292,6 +297,24 @@ Deno.serve(async (peticion) => {
       await guardarBorrador(tenant, user.id, b, version);
       return responder({ ok: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
     }
+    if (accion === "aprobar" && String(cuerpo.ficha_id ?? "") === "actual") {
+      // El producto en curso, desde su propia tarjeta. La clave es la de siempre (usuario + borrador), así un
+      // doble toque devuelve el mismo producto y no lo duplica.
+      const { b, version } = await leerBorrador(tenant, user.id);
+      const previo = b.ultimo_guardado;
+      if (cuerpo.borrador_id && previo && previo.borrador_id === cuerpo.borrador_id) {
+        return responder({ ok: true, aprobados: 0, repetido: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
+      }
+      if (cuerpo.borrador_id !== b.borrador_id) return responder({ error: "Este producto ya cambió. Mira la tarjeta otra vez." }, 409);
+      const r = await aprobarUno(tenant, user.id, b, b.borrador_id, { id: b.borrador_id, edita: b.edita, propuesta: b.propuesta });
+      if (!r.ok) return responder({ error: r.error }, r.status);
+      b.ultimo_guardado = { borrador_id: b.borrador_id, producto_id: r.producto_id };
+      b.borrador_id = crypto.randomUUID();
+      b.propuesta = {};
+      b.edita = null;
+      await guardarBorrador(tenant, user.id, b, version);
+      return responder({ ok: true, aprobados: 1, producto_id: r.producto_id, borrador: vista(b, await fotosDelProducto(tenant, null)) });
+    }
     if (accion === "aprobar" || accion === "aprobar_todos") {
       const { b, version } = await leerBorrador(tenant, user.id);
       const ids = accion === "aprobar" ? [String(cuerpo.ficha_id ?? "")] : (b.cola ?? []).map((c) => c.id);
@@ -314,19 +337,23 @@ Deno.serve(async (peticion) => {
       return responder({ ok: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
     }
     if (accion === "editar_ficha") {
+      // El lápiz de cada campo (y el de las fotos). `ficha_id` es «actual» para el producto en curso, o el
+      // id de uno de la lista. Cada campo se valida por separado; la foto solo puede ser una que subió este usuario.
       const { b, version } = await leerBorrador(tenant, user.id);
-      const item = (b.cola ?? []).find((c) => c.id === String(cuerpo.ficha_id ?? ""));
-      if (!item) return responder({ error: "Ese producto ya no está en la lista." }, 404);
-      const c = (cuerpo.campos ?? {}) as Record<string, unknown>;
-      const nueva = { ...item.propuesta };
-      if (c.nombre !== undefined) nueva.nombre = String(c.nombre);
-      if (c.precio !== undefined) nueva.precio = c.precio;
-      if (c.oferta !== undefined) nueva.oferta = c.oferta === "" || c.oferta === null ? null : c.oferta;
-      if (c.entrega !== undefined) nueva.entrega = String(c.entrega);
-      // Lo que se edita se valida igual que lo que propone el modelo: nada pasa sin comprobarse.
-      const v = validarProducto(nueva, [...b.subidas, ...(nueva.fotos ?? [])]);
-      if (!v.ok) return responder({ error: v.error ?? "Falta el " + (v.falta ?? "dato") + " del producto." }, 422);
-      item.propuesta = nueva;
+      const id = String(cuerpo.ficha_id ?? "");
+      const item = id === "actual" ? null : (b.cola ?? []).find((c) => c.id === id);
+      if (id !== "actual" && !item) return responder({ error: "Ese producto ya no está en la lista." }, 404);
+      const base = item ? item.propuesta : b.propuesta;
+      const r = aplicarCampos(base, cuerpo.campos, [...b.subidas, ...(base.fotos ?? [])]);
+      if (!r.ok) return responder({ error: r.error }, 422);
+      if (item) {
+        const v = validarProducto(r.propuesta, [...b.subidas, ...(r.propuesta.fotos ?? [])]);
+        if (!v.ok) return responder({ error: v.error ?? "Falta el " + (v.falta ?? "dato") + " del producto." }, 422);
+        item.propuesta = r.propuesta;
+      } else {
+        b.propuesta = r.propuesta;
+        pasarALaLista(b);      // si con este cambio quedó completo, pasa solo a la lista
+      }
       await guardarBorrador(tenant, user.id, b, version);
       return responder({ ok: true, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
     }

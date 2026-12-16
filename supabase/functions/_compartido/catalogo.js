@@ -161,3 +161,76 @@ export function rutaDeNegocio(ruta, tenantId) {
   const r = String(ruta ?? "");
   return r.startsWith(tenantId + "/") && !r.includes("..") && r.length < 200 && /^[\w\-./]+$/.test(r);
 }
+
+/** «Talla: M, L; Color: negro» → {Talla: "M, L", Color: "negro"}. Un trozo sin «:» queda como «Dato». */
+export function leerAtributos(entrada) {
+  const salida = {};
+  for (const trozo of String(entrada ?? "").split(/[;\n·]+/).slice(0, 12)) {
+    const t = texto(trozo, 120);
+    if (!t) continue;
+    const i = t.indexOf(":");
+    let clave = i > 0 ? texto(t.slice(0, i), 30) : "Dato";
+    const valor = texto(i > 0 ? t.slice(i + 1) : t, 80);
+    if (!clave || !valor) continue;
+    for (let n = 2; clave in salida; n++) clave = `${clave} ${n}`;
+    salida[clave] = valor;
+  }
+  return salida;
+}
+
+/** Lo contrario, para mostrarlo en el campo de edición. */
+export function textoDeAtributos(atributos) {
+  return Object.entries(atributos || {}).map(([k, v]) => `${k}: ${v}`).join("; ");
+}
+
+/**
+ * Cambia campos sueltos de una ficha (lo que el dueño corrige con el lápiz). Cada campo se valida por
+ * separado, así una ficha todavía incompleta —sin precio, por ejemplo— también se puede corregir.
+ * `rutasPermitidas`: las fotos que ESTE usuario subió; no se puede adjuntar otra.
+ * → {ok:true, propuesta} con una copia nueva, o {ok:false, error}.
+ */
+export function aplicarCampos(propuesta, c, rutasPermitidas = []) {
+  const p = {...(propuesta || {})};
+  const cambio = c && typeof c === "object" ? c : {};
+  if (cambio.nombre !== undefined) {
+    const n = texto(cambio.nombre, 120);
+    if (n.length < 2) return {ok: false, error: "El nombre es muy corto."};
+    p.nombre = n;
+  }
+  if (cambio.precio !== undefined) {
+    const v = aImporte(cambio.precio);
+    if (typeof v !== "number" || Number.isNaN(v)) return {ok: false, error: "El precio no es válido."};
+    p.precio = v;
+  }
+  if (cambio.oferta !== undefined) {
+    if (cambio.oferta === null || cambio.oferta === "") p.oferta = null;
+    else {
+      const v = aImporte(cambio.oferta);
+      if (typeof v !== "number" || Number.isNaN(v)) return {ok: false, error: "El precio de oferta no es válido."};
+      p.oferta = v;
+    }
+  }
+  if (p.oferta != null) {
+    const precio = aImporte(p.precio);
+    if (typeof precio !== "number" || Number.isNaN(precio)) return {ok: false, error: "Pon primero el precio normal."};
+    if (p.oferta >= precio) return {ok: false, error: "La oferta tiene que ser menor que el precio normal."};
+  }
+  if (cambio.entrega !== undefined) p.entrega = texto(cambio.entrega, 300);
+  if (cambio.atributos !== undefined) p.atributos = leerAtributos(cambio.atributos);
+  if (typeof cambio.disponible === "boolean") p.disponible = cambio.disponible;
+  let fotos = Array.isArray(p.fotos) ? [...p.fotos] : [];
+  if (Array.isArray(cambio.fotos_quitar)) {
+    const fuera = new Set(cambio.fotos_quitar.map(String));
+    fotos = fotos.filter((f) => !fuera.has(f));
+  }
+  if (Array.isArray(cambio.fotos_agregar)) {
+    const permitidas = new Set(rutasPermitidas);
+    for (const f of cambio.fotos_agregar.map(String)) {
+      if (!permitidas.has(f)) return {ok: false, error: "Una foto no es de este negocio."};
+      if (!fotos.includes(f)) fotos.push(f);
+    }
+    if (fotos.length > MAX_FOTOS_POR_PRODUCTO) return {ok: false, error: `Un producto admite hasta ${MAX_FOTOS_POR_PRODUCTO} fotos.`};
+  }
+  p.fotos = fotos;
+  return {ok: true, propuesta: p};
+}

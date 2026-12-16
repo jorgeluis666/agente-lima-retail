@@ -192,8 +192,6 @@ test('la pantalla: eliminar confirma y se puede deshacer; el estado va en palabr
   assert.match(app, /texto: "En venta"/);
   assert.match(app, /texto: "Agotado"/);
   assert.match(app, /"Marcar agotado" : "Volver a vender"/);
-  assert.match(html, /id="prodGuardar"/);
-  assert.match(html, /Pasar a la lista/);
   assert.match(html, /Por aprobar/);
 });
 
@@ -324,13 +322,13 @@ test('la pantalla: progreso, tabla de siete columnas, fila Borrador y celular ap
 
 test('la pantalla: encabezado, asistente + vista previa arriba, catálogo con pestañas abajo', () => {
   assert.match(html, /<h1 class="solo-lectores">Mis Productos<\/h1>/);   // el título ya está en la barra de arriba
-  for (const id of ['prodBuscar', 'prodNuevo', 'prodChips', 'prodPrevTitulo', 'prodPrevFoto', 'prodPrevNombre', 'prodPrevPrecio', 'prodPrevEntrega', 'prodGuardar', 'prodDescartar']) {
+  for (const id of ['prodBuscar', 'prodNuevo', 'prodChips', 'prodPrevTitulo', 'prodActual']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
   for (const t of ['Asistente de Carga', 'Vista previa en tiempo real', 'Catálogo de Productos']) assert.ok(html.includes(t), t);
   for (const f of ['todos', 'venta', 'agotados', 'borradores']) assert.ok(html.includes(`data-filtro="${f}"`), f);
-  // «Guardar producto» vive en la vista previa y solo aparece con la ficha completa
-  assert.match(app, /\$\("prodGuardar"\)\.hidden = !\(b && b\.listo\)/);
+  // sin «Empezar de nuevo» ni «Pasar a la lista»: la tarjeta se aprueba o se elimina
+  assert.doesNotMatch(html, /Empezar de nuevo|Pasar a la lista|id="prodGuardar"|id="prodDescartar"/);
   // agregar con un borrador a medias pregunta antes de descartarlo
   assert.match(html, /Si empiezas uno nuevo, ese borrador se descarta/);
   assert.match(app, /\$\("prodConfirmaNuevo"\)\.hidden = false/);
@@ -359,10 +357,15 @@ test('servidor: la lista Por aprobar — entra sola al completarse, se aprueba c
   assert.match(fn, /progresoFicha\(b\.propuesta\)\.paso !== 6/);
   assert.match(fn, /pasarALaLista\(b\);/);                                          // al final de cada turno
   for (const a of ['a_la_lista', 'aprobar', 'aprobar_todos', 'quitar', 'editar_ficha']) assert.ok(fn.includes(`accion === "${a}"`), a);
+  // el producto en curso se aprueba desde su tarjeta, con la clave de siempre y sin duplicar
+  assert.match(fn, /ficha_id \?\? ""\) === "actual"/);
+  assert.match(fn, /cuerpo\.borrador_id !== b\.borrador_id\) return responder\(\{ error: "Este producto ya cambió/);
+  assert.match(fn, /b\.borrador_id = crypto\.randomUUID\(\)/);
   // aprobar usa la función de siempre, con una clave por ficha (un doble toque no duplica)
   assert.match(fn, /rpc\("lr_agente_guardar_producto"[\s\S]{0,200}p_clave: `\$\{userId\}:\$\{fichaId\}`/);
   // lo que se edita se valida como lo que propone el modelo
-  assert.match(fn, /accion === "editar_ficha"[\s\S]{0,1200}validarProducto\(nueva/);
+  assert.match(fn, /accion === "editar_ficha"[\s\S]{0,1500}aplicarCampos\(base, cuerpo\.campos, \[\.\.\.b\.subidas/);
+  assert.match(fn, /accion === "editar_ficha"[\s\S]{0,1800}validarProducto\(r\.propuesta/);
   // «Empezar de nuevo» no borra la lista; las fotos de la lista no se ofrecen al producto siguiente
   assert.match(fn, /limpio\.cola = b\.cola \?\? \[\]/);
   assert.match(fn, /subidas\.filter\(\(r\) => !\(b\.cola \?\? \[\]\)\.some/);
@@ -373,9 +376,10 @@ test('servidor: la lista Por aprobar — entra sola al completarse, se aprueba c
 
 test('pantalla: Por aprobar con Aprobar, Editar y aprobar, Quitar y Aprobar todos', () => {
   for (const id of ['prodColaCaja', 'prodCola', 'prodAprobarTodos', 'prodColaN', 'prodColaAviso']) assert.ok(html.includes(`id="${id}"`), id);
-  for (const t of ['"Aprobar"', '"Editar y aprobar"', '"Quitar"', '"Guardar cambios y aprobar"', '"Sí, quitarlo"']) assert.ok(app.includes(t), t);
+  for (const t of ['"Aprobar"', '"Eliminar"', '"Sí, eliminarlo"', '"+ Agregar fotos"']) assert.ok(app.includes(t), t);
+  assert.doesNotMatch(app, /"Editar y aprobar"|"Guardar cambios y aprobar"/);
   assert.match(app, /accion: "editar_ficha"/);
-  assert.match(app, /accion: "aprobar", ficha_id: c\.id/);
+  assert.match(app, /ficha_id: "actual", borrador_id: prodBorrador\.borrador_id/);
   assert.match(app, /accion: "aprobar_todos"/);
   assert.match(app, /if \(r\.aprobados\) await cargarListaProductos\(\)/);        // lo aprobado baja al catálogo
   assert.match(app, /\$\("prodAprobarTodos"\)\.hidden = cola\.length < 2/);
@@ -397,4 +401,52 @@ test('el chat de productos no deja renglones en blanco: ni el saludo, ni lo que 
   assert.doesNotMatch(saludo, /\\n\\n/);
   const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
   assert.match(fn, /Escribe sin renglones en blanco/);
+});
+
+test('la tarjeta del producto: lápiz en la foto y en cada campo, fotos que se agregan y se quitan, Aprobar y Eliminar', () => {
+  // un lápiz por campo editable
+  for (const c of ['nombre', 'precio', 'oferta', 'atributos', 'entrega', 'disponible']) assert.ok(app.includes(`clave: "${c}"`), c);
+  assert.match(app, /"Editar " \+ def\.etiqueta\.toLowerCase\(\)/);
+  assert.match(app, /"Cambiar las fotos"/);
+  assert.match(app, /fotos_agregar: rutas/);
+  assert.match(app, /fotos_quitar: \[r\]/);
+  assert.match(app, /accion: "subir_foto", base64: await achicar\(f\)/);
+  // «Eliminar» pide confirmar; el producto en curso se descarta, el de la lista se quita
+  assert.match(app, /¿Eliminar este producto\? No se guarda en tu catálogo\./);
+  assert.match(app, /id === "actual"[\s\S]{0,120}await descartarBorrador\(\)/);
+  assert.match(app, /aprobar\.disabled = !listo/);
+  assert.match(css, /\.prod-lapiz \{ min-width: 44px; min-height: 44px/);
+  assert.match(css, /\.prod-lapiz-foto \{ position: absolute/);
+  // todo se pinta con textContent
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
+});
+
+import {aplicarCampos, leerAtributos, textoDeAtributos} from '../supabase/functions/_compartido/catalogo.js';
+
+test('aplicarCampos valida cada campo y deja corregir una ficha todavía incompleta', () => {
+  assert.deepEqual(aplicarCampos({nombre: 'Gorra', fotos: []}, {precio: '39,5'}).propuesta.precio, 39.5);
+  assert.equal(aplicarCampos({nombre: 'Gorra', fotos: []}, {nombre: ' '}).ok, false);
+  assert.equal(aplicarCampos({nombre: 'Gorra', precio: 30}, {oferta: 35}).error, 'La oferta tiene que ser menor que el precio normal.');
+  assert.equal(aplicarCampos({nombre: 'Gorra'}, {oferta: 20}).error, 'Pon primero el precio normal.');
+  assert.equal(aplicarCampos({nombre: 'Gorra', precio: 30, oferta: 20}, {precio: 15}).ok, false);   // subir/bajar el precio no deja una oferta absurda
+  assert.equal(aplicarCampos({nombre: 'Gorra', precio: 30, oferta: 20}, {oferta: ''}).propuesta.oferta, null);
+  assert.equal(aplicarCampos({nombre: 'Gorra', precio: 30}, {precio: 'abc'}).ok, false);
+  assert.equal(aplicarCampos({}, {entrega: 'x'.repeat(400)}).propuesta.entrega.length, 300);
+  assert.equal(aplicarCampos({}, {disponible: false}).propuesta.disponible, false);
+});
+
+test('aplicarCampos: las fotos solo pueden ser de las que subió este usuario, y hasta ocho', () => {
+  assert.equal(aplicarCampos({fotos: ['a']}, {fotos_agregar: ['b']}, ['a']).ok, false);
+  assert.deepEqual(aplicarCampos({fotos: ['a']}, {fotos_agregar: ['b']}, ['a', 'b']).propuesta.fotos, ['a', 'b']);
+  assert.deepEqual(aplicarCampos({fotos: ['a', 'b']}, {fotos_quitar: ['a']}).propuesta.fotos, ['b']);
+  const nueve = Array.from({length: 9}, (_, i) => 'f' + i);
+  assert.equal(aplicarCampos({fotos: []}, {fotos_agregar: nueve}, nueve).ok, false);
+});
+
+test('los atributos se escriben y se leen como «Talla: M, L; Color: negro»', () => {
+  assert.deepEqual(leerAtributos('Talla: M, L; Color: negro'), {Talla: 'M, L', Color: 'negro'});
+  assert.deepEqual(leerAtributos('1 unidad'), {Dato: '1 unidad'});
+  assert.deepEqual(leerAtributos('Color: rojo; Color: azul'), {Color: 'rojo', 'Color 2': 'azul'});
+  assert.equal(textoDeAtributos({Talla: 'M, L', Color: 'negro'}), 'Talla: M, L; Color: negro');
+  assert.deepEqual(leerAtributos(''), {});
 });
