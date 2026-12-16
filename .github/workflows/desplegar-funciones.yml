@@ -71,6 +71,7 @@ on:
           - asistente-catalogo
           - gestionar-pedidos
           - mi-negocio
+          - anuncios-meta
 
 permissions:
   contents: read
@@ -117,7 +118,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts anuncios-meta/index.ts
 
       - name: Comprobar el token
         env:
@@ -175,6 +176,7 @@ jobs:
           desplegar_catalogo() { supabase functions deploy asistente-catalogo --remote="$REF" --yes; }
           desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
           desplegar_negocio() { supabase functions deploy mi-negocio --remote="$REF" --yes; }
+          desplegar_anuncios() { supabase functions deploy anuncios-meta --remote="$REF" --yes; }
           desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
             webhook-mercadopago)   desplegar_webhook ;;
@@ -191,7 +193,8 @@ jobs:
             asistente-catalogo)    desplegar_catalogo ;;
             gestionar-pedidos)     desplegar_pedidos ;;
             mi-negocio)            desplegar_negocio ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio ;;
+            anuncios-meta)         desplegar_anuncios ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios ;;
           esac
 
       - name: Comprobar que responden
@@ -225,7 +228,9 @@ jobs:
               asistente-catalogo:401) ;;
               gestionar-pedidos:401) ;;
               mi-negocio:401) ;;
+              anuncios-meta:401) ;;
               mi-negocio:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              anuncios-meta:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               gestionar-pedidos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               cambiar-modo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -261,5 +266,6 @@ jobs:
             asistente-catalogo)    mirar asistente-catalogo ;;
             gestionar-pedidos)     mirar gestionar-pedidos ;;
             mi-negocio)            mirar mi-negocio ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio ;;
+            anuncios-meta)         mirar anuncios-meta ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar anuncios-meta ;;
           esac

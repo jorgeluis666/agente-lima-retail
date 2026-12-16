@@ -37,6 +37,7 @@ import { guardarMedia } from "../_shared/media.ts";
 import { hayTranscripcion, transcribir } from "../_shared/voz.ts";
 import {
   abrirConversacion,
+  registrarOrigenAnuncio,
   type Adjunto,
   anotarRevision,
   guardarMensajeCliente,
@@ -71,6 +72,8 @@ async function atender(
   reserva: { id: string | null },
 ) {
   const conversacion = await abrirConversacion(cliente, entrante.waId, entrante.nombre);
+  // Si llegó desde un anuncio, se anota de cuál (sirve para contar ventas por anuncio).
+  if (entrante.anuncio) await registrarOrigenAnuncio(cliente, entrante.waId, entrante.anuncio);
 
   // La configuración se lee aquí arriba y no abajo con las demás, y el motivo es el dinero: si el
   // negocio tiene el bot apagado o la conversación la lleva una persona, no hay que transcribir su

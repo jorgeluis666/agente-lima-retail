@@ -152,6 +152,9 @@ export type Entrante = {
   // _shared/cliente.ts), y hasta ahora se tiraba: con un solo número no hacía falta mirarlo.
   // Vacío cuando el aviso no lo trae, y entonces se atiende como Lima Retail, igual que siempre.
   phoneNumberId: string;
+  // Si el cliente llegó tocando un anuncio de «Click to WhatsApp», Meta lo dice en el primer mensaje
+  // (`referral`). Es lo único que permite saber qué anuncio trae ventas: se guarda y nada más.
+  anuncio?: { adId: string; clid: string | null; titular: string | null };
   // Lo que vino que no es texto. La imagen y el sticker los lee el modelo; de los demás solo se
   // sabe que llegaron, y eso ya es más que el «(adjunto)» de antes.
   media?: {
@@ -295,7 +298,17 @@ export function mensajesEntrantes(payload: unknown): Entrante[] {
           }
           : undefined;
 
-        salida.push({ waId, nombre, texto, waMessageId, phoneNumberId, media });
+        // `source_type` es «ad» cuando viene de un anuncio (y «post» si viene de una publicación).
+        const ref = m.referral as Record<string, any> | undefined;
+        const anuncio = ref && String(ref.source_type) === "ad" && ref.source_id
+          ? {
+            adId: String(ref.source_id).slice(0, 40),
+            clid: ref.ctwa_clid ? String(ref.ctwa_clid).slice(0, 300) : null,
+            titular: ref.headline ? String(ref.headline).slice(0, 200) : null,
+          }
+          : undefined;
+
+        salida.push({ waId, nombre, texto, waMessageId, phoneNumberId, media, anuncio });
       }
     }
   }
