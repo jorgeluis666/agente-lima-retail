@@ -1014,18 +1014,19 @@ a { color: var(--azul); }
 .prod-barra span { display: block; height: 100%; width: 0; background: var(--azul, #2563eb); transition: width .3s ease; }
 .prod-tabla-caja { margin-top: 12px; overflow-x: auto; }
 .prod-tabla { width: 100%; border-collapse: collapse; font-size: 1rem; }
-.prod-tabla th { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
-.prod-tabla td { padding: 12px; border-bottom: 1px solid var(--borde); vertical-align: top; }
-.prod-tabla tr.agotado { background: #fafafa; }
-.prod-tabla tr.prod-borrador-fila { background: #eff6ff; }
+.prod-tabla th { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eef0f4; white-space: nowrap; font-size: .8125rem; font-weight: 600; color: #64748b; }
+.prod-tabla td { padding: 14px 12px; border-bottom: 1px solid #f1f2f6; vertical-align: middle; font-size: .9375rem; }
+.prod-tabla tr.agotado .prod-foto-tabla { opacity: .55; }
+.prod-tabla tr.prod-borrador-fila { background: #fbfcff; }
 .prod-tabla p { margin: 4px 0 0; }
-.prod-estado.borrador { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
+
 .prod-foto { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #e5e7eb; }
 .prod-datos h3 { margin: 0 0 4px; font-size: 1.1875rem; }
-.prod-precio { font-size: 1.25rem; font-weight: 700; margin: 0; }
-.prod-estado { display: inline-block; margin: 6px 0 10px; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 1rem; border: 2px solid; }
-.prod-estado.venta { color: #166534; border-color: #166534; background: #f0fdf4; }
-.prod-estado.agotado { color: #92400e; border-color: #92400e; background: #fffbeb; }
+.prod-precio { font-size: 1rem; font-weight: 600; margin: 0; }
+.prod-estado { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 600; font-size: .8125rem; border: 0; }
+.prod-estado.venta { color: #166534; background: #dcfce7; }
+.prod-estado.agotado { color: #b42318; background: #fee4e2; }
+.prod-estado.incompleto { color: #92400e; background: #fef3c7; }
 .prod-confirma { margin-top: 10px; padding: 12px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
 .prod-confirma .boton { margin-right: 8px; }
 @media (max-width: 900px) {
@@ -1217,3 +1218,24 @@ a { color: var(--azul); }
 .prod-editor input, .prod-editor select { min-height: 44px; font: inherit; padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
 .prod-editor .prod-botones { display: flex; gap: 8px; }
 .prod-adjunta-acc { display: flex; gap: 4px; margin-top: 4px; }
+
+/* ── La tabla del catálogo, limpia: sin bordes verticales, foto chica, acciones discretas ─────── */
+.prod-foto-tabla { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #f3f4f6; }
+.prod-tabla td strong { font-weight: 600; }
+.prod-atributos { display: grid; gap: 2px; }
+.prod-tabla .pequeno { font-size: .8125rem; }
+.prod-tabla td .prod-acciones { flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.prod-tabla th:last-child { text-align: right; }
+.prod-icono-btn { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: 10px; color: #64748b; cursor: pointer; }
+.prod-icono-btn:hover, .prod-icono-btn:focus-visible { background: #eff6ff; color: #1d4ed8; outline: none; }
+.prod-continuar { min-height: 40px; padding: 4px 14px; font-size: .9375rem; }
+.prod-menu { position: relative; }
+.prod-menu-lista { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 200px; padding: 6px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 8px 24px rgba(15, 23, 42, .14); }
+.prod-menu-item { display: block; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; font: inherit; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
+.prod-menu-item:hover, .prod-menu-item:focus-visible { background: #f1f5f9; outline: none; }
+.prod-confirma-fila td { padding: 0 12px 14px; }
+@media (max-width: 900px) {
+  .prod-tabla th:last-child { text-align: left; }
+  .prod-tabla td .prod-acciones { justify-content: flex-start; }
+  .prod-foto-tabla { width: 56px; height: 56px; }
+}

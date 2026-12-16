@@ -2244,86 +2244,136 @@
   }
 
   // Las celdas comunes a una fila de producto y a la del borrador.
+  // Atributos como en una ficha: «Color: negro», una línea cada uno. Hasta dos; el resto, «+N más».
+  function atributosEnLineas(a) {
+    const pares = Object.entries(a || {}).filter(([, v]) => v);
+    const caja = nodo("div", "prod-atributos");
+    if (!pares.length) return null;
+    for (const [k, v] of pares.slice(0, 2)) caja.append(nodo("div", null, (k === "Dato" ? "" : k + ": ") + v));
+    if (pares.length > 2) caja.append(nodo("div", "suave", "+" + (pares.length - 2) + " más"));
+    return caja;
+  }
+
+  // Las celdas de una fila de la tabla. `p.pendiente` marca el borrador: lo que falta se lee «Por definir» / «Pendiente».
   function celdasDeProducto(p, estado) {
     const oferta = p.precio_oferta_pen != null && p.precio_oferta_pen !== "" && Number(p.precio_oferta_pen) < Number(p.precio_pen);
     const precio = nodo("div");
     if (Number.isFinite(Number(p.precio_pen)) && p.precio_pen !== null) {
-      precio.append(nodo("p", "prod-precio", solesPrecio(p.precio_pen)));
-      if (oferta) precio.append(nodo("p", "pequeno suave", "Oferta: " + solesPrecio(p.precio_oferta_pen)));
+      precio.append(nodo("p", "prod-precio", solesPrecio(oferta ? p.precio_oferta_pen : p.precio_pen)));
+      if (oferta) precio.append(nodo("p", "pequeno suave", "Antes " + solesPrecio(p.precio_pen)));
     } else {
-      precio.append(nodo("p", "pequeno suave", "Falta el precio"));
+      precio.append(nodo("p", "suave", p.pendiente ? "Por definir" : "Falta el precio"));
     }
     const nombre = nodo("div");
     nombre.append(nodo("strong", null, p.nombre || "Sin nombre todavía"));
     if (p.descripcion_comercial) nombre.append(nodo("p", "pequeno suave", p.descripcion_comercial));
-    const atributos = textoAtributos(p.atributos);
+    const atributos = atributosEnLineas(p.atributos) || nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin definir");
     return [
-      celdaTabla("Foto", foto(p.fotos?.[0], p.nombre)),
+      celdaTabla("Foto", foto(p.fotos?.[0], p.nombre, "prod-foto prod-foto-tabla")),
       celdaTabla("Producto", nombre),
       celdaTabla("Precio", precio),
-      celdaTabla("Atributos", nodo("span", atributos ? null : "suave", atributos || "Sin definir")),
-      celdaTabla("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || "Sin definir")),
+      celdaTabla("Atributos", atributos),
+      celdaTabla("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || (p.pendiente ? "Pendiente" : "Sin definir"))),
       // El estado va en palabras: no depende del color.
       celdaTabla("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
     ];
   }
 
+  // Botón de solo ícono: lápiz, tres puntos…
+  function botonIcono(trazos, etiqueta, alClick) {
+    const b = nodo("button", "prod-icono-btn");
+    b.type = "button";
+    b.setAttribute("aria-label", etiqueta);
+    b.title = etiqueta;
+    b.append(iconoSvg(trazos, 19));
+    if (alClick) b.addEventListener("click", alClick);
+    return b;
+  }
+  const TRAZO_PUNTOS = ["M12 5h.01", "M12 12h.01", "M12 19h.01"];
+
+  // Un solo menú abierto a la vez; se cierra al tocar fuera o con Escape.
+  function cerrarMenus(salvo) {
+    for (const l of document.querySelectorAll(".prod-menu-lista:not([hidden])")) {
+      if (l === salvo) continue;
+      l.hidden = true;
+      l.previousElementSibling?.setAttribute("aria-expanded", "false");
+    }
+  }
+  document.addEventListener("click", (ev) => { if (!ev.target.closest?.(".prod-menu")) cerrarMenus(null); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") cerrarMenus(null); });
+
+  function menuProducto(p, t) {
+    const caja = nodo("div", "prod-menu");
+    const abre = botonIcono(TRAZO_PUNTOS, "Más acciones de «" + p.nombre + "»");
+    abre.setAttribute("aria-haspopup", "menu");
+    abre.setAttribute("aria-expanded", "false");
+    const lista = nodo("div", "prod-menu-lista");
+    lista.hidden = true;
+    lista.setAttribute("role", "menu");
+    abre.addEventListener("click", () => {
+      const abrir = lista.hidden;
+      cerrarMenus(lista);
+      lista.hidden = !abrir;
+      abre.setAttribute("aria-expanded", String(abrir));
+    });
+    const item = (texto, alClick) => {
+      const b = nodo("button", "prod-menu-item", texto);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.addEventListener("click", () => { cerrarMenus(null); alClick(); });
+      return b;
+    };
+    const falla = (err) => { $("prodListaAviso").className = "pequeno aviso malo"; $("prodListaAviso").textContent = mensajeDeError(err); };
+    lista.append(
+      item(p.activo ? "Marcar agotado" : "Volver a vender", async () => {
+        try { await llamarCatalogo({accion: "estado", producto_id: p.id, activo: !p.activo}); await cargarListaProductos(); }
+        catch (err) { falla(err); }
+      }),
+      item("Quitar del catálogo", () => {
+        // Confirmar en el sitio: un toque de más no borra nada del catálogo.
+        if (t.nextElementSibling?.classList.contains("prod-confirma-fila")) return;
+        const fila = nodo("tr", "prod-confirma-fila");
+        const td = nodo("td");
+        td.colSpan = 7;
+        const pregunta = nodo("div", "prod-confirma");
+        pregunta.append(nodo("p", null, "¿Quitar «" + p.nombre + "» de tu catálogo? Tu historial de ventas se conserva."));
+        const si = nodo("button", "boton primario", "Sí, quitarlo");
+        const no = nodo("button", "boton", "No");
+        si.type = no.type = "button";
+        no.addEventListener("click", () => fila.remove());
+        si.addEventListener("click", async () => {
+          si.disabled = true;
+          try {
+            await llamarCatalogo({accion: "archivar", producto_id: p.id});
+            await cargarListaProductos();
+            const aviso = $("prodListaAviso");
+            aviso.className = "pequeno suave";
+            aviso.textContent = "Quitaste «" + p.nombre + "». ";
+            const deshacer = nodo("button", "boton", "Deshacer");
+            deshacer.type = "button";
+            deshacer.addEventListener("click", async () => {
+              deshacer.disabled = true;
+              try { await llamarCatalogo({accion: "archivar", producto_id: p.id, deshacer: true}); await cargarListaProductos(); }
+              catch (err) { aviso.textContent = mensajeDeError(err); }
+            });
+            aviso.append(deshacer);
+          } catch (err) { falla(err); }
+        });
+        pregunta.append(si, no);
+        td.append(pregunta);
+        fila.append(td);
+        t.after(fila);
+      }),
+    );
+    caja.append(abre, lista);
+    return caja;
+  }
+
   function tarjetaProducto(p) {
     const t = nodo("tr", p.activo ? "" : "agotado");
     t.append(...celdasDeProducto(p, p.activo ? {clase: "venta", texto: "En venta"} : {clase: "agotado", texto: "Agotado"}));
-
     const acciones = nodo("div", "prod-acciones");
-    const editar = nodo("button", "boton", "Editar");
-    editar.type = "button";
-    editar.addEventListener("click", () => irAlChat("Quiero cambiar «" + p.nombre + "»: "));
-    const alternar = nodo("button", "boton", p.activo ? "Marcar agotado" : "Volver a vender");
-    alternar.type = "button";
-    alternar.addEventListener("click", async () => {
-      alternar.disabled = true;
-      try {
-        await llamarCatalogo({accion: "estado", producto_id: p.id, activo: !p.activo});
-        await cargarListaProductos();
-      } catch (err) {
-        $("prodListaAviso").className = "pequeno aviso malo";
-        $("prodListaAviso").textContent = mensajeDeError(err);
-        alternar.disabled = false;
-      }
-    });
-    const eliminar = nodo("button", "boton", "Archivar");
-    eliminar.type = "button";
-    eliminar.addEventListener("click", () => {
-      // Confirmar en el sitio: un toque de más no borra nada del catálogo.
-      const pregunta = nodo("div", "prod-confirma");
-      pregunta.append(nodo("p", null, "¿Quitar «" + p.nombre + "» de tu catálogo? Tu historial de ventas se conserva."));
-      const si = nodo("button", "boton primario", "Sí, quitarlo");
-      const no = nodo("button", "boton", "No");
-      si.type = no.type = "button";
-      no.addEventListener("click", () => pregunta.remove());
-      si.addEventListener("click", async () => {
-        si.disabled = true;
-        try {
-          await llamarCatalogo({accion: "archivar", producto_id: p.id});
-          await cargarListaProductos();
-          const aviso = $("prodListaAviso");
-          aviso.className = "pequeno suave";
-          aviso.textContent = "Quitaste «" + p.nombre + "». ";
-          const deshacer = nodo("button", "boton", "Deshacer");
-          deshacer.type = "button";
-          deshacer.addEventListener("click", async () => {
-            deshacer.disabled = true;
-            try { await llamarCatalogo({accion: "archivar", producto_id: p.id, deshacer: true}); await cargarListaProductos(); }
-            catch (err) { aviso.textContent = mensajeDeError(err); }
-          });
-          aviso.append(deshacer);
-        } catch (err) {
-          $("prodListaAviso").className = "pequeno aviso malo";
-          $("prodListaAviso").textContent = mensajeDeError(err);
-        }
-      });
-      pregunta.append(si, no);
-      acciones.append(pregunta);
-    });
-    acciones.append(editar, alternar, eliminar);
+    acciones.append(botonIcono(TRAZO_LAPIZ, "Editar «" + p.nombre + "»", () => irAlChat("Quiero cambiar «" + p.nombre + "»: ")), menuProducto(p, t));
     t.append(celdaTabla("Acciones", acciones));
     return t;
   }
@@ -2699,13 +2749,16 @@
     await firmarFotos(f.fotos);
     const fila = nodo("tr", "prod-borrador-fila");
     fila.append(...celdasDeProducto({
-      nombre: f.nombre, descripcion_comercial: f.descripcion, precio_pen: f.precio, precio_oferta_pen: f.oferta,
+      nombre: f.nombre || "Producto en creación…", descripcion_comercial: "Borrador · paso " + pr.paso + " de " + pr.total, precio_pen: f.precio, precio_oferta_pen: f.oferta,
       atributos: f.atributos, condiciones_entrega: f.entrega, fotos: f.fotos,
-    }, {clase: "borrador", texto: "Borrador · paso " + pr.paso + " de " + pr.total}));
-    const completar = nodo("button", "boton primario", "Continuar");
+      pendiente: true,
+    }, {clase: "incompleto", texto: "Incompleto"}));
+    const completar = nodo("button", "boton prod-continuar", "Continuar");
     completar.type = "button";
     completar.addEventListener("click", () => irAlChat(""));
-    fila.append(celdaTabla("Acciones", completar));
+    const accionesB = nodo("div", "prod-acciones");
+    accionesB.append(completar, botonIcono(TRAZO_LAPIZ, "Seguir con este producto en el chat", () => irAlChat("")));
+    fila.append(celdaTabla("Acciones", accionesB));
     caja.replaceChildren(fila);
     pintarCatalogo();
   }
