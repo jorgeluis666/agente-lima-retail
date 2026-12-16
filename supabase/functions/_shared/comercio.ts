@@ -61,7 +61,7 @@ const anotarDe = (ctx: ContextoComercio) =>
 
 async function catalogoDe(tenantId: string) {
   const { data, error } = await db().from("lr_agente_productos")
-    .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, fotos, activo")
+    .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, fotos, activo")
     .eq("tenant_id", tenantId).is("archivado_at", null).limit(300);
   if (error) throw new Error(`No se pudo leer el catálogo: ${error.message}`);
   return data ?? [];
@@ -126,7 +126,8 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
     encontrados: vistos.length,
     productos: vistos,
     nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
-      "No prometas unidades por talla: di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál.",
+      "No prometas unidades por talla: di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál. " +
+      "El envío o la entrega, solo según condiciones_entrega; si no aparece, no lo inventes.",
   };
 }
 
