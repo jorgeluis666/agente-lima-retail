@@ -975,7 +975,7 @@ a { color: var(--azul); }
 .prod-chat .chat-ayuda { font-size: 12px; }
 .prod-arriba .prod-hilo { flex: 1 1 auto; min-height: 0; max-height: none; margin: 8px 0; }
 .prod-arriba .prod-form { flex: 0 0 auto; }
-.prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; overflow-y: auto; min-height: 0; }
+.prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; overflow-y: auto; min-height: 0; container-type: inline-size; }
 .prod-prev { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; margin: 10px 0; }
 .prod-prev-foto .prod-foto { width: 96px; height: 96px; }
 .prod-foto-vacia { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 12px; background: #e5e7eb; color: var(--suave); font-size: .9rem; text-align: center; }
@@ -1181,20 +1181,23 @@ a { color: var(--azul); }
 
 /* ── La cola de aprobación: pastillas compactas ─────────────────────────────────── */
 .prod-vista h2 { font-size: 1.125rem; margin: 0 0 2px; }
-.prod-cola-lista { display: grid; gap: 10px; }
-#prodActual { display: grid; gap: 10px; margin-bottom: 10px; }
-.prod-pastilla { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 10px; border-radius: 16px; }
-.prod-pastilla.en-curso { grid-template-columns: 64px minmax(0, 1fr) auto; border-color: #c7d9ff; }
+.prod-cola-lista { display: grid; gap: 12px; }
+#prodActual { display: grid; gap: 12px; margin-bottom: 12px; }
+/* asa | foto | cuerpo (título, tags y botones). Lo que se abre debajo ocupa todo el ancho. */
+.prod-pastilla { display: grid; grid-template-columns: 22px 100px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 12px 12px 12px 4px; border-radius: 16px; }
+.prod-pastilla.en-curso { grid-template-columns: 100px minmax(0, 1fr); padding-left: 12px; }
 .prod-pastilla.arrastrando { opacity: .45; }
 .prod-pastilla.sobre { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .2); }
-.prod-pastilla .prod-foto-marco, .prod-pastilla .prod-foto-marco .prod-foto, .prod-pastilla .prod-foto-marco .prod-foto-vacia { width: 64px; height: 64px; }
-.prod-pastilla .prod-foto-marco .prod-foto-vacia { display: grid; place-items: center; font-size: .6875rem; text-align: center; }
-.prod-pastilla .prod-lapiz-foto { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; font-size: .9375rem; top: -6px; right: -6px; }
-.prod-arrastre { align-self: stretch; min-width: 26px; padding: 0; border: 0; background: transparent; color: #94a3b8; font-size: 1.125rem; letter-spacing: -3px; cursor: grab; border-radius: 8px; }
+.prod-pastilla .prod-foto-marco, .prod-pastilla .prod-foto-marco .prod-foto, .prod-pastilla .prod-foto-marco .prod-foto-vacia { width: 100px; height: 100px; border-radius: 12px; }
+.prod-pastilla .prod-foto-marco .prod-foto { object-fit: cover; background: #f1f2f4; }
+.prod-pastilla .prod-foto-marco .prod-foto-vacia { display: grid; place-items: center; font-size: .75rem; text-align: center; background: #f1f2f4; color: var(--suave); }
+.prod-pastilla .prod-lapiz-foto { min-width: 34px; min-height: 34px; width: 34px; height: 34px; padding: 0; font-size: 1rem; top: -6px; right: -6px; }
+.prod-arrastre { align-self: center; min-width: 22px; height: 56px; padding: 0; border: 0; background: transparent; color: #94a3b8; font-size: 1rem; letter-spacing: -4px; cursor: grab; border-radius: 8px; }
 .prod-arrastre:hover, .prod-arrastre:focus-visible { color: #2563eb; background: #eff6ff; }
 .prod-pastilla-cuerpo { min-width: 0; display: grid; gap: 6px; }
 .prod-pastilla-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.prod-pastilla-titulo strong { font-size: 1rem; overflow-wrap: anywhere; }
+.prod-nombre { padding: 0; border: 0; background: transparent; font: inherit; font-size: 1.0625rem; font-weight: 700; color: var(--tinta); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.prod-nombre:hover, .prod-nombre:focus-visible { color: #1d4ed8; text-decoration: underline; outline: none; }
 .prod-lapiz-chico { min-width: 32px; min-height: 32px; width: 32px; height: 32px; padding: 0; font-size: .875rem; border-width: 1px; }
 .prod-etiqueta { font-size: .75rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 10px; }
 .prod-tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1204,17 +1207,11 @@ a { color: var(--azul); }
 .prod-tag.malo { color: #b42318; background: #fef3f2; border-color: #fecdca; font-weight: 700; }
 .prod-tag-lapiz { color: #64748b; font-size: .8125rem; }
 .prod-tag.malo .prod-tag-lapiz { color: #b42318; }
-.prod-pastilla-acciones { display: grid; gap: 6px; align-self: center; }
-.prod-pastilla-acciones .boton { min-height: 40px; padding: 6px 14px; font-size: .9375rem; white-space: nowrap; }
-.prod-eliminar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.prod-pastilla-acciones { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 44px; gap: 8px; margin-top: 4px; }
+.prod-pastilla-acciones .boton { min-height: 44px; padding: 6px 12px; font-size: 1rem; white-space: nowrap; }
+.prod-papelera { padding: 0 !important; font-size: 1.125rem !important; }
 .prod-pastilla > .prod-editor, .prod-pastilla > .prod-fotos-panel, .prod-pastilla > .prod-confirma { grid-column: 1 / -1; }
 .prod-editor { display: grid; gap: 6px; padding: 8px 10px 10px; background: #f8fbff; border: 1px solid #bfdbfe; border-radius: 12px; }
 .prod-editor input, .prod-editor select { min-height: 44px; font: inherit; padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
 .prod-editor .prod-botones { display: flex; gap: 8px; }
 .prod-adjunta-acc { display: flex; gap: 4px; margin-top: 4px; }
-@media (max-width: 1180px) {
-  .prod-pastilla, .prod-pastilla.en-curso { grid-template-columns: auto 64px minmax(0, 1fr); }
-  .prod-pastilla.en-curso { grid-template-columns: 64px minmax(0, 1fr); }
-  .prod-pastilla-acciones { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
-  .prod-eliminar-texto { display: inline; }
-}

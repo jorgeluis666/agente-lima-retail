@@ -2551,8 +2551,13 @@
 
     const cuerpo = nodo("div", "prod-pastilla-cuerpo");
     const tit = nodo("div", "prod-pastilla-titulo");
-    tit.append(nodo("strong", null, f.nombre || "Sin nombre todavía"));
-    tit.append(botonLapiz("prod-lapiz prod-lapiz-chico", "", "Editar nombre", () => { prodCampo = {id, clave: "nombre"}; prodEliminando = null; repintarTarjetas(); }));
+    // El nombre se corrige tocándolo: es el mismo campo, sin un lápiz más que ocupe lugar.
+    const nom = nodo("button", "prod-nombre", f.nombre || "Sin nombre todavía");
+    nom.type = "button";
+    nom.setAttribute("aria-label", "Editar nombre: " + (f.nombre || "sin nombre"));
+    nom.title = "Editar nombre";
+    nom.addEventListener("click", () => { prodCampo = {id, clave: "nombre"}; prodEliminando = null; repintarTarjetas(); });
+    tit.append(nom);
     tit.append(nodo("span", "prod-etiqueta", "Borrador"));
     cuerpo.append(tit);
     const tags = nodo("div", "prod-tags");
@@ -2564,14 +2569,14 @@
       tags.append(b);
     }
     cuerpo.append(tags);
-    t.append(cuerpo);
 
     const botones = nodo("div", "prod-botones prod-pastilla-acciones");
     const aprobar = nodo("button", "boton primario", "Aprobar");
     const eliminar = nodo("button", "boton prod-eliminar");
-    eliminar.append(nodo("span", null, "🗑"), nodo("span", "prod-eliminar-texto", "Eliminar"));
-    aprobar.type = eliminar.type = "button";
-    eliminar.setAttribute("aria-label", "Eliminar este producto");
+    eliminar.textContent = "Eliminar";
+    const papelera = nodo("button", "boton prod-papelera", "🗑");
+    papelera.setAttribute("aria-label", "Eliminar este producto");
+    aprobar.type = eliminar.type = papelera.type = "button";
     aprobar.disabled = !listo;
     if (!listo) aprobar.title = "Falta el nombre o el precio";
     aprobar.addEventListener("click", async () => {
@@ -2582,9 +2587,12 @@
         id === "actual" ? {accion: "aprobar", ficha_id: "actual", borrador_id: prodBorrador.borrador_id} : {accion: "aprobar", ficha_id: id},
         "Aprobado. Tu agente ya puede venderlo.");
     });
-    eliminar.addEventListener("click", () => { prodEliminando = id; prodCampo = null; repintarTarjetas(); });
-    botones.append(aprobar, eliminar);
-    t.append(botones);
+    const pedirEliminar = () => { prodEliminando = id; prodCampo = null; repintarTarjetas(); };
+    eliminar.addEventListener("click", pedirEliminar);
+    papelera.addEventListener("click", pedirEliminar);
+    botones.append(aprobar, eliminar, papelera);
+    cuerpo.append(botones);
+    t.append(cuerpo);
 
     // Lo que se abre debajo ocupa todo el ancho de la pastilla.
     const abierto = prodCampo && prodCampo.id === id ? CAMPOS_FICHA.find((d) => d.clave === prodCampo.clave) : null;
@@ -2786,15 +2794,20 @@
     await accionCola({accion: "aprobar_todos"}, "Aprobaste todos. Ya están en tu catálogo.");
   });
 
-  // El asistente y la vista previa ocupan EXACTAMENTE el alto visible de la vista; el catálogo queda debajo.
-  // Se mide aquí porque el alto de la barra de arriba cambia (franja del plan, avisos).
+  // El asistente y la vista previa miden lo que queda de pantalla bajo la barra de arriba; el catálogo queda debajo.
+  // Se mide contra la VENTANA, nunca contra la propia vista: si dependiera de su contenido, cada medida
+  // la agrandaría y la página no terminaría nunca de crecer.
   const vistaProd = $("vistaProductos");
   function ajustarAltoProductos() {
-    if (vistaProd.hidden) return;
-    vistaProd.style.setProperty("--prod-alto", Math.max(vistaProd.clientHeight - 32, 480) + "px");
+    const arriba = vistaProd.querySelector(".prod-arriba");
+    if (vistaProd.hidden || !arriba) return;
+    const y = arriba.getBoundingClientRect().top + window.scrollY;
+    arriba.style.setProperty("--prod-alto", Math.max(window.innerHeight - y - 16, 480) + "px");
   }
-  if (window.ResizeObserver) new ResizeObserver(ajustarAltoProductos).observe(vistaProd);
   window.addEventListener("resize", ajustarAltoProductos);
+  window.addEventListener("hashchange", () => setTimeout(ajustarAltoProductos, 0));
+  if (window.ResizeObserver) new ResizeObserver(ajustarAltoProductos).observe(document.querySelector(".superior"));
+  setTimeout(ajustarAltoProductos, 0);
 
   // ── Anuncios (Meta Ads, solo lectura) ──────────────────────────────────
   //

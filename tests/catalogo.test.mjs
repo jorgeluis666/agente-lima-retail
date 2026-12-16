@@ -506,7 +506,10 @@ test('la cola de aprobación: pastillas con foto y lápiz, micro-tags con lápiz
   assert.match(app, /fotos_primera: r/);
   // el producto en curso no se arrastra: solo los de la lista
   assert.match(app, /if \(id !== "actual"\) \{\s*const asa/);
-  assert.match(css, /\.prod-pastilla \{ display: grid; grid-template-columns: auto 64px minmax\(0, 1fr\) auto/);
+  assert.match(css, /\.prod-pastilla \{ display: grid; grid-template-columns: 22px 100px minmax\(0, 1fr\)/);
+  assert.match(css, /\.prod-pastilla-acciones \{ display: grid; grid-template-columns: minmax\(0, 1\.3fr\) minmax\(0, 1fr\) 44px/);
+  assert.match(app, /"Editar nombre: "/);
+  assert.match(app, /prod-papelera/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
 
@@ -523,4 +526,11 @@ test('ordenarCola solo reordena: no agrega, no quita y conserva lo no mencionado
 test('aplicarCampos: «Primera» pone una foto al frente sin perder ninguna', () => {
   assert.deepEqual(aplicarCampos({fotos: ['a', 'b', 'c']}, {fotos_primera: 'c'}).propuesta.fotos, ['c', 'a', 'b']);
   assert.deepEqual(aplicarCampos({fotos: ['a', 'b']}, {fotos_primera: 'zzz'}).propuesta.fotos, ['a', 'b']);
+});
+
+test('el alto del asistente se mide contra la ventana: no puede crecer con su propio contenido (scroll sin fin)', () => {
+  assert.doesNotMatch(app, /ResizeObserver\(ajustarAltoProductos\)\.observe\(vistaProd\)/);
+  assert.match(app, /window\.innerHeight - y - 16/);
+  assert.match(app, /arriba\.style\.setProperty\("--prod-alto"/);
+  assert.doesNotMatch(app, /vistaProd\.clientHeight/);
 });
