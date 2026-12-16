@@ -193,7 +193,8 @@ test('la pantalla: eliminar confirma y se puede deshacer; el estado va en palabr
   assert.match(app, /texto: "Agotado"/);
   assert.match(app, /"Marcar agotado" : "Volver a vender"/);
   assert.match(html, /id="prodGuardar"/);
-  assert.match(html, /Guardar producto/);
+  assert.match(html, /Pasar a la lista/);
+  assert.match(html, /Por aprobar/);
 });
 
 test('la pantalla: una columna en celular, pestañas y botones táctiles', () => {
@@ -349,4 +350,43 @@ test('el chat gana la pantalla: tarjeta del alto de la ventana, hilo flexible y 
   assert.match(css, /\.prod-arriba \.prod-chat \{ height: auto; min-height: 0; \}/);   // en celular, alto libre
   assert.doesNotMatch(html, /Conversemos: yo te voy preguntando/);                     // el saludo ya lo dice el chat
   assert.match(app, /hilo\.scrollTop = hilo\.scrollHeight;\s*\}/);
+});
+
+test('servidor: la lista Por aprobar — entra sola al completarse, se aprueba con la misma función y no se salta la validación', () => {
+  const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /const MAX_COLA = 10/);
+  assert.match(fn, /function pasarALaLista\(b: Borrador, forzar = false\)/);
+  assert.match(fn, /progresoFicha\(b\.propuesta\)\.paso !== 6/);
+  assert.match(fn, /pasarALaLista\(b\);/);                                          // al final de cada turno
+  for (const a of ['a_la_lista', 'aprobar', 'aprobar_todos', 'quitar', 'editar_ficha']) assert.ok(fn.includes(`accion === "${a}"`), a);
+  // aprobar usa la función de siempre, con una clave por ficha (un doble toque no duplica)
+  assert.match(fn, /rpc\("lr_agente_guardar_producto"[\s\S]{0,200}p_clave: `\$\{userId\}:\$\{fichaId\}`/);
+  // lo que se edita se valida como lo que propone el modelo
+  assert.match(fn, /accion === "editar_ficha"[\s\S]{0,1200}validarProducto\(nueva/);
+  // «Empezar de nuevo» no borra la lista; las fotos de la lista no se ofrecen al producto siguiente
+  assert.match(fn, /limpio\.cola = b\.cola \?\? \[\]/);
+  assert.match(fn, /subidas\.filter\(\(r\) => !\(b\.cola \?\? \[\]\)\.some/);
+  // el permiso se comprueba una vez para todas: antes de cualquier acción
+  assert.ok(fn.indexOf('["admin", "agencia"]') < fn.indexOf('accion === "a_la_lista"'));
+  assert.match(fn, /Más de diez|Productos completos esperando aprobación/);
+});
+
+test('pantalla: Por aprobar con Aprobar, Editar y aprobar, Quitar y Aprobar todos', () => {
+  for (const id of ['prodColaCaja', 'prodCola', 'prodAprobarTodos', 'prodColaN', 'prodColaAviso']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const t of ['"Aprobar"', '"Editar y aprobar"', '"Quitar"', '"Guardar cambios y aprobar"', '"Sí, quitarlo"']) assert.ok(app.includes(t), t);
+  assert.match(app, /accion: "editar_ficha"/);
+  assert.match(app, /accion: "aprobar", ficha_id: c\.id/);
+  assert.match(app, /accion: "aprobar_todos"/);
+  assert.match(app, /if \(r\.aprobados\) await cargarListaProductos\(\)/);        // lo aprobado baja al catálogo
+  assert.match(app, /\$\("prodAprobarTodos"\)\.hidden = cola\.length < 2/);
+  assert.match(css, /\.prod-cola-item/);
+  assert.match(css, /\.prod-campo input \{ min-height: 48px/);
+});
+
+test('pantalla: la franja del plan comparte línea con el título y la fila repetida desapareció', () => {
+  const sup = html.slice(html.indexOf('<header class="superior">'), html.indexOf('</header>', html.indexOf('<header class="superior">')));
+  assert.ok(sup.includes('id="medidor"'), 'el medidor va dentro de la cabecera');
+  assert.doesNotMatch(html, /class="prod-cab"/);
+  assert.match(html, /class="prod-lista-cab"/);
+  assert.match(css, /\.superior \.medidor \{ flex: 1 1 480px/);
 });

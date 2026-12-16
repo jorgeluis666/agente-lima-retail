@@ -619,7 +619,10 @@ a { color: var(--azul); }
 .modulo.activo .modulo-nombre { color: var(--azul-oscuro); }
 .modulo-flecha { color: #94a3b8; font-size: 22px; }
 
-.superior { padding: 24px 24px 18px; }
+.superior { padding: 14px 24px; align-items: center; flex-wrap: wrap; }
+/* La franja del plan comparte línea con el título: una fila menos, y más alto para lo que se lee. */
+.superior .medidor { flex: 1 1 480px; min-width: 0; position: static; border: 0; background: transparent; padding: 0; gap: 18px; }
+@media (max-width: 860px) { .superior .medidor { flex-basis: 100%; } }
 .superior h1 { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
 .superior p { margin: 8px 0 0; }
 
@@ -924,9 +927,22 @@ a { color: var(--azul); }
 .prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
 .prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-.prod-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 0; }
+.prod-lista-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.prod-lista-cab h2 { flex: 1 1 auto; margin: 0; }
 .prod-buscar { flex: 0 1 280px; min-height: 48px; font: inherit; padding: 8px 14px; border: 2px solid var(--borde); border-radius: 12px; background: #fff; }
-.prod-confirma-nuevo { margin: 12px 16px 0; }
+.prod-confirma-nuevo { margin: 12px 0 0; }
+.prod-cola { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--borde); }
+.prod-cola-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.prod-cola-cab h3 { margin: 0; font-size: 1.1875rem; }
+.prod-cola-lista { display: grid; gap: 12px; margin-top: 10px; }
+.prod-cola-item { border: 2px solid var(--borde); border-radius: 14px; padding: 12px; background: #fff; }
+.prod-cola-fila { display: grid; grid-template-columns: 72px 1fr; gap: 12px; margin-bottom: 10px; }
+.prod-cola-fila p { margin: 3px 0 0; }
+.prod-cola-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.prod-campo { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
+.prod-campo.ancho { grid-column: 1 / -1; }
+.prod-campo input { min-height: 48px; font: inherit; font-weight: 400; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 10px; }
+.prod-cola-form .prod-botones { grid-column: 1 / -1; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
 /* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
    (título, avance y caja de escribir son de alto fijo). */

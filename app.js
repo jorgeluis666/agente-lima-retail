@@ -2050,6 +2050,7 @@
     pintarSugerenciasProd();
     await pintarFilaBorrador();
     await pintarVistaPrevia();
+    await pintarCola();
     // La tarjeta cambia de alto al aparecer el avance: se vuelve al último mensaje.
     hilo.scrollTop = hilo.scrollHeight;
   }
@@ -2183,20 +2184,18 @@
     }
   }
 
+  // «Pasar a la lista»: un producto con nombre y precio puede irse a «Por aprobar» sin esperar al último paso.
   async function guardarProducto() {
     if (prodOcupado || !prodBorrador?.listo) return;
     prodOcupado = true;
     $("prodGuardar").disabled = true;
-    avisoProd("Guardando…");
+    avisoProd("Pasándolo a la lista…");
     try {
-      await llamarCatalogo({accion: "guardar", borrador_id: prodBorrador.borrador_id});
-      const r = await llamarCatalogo({accion: "estado_borrador"});
+      const r = await llamarCatalogo({accion: "a_la_lista"});
       prodBorrador = r.borrador;
       prodAdjuntas = [];
-      prodAcabaDeGuardar = true;
       await pintarBorrador();
       await pintarAdjuntas();
-      await cargarListaProductos();
       avisoProd("");
     } catch (err) {
       avisoProd(mensajeDeError(err), true);
@@ -2331,6 +2330,140 @@
     return t;
   }
 
+  // ── «Por aprobar» ───────────────────────────────────────────────────────
+  // Los productos completos esperan aquí hasta que el dueño los aprueba; solo entonces bajan a la base y al
+  // catálogo. Lo que se muestra lo escribió el dueño o el asistente: textContent siempre.
+  let prodEditando = null;      // id de la ficha cuyo formulario corto está abierto
+  let prodQuitando = null;      // id de la ficha que está pidiendo confirmación para quitarse
+
+  function avisoCola(texto, malo) {
+    const a = $("prodColaAviso");
+    a.className = "pequeno" + (malo ? " aviso malo" : " suave");
+    a.textContent = texto || "";
+  }
+
+  async function accionCola(cuerpo, mensajeOk) {
+    if (prodOcupado) return;
+    prodOcupado = true;
+    try {
+      const r = await llamarCatalogo(cuerpo);
+      prodBorrador = r.borrador;
+      prodEditando = null;
+      prodQuitando = null;
+      await pintarBorrador();
+      if (r.aprobados) await cargarListaProductos();
+      const fallos = (r.fallos || []).length;
+      avisoCola(fallos ? fallos + " no se pudo aprobar. Revisa su precio y su nombre." : (mensajeOk || ""), fallos > 0);
+    } catch (err) {
+      avisoCola(mensajeDeError(err), true);
+    } finally {
+      prodOcupado = false;
+    }
+  }
+
+  function campoCola(etiqueta, valor, ancho) {
+    const caja = nodo("label", "prod-campo" + (ancho ? " ancho" : ""));
+    caja.append(nodo("span", null, etiqueta));
+    const i = nodo("input");
+    i.type = "text";
+    i.value = valor == null ? "" : String(valor);
+    i.maxLength = 120;
+    caja.append(i);
+    return {caja, input: i};
+  }
+
+  function tarjetaCola(c) {
+    const p = c.producto;
+    const t = nodo("article", "prod-cola-item");
+    if (!p) {
+      t.append(nodo("p", "pequeno aviso malo", c.error || "A este producto le falta un dato."));
+    } else {
+      const fila = nodo("div", "prod-cola-fila");
+      fila.append(foto(p.fotos?.[0], p.nombre, "prod-foto-mini"));
+      const datos = nodo("div");
+      datos.append(nodo("strong", null, p.nombre));
+      const oferta = p.oferta != null && Number(p.oferta) < Number(p.precio);
+      datos.append(nodo("p", "prod-prev-precio", solesPrecio(p.precio) + (oferta ? " · Oferta: " + solesPrecio(p.oferta) : "")));
+      const a = textoAtributos(p.atributos);
+      if (a) datos.append(nodo("p", "pequeno", a));
+      datos.append(nodo("p", "pequeno" + (p.entrega ? "" : " suave"), "Envío: " + (p.entrega || "sin definir")));
+      if (p.disponible === false) datos.append(nodo("p", "pequeno", "Agotado"));
+      fila.append(datos);
+      t.append(fila);
+    }
+
+    if (prodEditando === c.id && p) {
+      const f = nodo("div", "prod-cola-form");
+      const n = campoCola("Nombre", p.nombre, true);
+      const pr = campoCola("Precio en soles", p.precio);
+      const of = campoCola("Oferta (déjalo vacío si no hay)", p.oferta);
+      const en = campoCola("Envío y condiciones", p.entrega, true);
+      f.append(n.caja, pr.caja, of.caja, en.caja);
+      const botones = nodo("div", "prod-botones");
+      const ok = nodo("button", "boton primario", "Guardar cambios y aprobar");
+      const no = nodo("button", "boton", "Cancelar");
+      ok.type = no.type = "button";
+      no.addEventListener("click", () => { prodEditando = null; pintarCola(); });
+      ok.addEventListener("click", async () => {
+        if (prodOcupado) return;
+        ok.disabled = true;
+        try {
+          const r = await llamarCatalogo({accion: "editar_ficha", ficha_id: c.id, campos: {
+            nombre: n.input.value, precio: pr.input.value.replace(",", "."),
+            oferta: of.input.value.trim().replace(",", "."), entrega: en.input.value,
+          }});
+          prodBorrador = r.borrador;
+        } catch (err) {
+          avisoCola(mensajeDeError(err), true);
+          ok.disabled = false;
+          return;
+        }
+        await accionCola({accion: "aprobar", ficha_id: c.id}, "Aprobado. Ya está en tu catálogo.");
+      });
+      botones.append(ok, no);
+      f.append(botones);
+      t.append(f);
+      return t;
+    }
+
+    if (prodQuitando === c.id) {
+      const q = nodo("div", "prod-confirma");
+      q.append(nodo("p", null, "¿Quitar este producto de la lista? No se guarda en tu catálogo."));
+      const si = nodo("button", "boton primario", "Sí, quitarlo");
+      const no = nodo("button", "boton", "No");
+      si.type = no.type = "button";
+      no.addEventListener("click", () => { prodQuitando = null; pintarCola(); });
+      si.addEventListener("click", () => accionCola({accion: "quitar", ficha_id: c.id}, "Lo quitaste de la lista."));
+      q.append(si, no);
+      t.append(q);
+      return t;
+    }
+
+    const botones = nodo("div", "prod-botones");
+    const aprobar = nodo("button", "boton primario", "Aprobar");
+    const editar = nodo("button", "boton", "Editar y aprobar");
+    const quitar = nodo("button", "boton", "Quitar");
+    aprobar.type = editar.type = quitar.type = "button";
+    aprobar.disabled = !p;
+    editar.disabled = !p;
+    aprobar.addEventListener("click", () => accionCola({accion: "aprobar", ficha_id: c.id}, "Aprobado. Ya está en tu catálogo."));
+    editar.addEventListener("click", () => { prodEditando = c.id; prodQuitando = null; pintarCola(); });
+    quitar.addEventListener("click", () => { prodQuitando = c.id; prodEditando = null; pintarCola(); });
+    botones.append(aprobar, editar, quitar);
+    t.append(botones);
+    return t;
+  }
+
+  async function pintarCola() {
+    const cola = prodBorrador?.cola || [];
+    $("prodColaCaja").hidden = cola.length === 0;
+    $("prodColaN").textContent = cola.length ? "(" + cola.length + ")" : "";
+    $("prodAprobarTodos").hidden = cola.length < 2;
+    if (!cola.length) { $("prodCola").replaceChildren(); return; }
+    await firmarFotos(cola.map((c) => c.producto?.fotos?.[0]));
+    $("prodCola").replaceChildren(...cola.map(tarjetaCola));
+  }
+
   // La fila «Borrador»: lo que la ficha lleva reunido aunque todavía no se pueda guardar. Si el dueño
   // cierra la ventana a mitad, esto sigue ahí y el asistente retoma por el paso que falta.
   async function pintarFilaBorrador() {
@@ -2459,6 +2592,7 @@
     irAlChat("");
   });
   $("prodGuardar").addEventListener("click", guardarProducto);
+  $("prodAprobarTodos").addEventListener("click", () => accionCola({accion: "aprobar_todos"}, "Aprobaste todos. Ya están en tu catálogo."));
   $("prodDescartar").addEventListener("click", descartarBorrador);
 
   // ── Anuncios (Meta Ads, solo lectura) ──────────────────────────────────

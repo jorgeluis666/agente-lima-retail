@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=47">
+<link rel="stylesheet" href="estilos.css?v=48">
 </head>
 <body>
 
@@ -290,6 +290,35 @@
         <h1 id="tituloBandeja">Bandeja de entrada</h1>
         <p class="suave pequeno" id="resumenBandeja"></p>
       </div>
+      <!-- ── El medidor del ciclo ───────────────────────────────────────────
+         Se ve en las dos vistas y siempre, no escondido en una pestaña de facturación. Lo que
+         mide es lo que frena al agente: cuando cualquiera de las dos barras se llena, deja de
+         contestar. Que el cliente lo vea venir es la diferencia entre renovar y descubrir un
+         lunes que lleva tres días sin agente.
+         Sale de lr_agente_mi_consumo(), que no devuelve el costo en dólares: eso es nuestro. -->
+    <div id="medidor" class="medidor" hidden>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre">Clientes nuevos del mes</span>
+          <span class="medida-cifra" id="medidaLeadsCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
+      </div>
+      <div class="medida">
+        <div class="medida-fila">
+          <span class="medida-nombre" title="Se mide en Tokens LR: lo que lee tu vendedor IA más cuatro veces lo que escribe, porque contestar cuesta más que leer.">Capacidad de atención del mes</span>
+          <span class="medida-cifra" id="medidaTokensCifra">—</span>
+        </div>
+        <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
+      </div>
+      <div class="medida medida-corte">
+        <div class="medida-fila">
+          <span class="medida-nombre" id="medidaCorteNombre">Se renueva</span>
+          <span class="medida-cifra" id="medidaCorte">—</span>
+        </div>
+        <div class="suave pequeno" id="medidaCorteNota"></div>
+      </div>
+    </div>
       <div class="fila">
         <!-- La bandeja no vive en tiempo real: se actualiza a mano. En la Suite se hizo así porque
              el tiempo real por filas agotó la cuota de tráfico de salida del plan gratuito, y la
@@ -297,36 +326,6 @@
         <button class="boton" id="botonActualizar">Actualizar</button>
       </div>
     </header>
-
-    <!-- ── El medidor del ciclo ───────────────────────────────────────────
-         Se ve en las dos vistas y siempre, no escondido en una pestaña de facturación. Lo que
-         mide es lo que frena al agente: cuando cualquiera de las dos barras se llena, deja de
-         contestar. Que el cliente lo vea venir es la diferencia entre renovar y descubrir un
-         lunes que lleva tres días sin agente.
-         Sale de lr_agente_mi_consumo(), que no devuelve el costo en dólares: eso es nuestro. -->
-    <div id="medidor" class="medidor" hidden>
-      <div class="medida">
-        <div class="medida-fila">
-          <span class="medida-nombre">Clientes nuevos del mes</span>
-          <span class="medida-cifra" id="medidaLeadsCifra">—</span>
-        </div>
-        <div class="barra"><div class="barra-dentro" id="medidaLeadsBarra"></div></div>
-      </div>
-      <div class="medida">
-        <div class="medida-fila">
-          <span class="medida-nombre" title="Se mide en Tokens LR: lo que lee tu vendedor IA más cuatro veces lo que escribe, porque contestar cuesta más que leer.">Capacidad de atención del mes</span>
-          <span class="medida-cifra" id="medidaTokensCifra">—</span>
-        </div>
-        <div class="barra"><div class="barra-dentro" id="medidaTokensBarra"></div></div>
-      </div>
-      <div class="medida medida-corte">
-        <div class="medida-fila">
-          <span class="medida-nombre" id="medidaCorteNombre">Se renueva</span>
-          <span class="medida-cifra" id="medidaCorte">—</span>
-        </div>
-        <div class="suave pequeno" id="medidaCorteNota"></div>
-      </div>
-    </div>
 
     <div id="vistaAgente" class="vista">
 
@@ -871,17 +870,7 @@
          `lr_agente_mis_usuarios()`, que cruza auth.users por dentro de la base: esa tabla no se
          expone al navegador y no va a empezar a exponerse por una lista. -->
     <div id="vistaProductos" class="vista vista-scroll prod" hidden>
-      <header class="prod-cab">
-        <h1 class="solo-lectores">Mis Productos</h1>
-        <label class="solo-lectores" for="prodBuscar">Buscar productos</label>
-        <input type="search" id="prodBuscar" class="prod-buscar" placeholder="Buscar productos…" autocomplete="off" maxlength="60">
-        <button type="button" class="boton primario" id="prodNuevo">+ Agregar producto</button>
-      </header>
-      <div class="prod-confirma prod-confirma-nuevo" id="prodConfirmaNuevo" hidden>
-        <p>Ya tienes un producto a medias. Si empiezas uno nuevo, ese borrador se descarta.</p>
-        <button type="button" class="boton primario" id="prodNuevoSi">Sí, empezar uno nuevo</button>
-        <button type="button" class="boton" id="prodNuevoNo">No, seguir con este</button>
-      </div>
+      <h1 class="solo-lectores">Mis Productos</h1>
       <div class="prod-pestanas" role="tablist" aria-label="Mis Productos">
         <button type="button" role="tab" class="prod-pestana activa" id="prodTabChat" aria-selected="true">Conversar</button>
         <button type="button" role="tab" class="prod-pestana" id="prodTabLista" aria-selected="false">Mis productos</button>
@@ -915,7 +904,7 @@
             <p class="pequeno" id="prodAviso" role="status"></p>
           </section>
 
-          <aside class="prod-vista" aria-label="Vista previa en tiempo real">
+          <aside class="prod-vista" aria-label="Vista previa y productos por aprobar">
             <h2>Vista previa en tiempo real</h2>
             <p class="suave" id="prodPrevTitulo">Aquí verás cómo va quedando tu producto.</p>
             <div class="prod-prev" id="prodBorrador" hidden>
@@ -931,14 +920,34 @@
             <div class="prod-borrador-fotos" id="prodBorradorFotos"></div>
             <p class="prod-resumen" id="prodResumen"></p>
             <div class="prod-botones" id="prodBotonesPrev" hidden>
-              <button type="button" class="boton primario" id="prodGuardar" hidden>Guardar producto</button>
+              <button type="button" class="boton" id="prodGuardar" hidden>Pasar a la lista</button>
               <button type="button" class="boton secundario" id="prodDescartar">Empezar de nuevo</button>
+            </div>
+
+            <div class="prod-cola" id="prodColaCaja" hidden>
+              <div class="prod-cola-cab">
+                <h3>Por aprobar <span id="prodColaN"></span></h3>
+                <button type="button" class="boton primario" id="prodAprobarTodos" hidden>Aprobar todos</button>
+              </div>
+              <p class="pequeno suave">Revisa cada uno. Al aprobarlo pasa a tu catálogo y tu agente ya puede venderlo.</p>
+              <div class="prod-cola-lista" id="prodCola"></div>
+              <p class="pequeno" id="prodColaAviso" role="status"></p>
             </div>
           </aside>
         </div>
 
         <section class="prod-lista" aria-label="Catálogo de productos">
-          <h2>Catálogo de Productos</h2>
+          <div class="prod-lista-cab">
+            <h2>Catálogo de Productos</h2>
+            <label class="solo-lectores" for="prodBuscar">Buscar productos</label>
+            <input type="search" id="prodBuscar" class="prod-buscar" placeholder="Buscar productos…" autocomplete="off" maxlength="60">
+            <button type="button" class="boton primario" id="prodNuevo">+ Agregar producto</button>
+          </div>
+          <div class="prod-confirma prod-confirma-nuevo" id="prodConfirmaNuevo" hidden>
+            <p>Ya tienes un producto a medias. Si empiezas uno nuevo, ese borrador se descarta.</p>
+            <button type="button" class="boton primario" id="prodNuevoSi">Sí, empezar uno nuevo</button>
+            <button type="button" class="boton" id="prodNuevoNo">No, seguir con este</button>
+          </div>
           <div class="prod-filtros" role="group" aria-label="Filtrar productos">
             <button type="button" class="prod-filtro activo" data-filtro="todos" aria-pressed="true">Todos</button>
             <button type="button" class="prod-filtro" data-filtro="venta" aria-pressed="false">En venta</button>
@@ -1352,6 +1361,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
