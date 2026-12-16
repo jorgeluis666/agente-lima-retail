@@ -924,7 +924,8 @@ a { color: var(--azul); }
 .prod-pestanas { display: none; gap: 8px; padding: 12px 16px 0; }
 .prod-pestana { flex: 1; min-height: 48px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 12px; cursor: pointer; }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-.prod-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 16px; }
+.prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
+.prod-chat { max-width: 880px; width: 100%; margin: 0 auto; }
 .prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; }
 .prod-hilo { min-height: 260px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 4px; }
 .prod-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
@@ -944,9 +945,18 @@ a { color: var(--azul); }
 .prod-adjunta { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .prod-quitar { min-height: 44px; min-width: 44px; font: inherit; background: #fff; border: 2px solid var(--borde); border-radius: 10px; cursor: pointer; }
 .prod-foto-mini { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: #e5e7eb; }
-.prod-tarjetas { display: grid; gap: 14px; margin-top: 12px; }
-.prod-tarjeta { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; }
-.prod-tarjeta.agotado { background: #fafafa; }
+.prod-progreso { margin: 12px 0 4px; }
+.prod-progreso-texto { margin: 0 0 6px; font-weight: 700; }
+.prod-barra { height: 12px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+.prod-barra span { display: block; height: 100%; width: 0; background: var(--azul, #2563eb); transition: width .3s ease; }
+.prod-tabla-caja { margin-top: 12px; overflow-x: auto; }
+.prod-tabla { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.prod-tabla th { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
+.prod-tabla td { padding: 12px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+.prod-tabla tr.agotado { background: #fafafa; }
+.prod-tabla tr.prod-borrador-fila { background: #eff6ff; }
+.prod-tabla p { margin: 4px 0 0; }
+.prod-estado.borrador { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
 .prod-foto { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #e5e7eb; }
 .prod-datos h3 { margin: 0 0 4px; font-size: 1.1875rem; }
 .prod-precio { font-size: 1.25rem; font-weight: 700; margin: 0; }
@@ -960,8 +970,13 @@ a { color: var(--azul); }
   .prod-layout { grid-template-columns: 1fr; }
   .prod-layout[data-pestana="chat"] .prod-lista { display: none; }
   .prod-layout[data-pestana="lista"] .prod-chat { display: none; }
-  .prod-tarjeta { grid-template-columns: 80px 1fr; }
   .prod-foto { width: 80px; height: 80px; }
+  /* En el celular la tabla se apila: cada producto es una tarjeta y cada dato lleva su título. */
+  .prod-tabla thead { position: absolute; left: -9999px; }
+  .prod-tabla, .prod-tabla tbody, .prod-tabla tr, .prod-tabla td { display: block; width: 100%; }
+  .prod-tabla tr { margin-bottom: 14px; border: 1px solid var(--borde); border-radius: 14px; padding: 6px 4px; }
+  .prod-tabla td { border-bottom: 0; padding: 8px 12px; }
+  .prod-tabla td::before { content: attr(data-etiqueta); display: block; font-size: .875rem; font-weight: 700; color: var(--suave, #64748b); margin-bottom: 2px; }
 }
 
 /* ── Anuncios ─────────────────────────────────────────────────────────────────

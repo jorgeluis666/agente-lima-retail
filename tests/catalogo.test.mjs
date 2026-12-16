@@ -189,7 +189,8 @@ test('las fotos se guardan con ruta estable y se muestran con enlace de corta du
 test('la pantalla: eliminar confirma y se puede deshacer; el estado va en palabras', () => {
   assert.match(app, /¿Quitar «/);
   assert.match(app, /Deshacer/);
-  assert.match(app, /p\.activo \? "En venta" : "Agotado"/);
+  assert.match(app, /texto: "En venta"/);
+  assert.match(app, /texto: "Agotado"/);
   assert.match(app, /"Marcar agotado" : "Volver a vender"/);
   assert.match(html, /id="prodGuardar"/);
   assert.match(html, /Guardar producto/);
@@ -225,8 +226,97 @@ test('el chat de productos saluda primero, ofrece botones y envía con Enter', (
 
 test('el asistente de catálogo entrevista en orden, con una pregunta por turno y sin inventar', () => {
   const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
-  for (const t of ['Nombre', 'Precio en soles', 'Variantes', 'Material o medidas', 'precio de oferta']) assert.ok(fn.includes(t), t);
+  for (const t of ['Foto y nombre', 'Precio normal en soles', 'Variantes', 'cómo se entrega', 'Revisión']) assert.ok(fn.includes(t), t);
   assert.match(fn, /UNA sola pregunta breve por turno/);
   assert.match(fn, /NO inventes composición/);
   assert.match(fn, /CATALOGO_MODELO/);
+});
+
+// ── Productos guiados: pasos por código, fotos en el hilo, entrega y tabla ──
+import {progresoFicha} from '../supabase/functions/_compartido/catalogo.js';
+import {paraElModelo} from '../supabase/functions/_compartido/comercio.js';
+
+test('el paso lo decide el código: salta lo que el dueño ya dio y nunca repite', () => {
+  assert.deepEqual(
+    (({paso, pct, siguiente}) => ({paso, pct, siguiente}))(progresoFicha({})),
+    {paso: 1, pct: 0, siguiente: 'foto_nombre'});
+  // Todo junto en un mensaje: foto, nombre, precio, tallas y envío → salta a disponibilidad
+  const junto = progresoFicha({nombre: 'Polo azul', fotos: ['t/borradores/u/a.jpg'], precio: 45, oferta: null,
+    atributos: {tallas: 'M, L'}, entrega: 'Envío gratis en Lima'});
+  assert.equal(junto.paso, 5);
+  assert.equal(junto.siguiente, 'disponibilidad');
+  assert.equal(junto.pct, 80);
+  assert.equal(progresoFicha({...{nombre: 'Polo', fotos: ['x'], precio: 45, oferta: null, atributos: {t: 'M'}, entrega: 'x'}, disponible: true}).paso, 6);
+});
+
+test('«no hay» cuenta como respondido; sin precio no avanza; sin foto tampoco', () => {
+  const base = {nombre: 'Gorra', fotos: ['x'], precio: 30};
+  assert.equal(progresoFicha(base).paso, 2);                           // falta decir si hay oferta
+  assert.equal(progresoFicha({...base, sin: ['oferta']}).paso, 3);
+  assert.equal(progresoFicha({...base, sin: ['oferta', 'variantes']}).paso, 4);
+  assert.equal(progresoFicha({...base, sin: ['oferta', 'variantes', 'entrega']}).paso, 5);
+  assert.equal(progresoFicha({nombre: 'Gorra', precio: 30, oferta: null}).paso, 1);   // sin foto
+  assert.equal(progresoFicha({nombre: 'Gorra', fotos: ['x'], oferta: null}).paso, 2); // sin precio
+});
+
+test('la entrega y la disponibilidad se validan y se resumen', () => {
+  const v = validarProducto({nombre: 'Gorra negra', precio: 30, entrega: '  Envío   gratis en Lima ', disponible: false});
+  assert.ok(v.ok);
+  assert.equal(v.producto.entrega, 'Envío gratis en Lima');
+  assert.equal(v.producto.disponible, false);
+  assert.match(resumenProducto(v.producto), /Envío gratis en Lima.*Agotado/);
+  assert.equal(validarProducto({nombre: 'Gorra negra', precio: 30}).producto.disponible, null);   // sin decir: no se toca
+  assert.equal(validarProducto({nombre: 'Gorra negra', precio: 30, entrega: 'x'.repeat(500)}).producto.entrega.length, 300);
+  // la oferta mayor o igual al precio se rechaza
+  assert.equal(validarProducto({nombre: 'Gorra negra', precio: 30, oferta: 30}).ok, false);
+});
+
+test('el servidor vuelve a mostrar las fotos recientes: el modelo no pierde «la foto»', () => {
+  const fn = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /b\.turnos\.slice\(-2\)/);
+  assert.match(fn, /\.\.\.\(fotos\.length \? \{ fotos \} : \{\}\)/);          // el turno recuerda sus fotos
+  assert.match(fn, /cupo > 0 \? previas\.slice\(-cupo\) : \[\]/);                // nunca pasa de seis imágenes
+  assert.match(fn, /Nunca digas que no puedes ver una foto/);
+  assert.match(fn, /EL ORDEN LO MARCA EL SISTEMA/);
+  assert.match(fn, /progresoFicha\(b\.propuesta\)/);                              // el panel recibe el progreso
+  assert.match(fn, /enum: \["oferta", "variantes", "entrega"\]/);
+});
+
+test('SQL 240: columna de entrega acotada y guardar la lleva, sin abrir permisos', () => {
+  const sql = readFileSync(new URL('../supabase/sql/240-productos-guiados.sql', import.meta.url), 'utf8');
+  assert.match(sql, /add column if not exists condiciones_entrega text/);
+  assert.match(sql, /length\(condiciones_entrega\) <= 300/);
+  assert.match(sql, /nullif\(p_datos->>'entrega', ''\)/);
+  assert.match(sql, /coalesce\(v_activo, activo\)/);
+  assert.match(sql, /revoke all on function public\.lr_agente_guardar_producto[^;]*from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.lr_agente_guardar_producto[^;]*to service_role/);
+  assert.doesNotMatch(sql, /drop (table|policy)|disable row level/i);
+});
+
+test('el agente de compradores solo cita la entrega que el dueño escribió', () => {
+  const p = paraElModelo({id: 'a', nombre: 'Gorra', precio_pen: 30, precio_oferta_pen: null, atributos: {}, fotos: [], activo: true,
+    condiciones_entrega: 'Envío gratis en Lima'});
+  assert.equal(p.condiciones_entrega, 'Envío gratis en Lima');
+  assert.equal('condiciones_entrega' in paraElModelo({id: 'b', nombre: 'Polo', precio_pen: 30, atributos: {}, fotos: [], activo: true}), false);
+  const as = readFileSync(new URL('../supabase/functions/_shared/asistente.ts', import.meta.url), 'utf8');
+  assert.match(as, /Déjame confirmar ese detalle con el encargado/);
+  const co = readFileSync(new URL('../supabase/functions/_shared/comercio.ts', import.meta.url), 'utf8');
+  assert.match(co, /atributos, condiciones_entrega, fotos, activo/);
+});
+
+test('la pantalla: progreso, tabla de siete columnas, fila Borrador y celular apilado', () => {
+  for (const c of ['Foto', 'Producto y descripción', 'Precio / Oferta', 'Atributos', 'Envío y condiciones', 'Estado', 'Acciones']) {
+    assert.ok(html.includes(c), c);
+  }
+  assert.match(html, /id="prodProgresoTexto"/);
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /id="prodFilaBorrador"/);
+  assert.match(app, /"Paso " \+ pr\.paso \+ " de " \+ pr\.total \+ " · Completitud del producto: " \+ pr\.pct \+ "%"/);
+  assert.match(app, /"Borrador · paso "/);
+  assert.match(app, /"Completar"/);
+  assert.match(app, /"Editar"/);
+  assert.match(app, /"Archivar"/);
+  assert.match(app, /\/condiciones_entrega\/\.test\(error\.message/);          // sigue andando antes de correr el SQL
+  assert.match(css, /data-etiqueta|attr\(data-etiqueta\)/);
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });

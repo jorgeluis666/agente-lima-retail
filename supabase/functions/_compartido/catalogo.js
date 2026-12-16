@@ -85,7 +85,46 @@ export function validarProducto(entrada, rutasPermitidas = []) {
       oferta,
       atributos,
       fotos,
+      // Cómo se entrega («envío gratis en Lima», «recojo en tienda»). Solo lo que dijo el dueño.
+      entrega: texto(entrada?.entrega, 300) || null,
+      // true = en venta; false = agotado. Si el dueño no lo dijo, queda «en venta» (null = no tocar).
+      disponible: typeof entrada?.disponible === "boolean" ? entrada.disponible : null,
     },
+  };
+}
+
+/** Los seis pasos de la ficha, en el orden en que se le preguntan al dueño. */
+export const PASOS_FICHA = [
+  "foto_nombre", "precio_oferta", "variantes", "entrega", "disponibilidad", "revision",
+];
+
+/**
+ * Dónde va la ficha: lo decide el CÓDIGO mirando lo que ya hay, no el modelo. El paso es el primero que
+ * falta; si el dueño dijo «no hay» o «no aplica» (`sin`), ese dato cuenta como respondido. Así, si da
+ * varios datos juntos, se saltan solos y nunca se repite una pregunta ya contestada.
+ *   → {paso 1..6, total 6, pct 0..100, siguiente: clave del paso, hechos: [bool × 5]}
+ */
+export function progresoFicha(propuesta) {
+  const p = propuesta || {};
+  const sin = new Set(Array.isArray(p.sin) ? p.sin : []);
+  const nombreOk = texto(p.nombre, 120).length >= 2;
+  const fotosOk = Array.isArray(p.fotos) && p.fotos.length > 0;
+  const precioOk = typeof aImporte(p.precio) === "number" && !Number.isNaN(aImporte(p.precio));
+  const ofertaOk = p.oferta !== undefined || sin.has("oferta");     // null = «no hay oferta», ya respondido
+  const hechos = [
+    nombreOk && fotosOk,
+    precioOk && ofertaOk,
+    (p.atributos && typeof p.atributos === "object" && Object.keys(p.atributos).length > 0) || sin.has("variantes"),
+    texto(p.entrega, 300).length > 0 || sin.has("entrega"),
+    typeof p.disponible === "boolean",
+  ].map(Boolean);
+  const primero = hechos.indexOf(false);
+  const paso = primero === -1 ? 6 : primero + 1;
+  const hecho = hechos.filter(Boolean).length;
+  return {
+    paso, total: 6, hechos,
+    pct: primero === -1 ? 100 : Math.round((hecho / 5) * 100),
+    siguiente: PASOS_FICHA[paso - 1],
   };
 }
 
@@ -99,6 +138,8 @@ export function resumenProducto(p) {
       ? `${formatoSoles(p.oferta)} en oferta · Antes ${formatoSoles(p.precio)}`
       : formatoSoles(p.precio),
   );
+  if (p.entrega) partes.push(p.entrega);
+  if (p.disponible === false) partes.push("Agotado");
   return partes.join(" · ");
 }
 

@@ -2046,6 +2046,7 @@
       burbuja("asistente", t.asistente);
     }
     pintarSugerenciasProd();
+    await pintarFilaBorrador();
     $("prodBorrador").hidden = !(b && b.listo);
     if (b && b.listo) {
       await firmarFotos(b.producto.fotos);
@@ -2192,18 +2193,61 @@
     }
   }
 
+  // Una celda de la tabla. `etiqueta` es el título de la columna: en el celular la tabla se apila y cada
+  // dato lleva su título delante (ver .prod-tabla en estilos.css).
+  function celda(etiqueta, ...hijos) {
+    const td = nodo("td");
+    td.dataset.etiqueta = etiqueta;
+    td.append(...hijos);
+    return td;
+  }
+
+  function textoAtributos(a) {
+    const v = Object.values(a || {}).filter(Boolean);
+    return v.length ? v.join(" · ") : "";
+  }
+
+  // Lleva al chat para seguir con un producto: el asistente conoce el catálogo y lo edita por su id.
+  function irAlChat(texto) {
+    pestanaProductos("chat");
+    const t = $("prodTexto");
+    if (texto) { t.value = texto; autoalto(t); refrescarEnvioProd(); }
+    t.focus();
+  }
+
+  // Las celdas comunes a una fila de producto y a la del borrador.
+  function celdasDeProducto(p, estado) {
+    const oferta = p.precio_oferta_pen != null && p.precio_oferta_pen !== "" && Number(p.precio_oferta_pen) < Number(p.precio_pen);
+    const precio = nodo("div");
+    if (Number.isFinite(Number(p.precio_pen)) && p.precio_pen !== null) {
+      precio.append(nodo("p", "prod-precio", solesPrecio(p.precio_pen)));
+      if (oferta) precio.append(nodo("p", "pequeno suave", "Oferta: " + solesPrecio(p.precio_oferta_pen)));
+    } else {
+      precio.append(nodo("p", "pequeno suave", "Falta el precio"));
+    }
+    const nombre = nodo("div");
+    nombre.append(nodo("strong", null, p.nombre || "Sin nombre todavía"));
+    if (p.descripcion_comercial) nombre.append(nodo("p", "pequeno suave", p.descripcion_comercial));
+    const atributos = textoAtributos(p.atributos);
+    return [
+      celda("Foto", foto(p.fotos?.[0], p.nombre)),
+      celda("Producto", nombre),
+      celda("Precio", precio),
+      celda("Atributos", nodo("span", atributos ? null : "suave", atributos || "Sin definir")),
+      celda("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || "Sin definir")),
+      // El estado va en palabras: no depende del color.
+      celda("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
+    ];
+  }
+
   function tarjetaProducto(p) {
-    const t = nodo("article", "prod-tarjeta" + (p.activo ? "" : " agotado"));
-    t.append(foto(p.fotos?.[0], p.nombre));
-    const cuerpo = nodo("div", "prod-datos");
-    cuerpo.append(nodo("h3", null, p.nombre));
-    const oferta = p.precio_oferta_pen != null && Number(p.precio_oferta_pen) < Number(p.precio_pen);
-    cuerpo.append(nodo("p", "prod-precio", solesPrecio(oferta ? p.precio_oferta_pen : p.precio_pen)));
-    if (oferta) cuerpo.append(nodo("p", "pequeno suave", "En oferta · Antes " + solesPrecio(p.precio_pen)));
-    // El estado va en palabras: no depende del color.
-    cuerpo.append(nodo("p", "prod-estado " + (p.activo ? "venta" : "agotado"), p.activo ? "En venta" : "Agotado"));
+    const t = nodo("tr", p.activo ? "" : "agotado");
+    t.append(...celdasDeProducto(p, p.activo ? {clase: "venta", texto: "En venta"} : {clase: "agotado", texto: "Agotado"}));
 
     const acciones = nodo("div", "prod-acciones");
+    const editar = nodo("button", "boton", "Editar");
+    editar.type = "button";
+    editar.addEventListener("click", () => irAlChat("Quiero cambiar «" + p.nombre + "»: "));
     const alternar = nodo("button", "boton", p.activo ? "Marcar agotado" : "Volver a vender");
     alternar.type = "button";
     alternar.addEventListener("click", async () => {
@@ -2217,7 +2261,7 @@
         alternar.disabled = false;
       }
     });
-    const eliminar = nodo("button", "boton", "Eliminar");
+    const eliminar = nodo("button", "boton", "Archivar");
     eliminar.type = "button";
     eliminar.addEventListener("click", () => {
       // Confirmar en el sitio: un toque de más no borra nada del catálogo.
@@ -2249,19 +2293,50 @@
         }
       });
       pregunta.append(si, no);
-      acciones.after(pregunta);
+      acciones.append(pregunta);
     });
-    acciones.append(alternar, eliminar);
-    cuerpo.append(acciones);
-    t.append(cuerpo);
+    acciones.append(editar, alternar, eliminar);
+    t.append(celda("Acciones", acciones));
     return t;
+  }
+
+  // La fila «Borrador»: lo que la ficha lleva reunido aunque todavía no se pueda guardar. Si el dueño
+  // cierra la ventana a mitad, esto sigue ahí y el asistente retoma por el paso que falta.
+  async function pintarFilaBorrador() {
+    const b = prodBorrador;
+    const f = b?.ficha;
+    const hay = !!f && !!(f.nombre || f.precio || (f.fotos || []).length || Object.keys(f.atributos || {}).length);
+    const caja = $("prodFilaBorrador");
+    const bloque = $("prodProgreso");
+    bloque.hidden = !hay;
+    if (!hay) { caja.replaceChildren(); return; }
+    const pr = b.progreso || {paso: 1, total: 6, pct: 0};
+    $("prodProgresoTexto").textContent = "Paso " + pr.paso + " de " + pr.total + " · Completitud del producto: " + pr.pct + "%";
+    $("prodBarra").setAttribute("aria-valuenow", String(pr.pct));
+    $("prodBarraRelleno").style.width = pr.pct + "%";
+
+    await firmarFotos(f.fotos);
+    const fila = nodo("tr", "prod-borrador-fila");
+    fila.append(...celdasDeProducto({
+      nombre: f.nombre, descripcion_comercial: f.descripcion, precio_pen: f.precio, precio_oferta_pen: f.oferta,
+      atributos: f.atributos, condiciones_entrega: f.entrega, fotos: f.fotos,
+    }, {clase: "borrador", texto: "Borrador · paso " + pr.paso + " de " + pr.total}));
+    const completar = nodo("button", "boton primario", "Completar");
+    completar.type = "button";
+    completar.addEventListener("click", () => irAlChat(""));
+    fila.append(celda("Acciones", completar));
+    caja.replaceChildren(fila);
+    $("prodVacio").hidden = true;
   }
 
   async function cargarListaProductos() {
     // Sin filtro por negocio: lo hace la política de la base.
-    const {data, error} = await db.from("lr_agente_productos")
-      .select("id, nombre, precio_pen, precio_oferta_pen, fotos, activo")
+    const pedir = (columnas) => db.from("lr_agente_productos").select(columnas)
       .is("archivado_at", null).order("created_at", {ascending: false}).limit(200);
+    const base = "id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, fotos, activo";
+    let {data, error} = await pedir(base + ", condiciones_entrega");
+    // Mientras la columna de entrega no exista en la base, la tabla sigue funcionando sin ella.
+    if (error && /condiciones_entrega/.test(error.message || "")) ({data, error} = await pedir(base));
     const aviso = $("prodListaAviso");
     if (error) {
       aviso.className = "pequeno aviso malo";
@@ -2270,8 +2345,8 @@
     }
     if (!aviso.querySelector("button")) aviso.textContent = "";
     await firmarFotos((data || []).map((p) => p.fotos?.[0]));
-    $("prodTarjetas").replaceChildren(...(data || []).map(tarjetaProducto));
-    $("prodVacio").hidden = (data || []).length > 0;
+    $("prodFilas").replaceChildren(...(data || []).map(tarjetaProducto));
+    $("prodVacio").hidden = (data || []).length > 0 || !$("prodProgreso").hidden;
   }
 
   async function cargarProductos() {

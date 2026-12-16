@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=44">
+<link rel="stylesheet" href="estilos.css?v=45">
 </head>
 <body>
 
@@ -880,6 +880,10 @@
         <section class="prod-chat" aria-label="Asistente de productos">
           <h2>Cuéntame qué vendes</h2>
           <p class="suave">Conversemos: yo te voy preguntando lo que falta para que tu agente pueda vender cada producto.</p>
+          <div class="prod-progreso" id="prodProgreso" hidden>
+            <p class="prod-progreso-texto" id="prodProgresoTexto"></p>
+            <div class="prod-barra" id="prodBarra" role="progressbar" aria-label="Completitud del producto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prodBarraRelleno"></span></div>
+          </div>
           <div class="prod-hilo" id="prodHilo" aria-live="polite"></div>
           <div class="prod-sugerencias" id="prodSugerencias"></div>
 
@@ -911,7 +915,16 @@
 
         <section class="prod-lista" aria-label="Tus productos">
           <h2>Mis productos</h2>
-          <div class="prod-tarjetas" id="prodTarjetas"></div>
+          <div class="prod-tabla-caja">
+            <table class="prod-tabla" id="prodTabla">
+              <thead><tr>
+                <th scope="col">Foto</th><th scope="col">Producto y descripción</th><th scope="col">Precio / Oferta</th>
+                <th scope="col">Atributos</th><th scope="col">Envío y condiciones</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+              </tr></thead>
+              <tbody id="prodFilaBorrador"></tbody>
+              <tbody id="prodFilas"></tbody>
+            </table>
+          </div>
           <p class="suave" id="prodVacio" hidden>Todavía no tienes productos. Sube una foto y cuéntame qué es: en un minuto tienes el primero.</p>
           <p class="pequeno" id="prodListaAviso" role="status"></p>
         </section>
@@ -1309,6 +1322,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>

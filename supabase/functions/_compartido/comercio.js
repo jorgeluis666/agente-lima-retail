@@ -74,6 +74,8 @@ export function paraElModelo(p) {
     ...(oferta ? {en_oferta: true, precio_antes: soles(p.precio_pen)} : {}),
     ...(p.descripcion_comercial ? {descripcion: p.descripcion_comercial} : {}),
     ...(p.atributos && Object.keys(p.atributos).length ? {datos_registrados: p.atributos} : {}),
+    // Solo lo que el dueño escribió. Si no hay nada aquí, el agente no sabe cómo se entrega.
+    ...(p.condiciones_entrega ? {condiciones_entrega: p.condiciones_entrega} : {}),
     tiene_foto: Array.isArray(p.fotos) && p.fotos.length > 0,
     disponible: p.activo === true,
   };
