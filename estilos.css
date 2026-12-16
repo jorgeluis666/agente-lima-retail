@@ -935,7 +935,11 @@ a { color: var(--azul); }
 .prod-cola-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .prod-cola-cab h3 { margin: 0; font-size: 1.1875rem; }
 .prod-cola-lista { display: grid; gap: 12px; margin-top: 10px; }
-.prod-cola-item { border: 2px solid var(--borde); border-radius: 14px; padding: 12px; background: #fff; }
+.prod-cola-item { border: 2px solid var(--borde); border-radius: 14px; padding: 12px; background: #fff; overflow: hidden;
+  transition: opacity .28s ease, transform .28s ease, max-height .32s ease, margin .32s ease, padding .32s ease, border-width .32s ease; animation: prod-entra .3s ease; }
+.prod-cola-item.saliendo { opacity: 0; transform: translateX(36px); max-height: 0 !important; margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
+@keyframes prod-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .prod-cola-item { transition: none; animation: none; } }
 .prod-cola-fila { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
 .prod-foto-marco { position: relative; width: 96px; height: 96px; }
 .prod-foto-marco .prod-foto, .prod-foto-marco .prod-foto-vacia { width: 96px; height: 96px; }
@@ -958,12 +962,20 @@ a { color: var(--azul); }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px; }
 /* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
    (título, avance y caja de escribir son de alto fijo). */
-.prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.prod-arriba .prod-chat { display: flex; flex-direction: column; height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 520px; padding: 14px 18px; }
-.prod-arriba .prod-chat h2 { font-size: 1.125rem; margin: 0 0 4px; }
+.prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; align-items: stretch;
+  height: var(--prod-alto, calc(100dvh - 130px)); min-height: 480px; }
+.prod-arriba .prod-chat { display: flex; flex-direction: column; height: auto; min-height: 0; padding: 14px 18px; }
+.prod-arriba .prod-chat h2 { font-size: 1rem; margin: 0 0 4px; }
+/* El asistente, 2 px más chico: más líneas a la vista sin gastar pantalla. */
+.prod-chat .prod-burbuja { font-size: 1rem; }
+.prod-chat .prod-progreso-texto { font-size: .875rem; }
+.prod-chat .prod-chip { font-size: .75rem; }
+.prod-chat .boton { font-size: .9375rem; min-height: 44px; padding: 8px 14px; }
+.prod-chat .chat-caja textarea { font-size: 16px; }
+.prod-chat .chat-ayuda { font-size: 12px; }
 .prod-arriba .prod-hilo { flex: 1 1 auto; min-height: 0; max-height: none; margin: 8px 0; }
 .prod-arriba .prod-form { flex: 0 0 auto; }
-.prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; position: sticky; top: 12px; }
+.prod-vista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; overflow-y: auto; min-height: 0; }
 .prod-prev { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; margin: 10px 0; }
 .prod-prev-foto .prod-foto { width: 96px; height: 96px; }
 .prod-foto-vacia { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 12px; background: #e5e7eb; color: var(--suave); font-size: .9rem; text-align: center; }
@@ -1019,10 +1031,9 @@ a { color: var(--azul); }
 @media (max-width: 900px) {
   .prod-pestanas { display: flex; }
   .prod-layout { grid-template-columns: 1fr; }
-  .prod-arriba { grid-template-columns: 1fr; }
-  .prod-arriba .prod-chat { height: auto; min-height: 0; }
+  .prod-arriba { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
   .prod-arriba .prod-hilo { max-height: 60vh; min-height: 260px; }
-  .prod-vista { position: static; }
+  .prod-vista { overflow: visible; }
   .prod-layout[data-pestana="chat"] .prod-lista { display: none; }
   .prod-layout[data-pestana="lista"] .prod-arriba { display: none; }
   .prod-foto { width: 80px; height: 80px; }
@@ -1143,3 +1154,26 @@ a { color: var(--azul); }
 .lateral-nombre[role="link"] { cursor: pointer; }
 .lateral-nombre[role="link"]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 4px; }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── El panel lateral, minimizable (como el de LR Suite) ──────────────────────────
+   Solo con ancho de escritorio: debajo de 860 px el panel ya es una barra de arriba. */
+.lateral-toggle { margin-left: auto; flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--borde); border-radius: 9px; background: #fff; color: #52647d; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.lateral-toggle:hover { border-color: #bfdbfe; background: #f8fbff; color: var(--azul); }
+.lateral-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, .25); }
+.lateral-toggle-flecha { transform-box: fill-box; transform-origin: center; transition: transform .2s ease; }
+.disposicion.lateral-colapsado .lateral-toggle-flecha { transform: scaleX(-1); }
+@media (max-width: 860px) { .lateral-toggle { display: none; } }
+@media (min-width: 861px) {
+  .disposicion { transition: grid-template-columns .2s ease; }
+  .disposicion.lateral-colapsado { grid-template-columns: 88px 1fr; }
+  .disposicion.lateral-colapsado .lateral { padding: 24px 12px 20px; align-items: center; }
+  .disposicion.lateral-colapsado .lateral-marca { flex-direction: column; gap: 12px; }
+  .disposicion.lateral-colapsado .lateral-marca > div,
+  .disposicion.lateral-colapsado .modulo-texto,
+  .disposicion.lateral-colapsado .modulo-flecha,
+  .disposicion.lateral-colapsado .lateral-pie { display: none; }
+  .disposicion.lateral-colapsado .lateral nav { width: 100%; }
+  .disposicion.lateral-colapsado .modulo { grid-template-columns: 40px; justify-content: center; min-height: 56px; padding: 7px; }
+}

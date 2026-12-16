@@ -342,12 +342,48 @@ test('la pantalla: encabezado, asistente + vista previa arriba, catálogo con pe
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
 
-test('el chat gana la pantalla: tarjeta del alto de la ventana, hilo flexible y cabecera compacta', () => {
-  assert.match(css, /\.prod-arriba \.prod-chat \{ display: flex; flex-direction: column; height: calc\(100vh - 250px\)/);
+test('el asistente y la vista previa ocupan el alto visible; el catálogo queda debajo', () => {
+  assert.match(css, /\.prod-arriba \{ display: grid;[^}]*grid-template-rows: minmax\(0, 1fr\)[^}]*height: var\(--prod-alto/);
+  assert.match(css, /\.prod-vista \{[^}]*overflow-y: auto; min-height: 0/);               // la cola se desplaza dentro del panel
   assert.match(css, /\.prod-arriba \.prod-hilo \{ flex: 1 1 auto; min-height: 0; max-height: none/);
-  assert.match(css, /\.prod-arriba \.prod-chat \{ height: auto; min-height: 0; \}/);   // en celular, alto libre
-  assert.doesNotMatch(html, /Conversemos: yo te voy preguntando/);                     // el saludo ya lo dice el chat
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]{0,400}\.prod-arriba \{ grid-template-columns: 1fr; grid-template-rows: none; height: auto; \}/);
+  assert.match(app, /setProperty\("--prod-alto"/);
+  assert.match(app, /new ResizeObserver\(ajustarAltoProductos\)/);
+  assert.doesNotMatch(html, /Conversemos: yo te voy preguntando/);
   assert.match(app, /hilo\.scrollTop = hilo\.scrollHeight;\s*\}/);
+});
+
+test('la letra del asistente de carga baja 2 px: mensajes, avance, chips, botones y caja de escribir', () => {
+  assert.match(css, /\.prod-chat \.prod-burbuja \{ font-size: 1rem; \}/);            // 18 → 16
+  assert.match(css, /\.prod-chat \.prod-progreso-texto \{ font-size: \.875rem; \}/);  // 16 → 14
+  assert.match(css, /\.prod-chat \.prod-chip \{ font-size: \.75rem; \}/);            // 14 → 12
+  assert.match(css, /\.prod-chat \.boton \{ font-size: \.9375rem; min-height: 44px/);  // 17 → 15, sigue táctil
+  assert.match(css, /\.prod-chat \.chat-caja textarea \{ font-size: 16px; \}/);        // 18 → 16
+  assert.match(css, /\.prod-arriba \.prod-chat h2 \{ font-size: 1rem/);                // 18 → 16
+});
+
+test('el panel lateral se minimiza a iconos con tooltips, como en LR Suite', () => {
+  assert.match(html, /id="lateralToggle"/);
+  assert.match(html, /aria-label="Minimizar panel"/);
+  assert.match(html, /<path class="lateral-toggle-flecha" d="m16 9-3 3 3 3">/);      // el mismo ícono de la Suite
+  assert.match(html, /<nav id="lateralNav">/);
+  assert.match(app, /classList\.toggle\("lateral-colapsado", colapsado\)/);
+  assert.match(app, /"Expandir panel" : "Minimizar panel"/);
+  assert.match(app, /m\.title = nombre; m\.setAttribute\("aria-label", nombre\)/);   // tooltip con el nombre del módulo
+  assert.match(app, /localStorage\.setItem\(LATERAL_CLAVE/);
+  assert.match(css, /\.disposicion\.lateral-colapsado \{ grid-template-columns: 88px 1fr; \}/);
+  assert.match(css, /lateral-colapsado \.modulo-texto/);
+  // solo con ancho de escritorio
+  assert.match(css, /@media \(max-width: 860px\) \{ \.lateral-toggle \{ display: none; \} \}/);
+});
+
+test('la cola: la tarjeta aprobada se desvanece y las de abajo suben', () => {
+  assert.match(app, /function salirTarjeta\(el\)/);
+  assert.match(app, /prefers-reduced-motion: reduce/);
+  assert.match(app, /await salirTarjeta\(t\);\s*await accionCola\(/);               // primero sale, después se aprueba
+  assert.match(css, /\.prod-cola-item\.saliendo \{ opacity: 0; transform: translateX\(36px\); max-height: 0 !important/);
+  assert.match(css, /@keyframes prod-entra/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.prod-cola-item \{ transition: none; animation: none; \} \}/);
 });
 
 test('servidor: la lista Por aprobar — entra sola al completarse, se aprueba con la misma función y no se salta la validación', () => {

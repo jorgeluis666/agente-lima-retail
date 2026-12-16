@@ -1929,6 +1929,28 @@
     }
   });
 
+  // ── El panel lateral, minimizable ───────────────────────────────────────
+  // Igual que en LR Suite: una franja de iconos (con el nombre como tooltip) que deja todo el ancho al trabajo.
+  // La preferencia vive en este navegador. En pantallas angostas el panel ya es una barra de arriba y no se pliega.
+  const LATERAL_CLAVE = "lr-agente-lateral-colapsado";
+  function aplicarLateral(colapsado, guardar) {
+    document.querySelector(".disposicion").classList.toggle("lateral-colapsado", colapsado);
+    const t = $("lateralToggle");
+    const etiqueta = colapsado ? "Expandir panel" : "Minimizar panel";
+    t.setAttribute("aria-expanded", String(!colapsado));
+    t.setAttribute("aria-label", etiqueta);
+    t.title = etiqueta;
+    for (const m of document.querySelectorAll(".lateral .modulo")) {
+      const nombre = m.querySelector(".modulo-nombre")?.textContent.trim();
+      if (colapsado && nombre) { m.title = nombre; m.setAttribute("aria-label", nombre); }
+      else { m.removeAttribute("title"); m.removeAttribute("aria-label"); }
+    }
+    if (guardar) { try { localStorage.setItem(LATERAL_CLAVE, colapsado ? "1" : "0"); } catch { /* sin almacenamiento: no se recuerda */ } }
+  }
+  $("lateralToggle").addEventListener("click", () =>
+    aplicarLateral(!document.querySelector(".disposicion").classList.contains("lateral-colapsado"), true));
+  try { aplicarLateral(localStorage.getItem(LATERAL_CLAVE) === "1", false); } catch { aplicarLateral(false, false); }
+
   // ── Mis Productos ───────────────────────────────────
   //
   // El navegador solo muestra y manda. Qué es un producto válido, cuánto cuesta cada mensaje y qué se
@@ -2445,6 +2467,16 @@
     }
   }
 
+  // La tarjeta se desvanece y se desliza, y su altura se cierra: las de abajo suben solas a ocupar su lugar.
+  function salirTarjeta(el) {
+    const quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || quieto) return Promise.resolve();
+    el.style.maxHeight = el.offsetHeight + "px";
+    void el.offsetHeight;
+    el.classList.add("saliendo");
+    return new Promise((ok) => setTimeout(ok, 320));
+  }
+
   // La tarjeta de un producto, en curso o de la lista: foto con lápiz, campos con lápiz, Aprobar y Eliminar.
   function tarjetaFicha(f, id, listo) {
     const t = nodo("article", "prod-cola-item");
@@ -2496,6 +2528,7 @@
       si.type = no.type = "button";
       no.addEventListener("click", () => { prodEliminando = null; pintarCola(); pintarVistaPrevia(); });
       si.addEventListener("click", async () => {
+        await salirTarjeta(t);
         if (id === "actual") { prodEliminando = null; await descartarBorrador(); await cargarListaProductos(); }
         else await accionCola({accion: "quitar", ficha_id: id}, "Lo eliminaste de la lista.");
       });
@@ -2510,9 +2543,14 @@
     aprobar.type = eliminar.type = "button";
     aprobar.disabled = !listo;
     if (!listo) aprobar.title = "Falta el nombre o el precio";
-    aprobar.addEventListener("click", () => accionCola(
-      id === "actual" ? {accion: "aprobar", ficha_id: "actual", borrador_id: prodBorrador.borrador_id} : {accion: "aprobar", ficha_id: id},
-      "Aprobado. Tu agente ya puede venderlo."));
+    aprobar.addEventListener("click", async () => {
+      if (prodOcupado) return;
+      aprobar.disabled = true;
+      await salirTarjeta(t);
+      await accionCola(
+        id === "actual" ? {accion: "aprobar", ficha_id: "actual", borrador_id: prodBorrador.borrador_id} : {accion: "aprobar", ficha_id: id},
+        "Aprobado. Tu agente ya puede venderlo.");
+    });
     eliminar.addEventListener("click", () => { prodEliminando = id; prodCampo = null; pintarCola(); pintarVistaPrevia(); });
     botones.append(aprobar, eliminar);
     t.append(botones);
@@ -2656,7 +2694,22 @@
     await descartarBorrador();
     irAlChat("");
   });
-  $("prodAprobarTodos").addEventListener("click", () => accionCola({accion: "aprobar_todos"}, "Aprobaste todos. Ya están en tu catálogo."));
+  $("prodAprobarTodos").addEventListener("click", async () => {
+    if (prodOcupado) return;
+    for (const t of document.querySelectorAll("#prodCola .prod-cola-item")) salirTarjeta(t);
+    await new Promise((ok) => setTimeout(ok, 330));
+    await accionCola({accion: "aprobar_todos"}, "Aprobaste todos. Ya están en tu catálogo.");
+  });
+
+  // El asistente y la vista previa ocupan EXACTAMENTE el alto visible de la vista; el catálogo queda debajo.
+  // Se mide aquí porque el alto de la barra de arriba cambia (franja del plan, avisos).
+  const vistaProd = $("vistaProductos");
+  function ajustarAltoProductos() {
+    if (vistaProd.hidden) return;
+    vistaProd.style.setProperty("--prod-alto", Math.max(vistaProd.clientHeight - 32, 480) + "px");
+  }
+  if (window.ResizeObserver) new ResizeObserver(ajustarAltoProductos).observe(vistaProd);
+  window.addEventListener("resize", ajustarAltoProductos);
 
   // ── Anuncios (Meta Ads, solo lectura) ──────────────────────────────────
   //
