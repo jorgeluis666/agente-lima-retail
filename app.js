@@ -2222,7 +2222,7 @@
 
   // Una celda de la tabla. `etiqueta` es el título de la columna: en el celular la tabla se apila y cada
   // dato lleva su título delante (ver .prod-tabla en estilos.css).
-  function celda(etiqueta, ...hijos) {
+  function celdaTabla(etiqueta, ...hijos) {
     const td = nodo("td");
     td.dataset.etiqueta = etiqueta;
     td.append(...hijos);
@@ -2258,13 +2258,13 @@
     if (p.descripcion_comercial) nombre.append(nodo("p", "pequeno suave", p.descripcion_comercial));
     const atributos = textoAtributos(p.atributos);
     return [
-      celda("Foto", foto(p.fotos?.[0], p.nombre)),
-      celda("Producto", nombre),
-      celda("Precio", precio),
-      celda("Atributos", nodo("span", atributos ? null : "suave", atributos || "Sin definir")),
-      celda("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || "Sin definir")),
+      celdaTabla("Foto", foto(p.fotos?.[0], p.nombre)),
+      celdaTabla("Producto", nombre),
+      celdaTabla("Precio", precio),
+      celdaTabla("Atributos", nodo("span", atributos ? null : "suave", atributos || "Sin definir")),
+      celdaTabla("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || "Sin definir")),
       // El estado va en palabras: no depende del color.
-      celda("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
+      celdaTabla("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
     ];
   }
 
@@ -2324,7 +2324,7 @@
       acciones.append(pregunta);
     });
     acciones.append(editar, alternar, eliminar);
-    t.append(celda("Acciones", acciones));
+    t.append(celdaTabla("Acciones", acciones));
     return t;
   }
 
@@ -2705,7 +2705,7 @@
     const completar = nodo("button", "boton primario", "Continuar");
     completar.type = "button";
     completar.addEventListener("click", () => irAlChat(""));
-    fila.append(celda("Acciones", completar));
+    fila.append(celdaTabla("Acciones", completar));
     caja.replaceChildren(fila);
     pintarCatalogo();
   }

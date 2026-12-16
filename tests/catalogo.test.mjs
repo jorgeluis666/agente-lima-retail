@@ -536,3 +536,15 @@ test('el alto del asistente se mide contra la ventana: no puede crecer con su pr
   assert.match(app, /arriba\.style\.setProperty\("--prod-alto"/);
   assert.doesNotMatch(app, /vistaProd\.clientHeight/);
 });
+
+test('app.js no declara dos funciones con el mismo nombre: la última taparía a la primera sin avisar', () => {
+  const nombres = [...app.matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+  const repetidas = nombres.filter((n, i) => nombres.indexOf(n) !== i);
+  assert.deepEqual([...new Set(repetidas)], []);
+});
+
+test('la tabla del catálogo se arma con su propia función de celda (celdaTabla)', () => {
+  assert.match(app, /function celdaTabla\(etiqueta, \.\.\.hijos\)/);
+  assert.match(app, /celdaTabla\("Foto", foto\(/);
+  assert.match(app, /fila\.append\(celdaTabla\("Acciones", completar\)\)/);
+});
