@@ -42,7 +42,7 @@ test('el teléfono se muestra enmascarado', () => {
 test('los textos no prometen lo que no hacen', () => {
   assert.match(TEXTOS.sinVinculo, /Vincular mi WhatsApp/);
   assert.match(TEXTOS.bloqueado, /15 minutos/);
-  assert.match(TEXTOS.soloTexto, /solo leo mensajes de texto/);
+  assert.match(TEXTOS.soloTexto, /mensajes de texto y notas de voz/);
 });
 
 // ── Webhook ──
@@ -64,7 +64,7 @@ test('quién escribe sale de la sesión que escribe la base, no del mensaje', ()
   assert.match(adm, /eq\("estado", "activo"\)/);
   assert.match(adm, /\["admin", "agencia"\]\.includes/);          // el rol se vuelve a mirar en cada mensaje
   assert.doesNotMatch(adm, /tenant_id:\s*entrante|userId:\s*entrante/);
-  assert.match(adm, /turnoNegocio\(q, entrante\.texto, entrante\.waMessageId\)/); // id de WhatsApp = clave de operación
+  assert.match(adm, /turnoNegocio\(q, texto, entrante\.waMessageId, voz\)/); // id de WhatsApp = clave de operación
   assert.match(adm, /if \(r\.repetido\) return;/);                  // un reenvío de Meta no se contesta dos veces
 });
 

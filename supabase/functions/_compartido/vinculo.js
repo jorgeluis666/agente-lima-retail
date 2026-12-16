@@ -49,6 +49,8 @@ export const TEXTOS = {
   bloqueado: "Hiciste varios intentos con códigos incorrectos. Espera 15 minutos y pide un código nuevo en tu panel.",
   sinPermiso: "Tu usuario ya no tiene permiso para usar este asistente. Habla con quien administra tu negocio.",
   cerrada: "Listo, cerré tu sesión. Para volver, pide un código nuevo en tu panel.",
-  soloTexto: "Por ahora solo leo mensajes de texto. Escríbeme lo que necesitas.",
+  soloTexto: "Solo leo mensajes de texto y notas de voz. Escríbeme o mándame una nota de voz con lo que necesitas.",
+  sinVoz: "Todavía no puedo escuchar notas de voz. Escríbeme lo que necesitas.",
+  noEntendi: "No logré entender la nota de voz. ¿Me la repites más cerca del micrófono, o me escribes?",
   noPude: "No pude responderte ahora. Inténtalo de nuevo en un momento.",
 };

@@ -12,10 +12,12 @@
 //   NEGOCIO_ADMIN_PHONE_ID   el phone_number_id del número administrativo en Meta
 //   NEGOCIO_ADMIN_TOKEN      el token de WhatsApp de ese número
 import { anotar, db, secreto } from "./base.ts";
-import { enviarTexto, type Entrante } from "./whatsapp.ts";
+import { descargarMediaBytes, enviarTexto, type Entrante } from "./whatsapp.ts";
+import { hayTranscripcion, transcribir } from "./voz.ts";
 import type { Cliente } from "./cliente.ts";
 import { turnoNegocio, type Quien } from "./negocio.ts";
 import { hashDelCodigo, leerCodigo, leerComandoSesion, TEXTOS } from "../_compartido/vinculo.js";
+import { numerosHablados } from "../_compartido/montos.js";
 
 // La clave con que se firman los códigos: la del servidor, que el navegador nunca ve.
 export const claveDeCodigos = () => secreto("SUPABASE_SERVICE_ROLE_KEY");
@@ -86,7 +88,26 @@ export async function atenderAdministrativo(entrante: Entrante): Promise<void> {
     return;
   }
 
-  if (entrante.media || !entrante.texto) {
+  // La nota de voz: se pasa a texto EN MEMORIA y el audio no se guarda en ninguna parte (ni bucket ni
+  // hilo): solo queda el texto, marcado como «dicho por voz». Lo que se entendió se le enseña al dueño
+  // antes de la respuesta, para que vea si el transcriptor se equivocó.
+  let texto = entrante.texto;
+  let voz = false;
+  if (entrante.media?.clase === "audio") {
+    if (!hayTranscripcion()) {
+      await responder(TEXTOS.sinVoz);
+      return;
+    }
+    const bajada = await descargarMediaBytes(admin, entrante.media.id);
+    // `corto`: «confirmar cuarenta y dos» son dos palabras y es un mensaje completo.
+    const dicho = bajada ? await transcribir(bajada.bytes, bajada.mime || entrante.media.mime, canal.tenant_id, entrante.waId, true) : null;
+    if (!dicho) {
+      await responder(TEXTOS.noEntendi);
+      return;
+    }
+    texto = numerosHablados(dicho);
+    voz = true;
+  } else if (entrante.media || !texto) {
     await responder(TEXTOS.soloTexto);
     return;
   }
@@ -99,9 +120,9 @@ export async function atenderAdministrativo(entrante: Entrante): Promise<void> {
   try {
     // El id del mensaje de WhatsApp es la clave de la operación: si Meta reenvía el aviso, no se
     // contesta ni se cobra dos veces.
-    const r = await turnoNegocio(q, entrante.texto, entrante.waMessageId);
+    const r = await turnoNegocio(q, texto, entrante.waMessageId, voz);
     if (r.repetido) return;
-    await responder(r.error ?? r.texto);
+    await responder((voz ? `Entendí: «${texto.slice(0, 300)}»\n\n` : "") + (r.error ?? r.texto));
   } catch (e) {
     await anotar("error", "webhook", "falló «Mi negocio» por WhatsApp", { error: String(e) }, null, canal.tenant_id);
     await responder(TEXTOS.noPude);

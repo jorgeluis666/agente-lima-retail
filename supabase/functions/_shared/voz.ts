@@ -73,10 +73,12 @@ const aplanar = (t: string) =>
     .toLowerCase().replace(/[^a-z0-9ñ]+/g, " ").trim();
 
 /** Lo que no da para contestar: demasiado corto, o una de las frases inventadas de arriba. */
-export function sirveParaContestar(texto: string): boolean {
+export function sirveParaContestar(texto: string, corto = false): boolean {
   const limpio = texto.trim();
-  if (limpio.length < 12) return false;
-  if (limpio.split(/\s+/).filter(Boolean).length < 3) return false;
+  // `corto`: el dueño dando una orden («confirmar cuarenta y dos») dice dos palabras y es un mensaje
+  // completo. Para un comprador, dos palabras siguen sin dar para contestar.
+  if (corto ? limpio.length < 3 : limpio.length < 12) return false;
+  if (!corto && limpio.split(/\s+/).filter(Boolean).length < 3) return false;
   const plano = aplanar(limpio);
   return !INVENTADAS.some((f) => {
     const frase = aplanar(f);
@@ -171,6 +173,7 @@ export async function transcribir(
   mime: string,
   tenantId: string,
   waId = "",
+  corto = false,
 ): Promise<string | null> {
   const clave = CLAVE();
   if (!clave || !bytes.byteLength || bytes.byteLength > TOPE_BYTES) return null;
@@ -225,7 +228,7 @@ export async function transcribir(
     await anotarTranscripcion(respuesta, bytes.byteLength, waId, tenantId);
 
     const texto = textoDe(respuesta);
-    if (!sirveParaContestar(texto)) {
+    if (!sirveParaContestar(texto, corto)) {
       await anotar("info", "voz", "la nota de voz no da para contestar", {
         largo: texto.length,
       }, waId, tenantId);
