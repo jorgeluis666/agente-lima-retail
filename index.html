@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=65">
+<link rel="stylesheet" href="estilos.css?v=66">
 </head>
 <body>
 
@@ -737,6 +737,15 @@
           <p class="suave pequeno">Escribe tus datos tal como se los dirías a un cliente por teléfono. Cuando alguien quiera
             comprar o pregunte cómo pagar, el agente le da <strong>solo esto</strong>, sin inventar otros medios.
             El agente no confirma pagos: tú revisas la captura y confirmas el pedido.</p>
+          <div class="cobro-mp" id="cobroMp" hidden>
+            <h3>Cobro con Mercado Pago</h3>
+            <p class="suave pequeno" id="cobroMpTexto"></p>
+            <div class="acciones-linea">
+              <button type="button" class="boton" id="cobroMpConectar" hidden>Conectar mi Mercado Pago</button>
+              <button type="button" class="boton secundario" id="cobroMpDesconectar" hidden>Desconectar</button>
+            </div>
+            <p class="suave pequeno" id="cobroMpNota" role="status" aria-live="polite"></p>
+          </div>
           <div class="campos">
             <label>Yape
               <input type="text" id="cfgCobroYape" maxlength="120" placeholder="999 123 456 · a nombre de Ana Pérez">
@@ -1395,6 +1404,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 </body>
 </html>

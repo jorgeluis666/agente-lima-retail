@@ -23,6 +23,7 @@ import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 import { buscarProductos, enviarFotoProducto, registrarInteres } from "./comercio.ts";
+import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
 
@@ -116,6 +117,8 @@ export type Contexto = {
   // Cuántas respuestas lleva dadas el asistente en esta conversación, contando la que está a
   // punto de escribir. Con ella sabe en qué momento está: informando, o ya cerrando.
   respuestasDadas?: number;
+  // Este negocio cobra por link de Mercado Pago: solo entonces el agente ve crear_link_de_pago.
+  cobroMP?: boolean;
   // Este mensaje no contesta a nadie: lo empieza el asistente porque la conversación se enfrió y
   // la ventana de WhatsApp se va a cerrar. Son las horas que lleva callado el cliente.
   seguimiento?: number;
@@ -455,7 +458,7 @@ Cómo vendes (en orden, sin saltarte pasos ni soltar todo de golpe):
    (medias, kit de limpieza, protector), ofrécelo una vez, sin presionar. Si no existe en el catálogo, no lo menciones.
 7. Cada mensaje es corto, natural, de chat, y termina con UN solo llamado a la acción.
 
-${bloqueCobro(ctx)}${ctx.estandares.saludo ? `# Cómo abres una conversación nueva
+${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}${ctx.estandares.saludo ? `# Cómo abres una conversación nueva
 Si es el primer mensaje que te escriben, abre así —con tus palabras, no copiado letra por letra—:
 ${ctx.estandares.saludo}
 
@@ -474,6 +477,18 @@ ${ctx.estandares.nunca.length ? `Nunca:\n${ctx.estandares.nunca.map((r) => `- ${
 
 // Cómo cobra el negocio, tal como lo escribió el dueño. Sin datos cargados no hay bloque y el agente se
 // comporta como siempre: dice que una persona le indica cómo pagar.
+function bloqueLinkMP(ctx: Contexto): string {
+  if (!ctx.cobroMP) return "";
+  return `# Cobro con link de Mercado Pago
+Este negocio cobra con un link. Cuando el cliente ya eligió modelo y talla y quiere pagar (o acepta que se lo pases),
+llama a crear_link_de_pago con el producto_id, la cantidad y en nota la talla y el color. Después pega el link EXACTAMENTE
+como te lo devuelve, di el total y que paga ahí con Yape o tarjeta. Si falta la talla, pídela antes. No lo crees si solo
+está mirando. Si cambia de modelo, crea un link nuevo. Cuando el cliente paga, el sistema se lo confirma solo: tú no
+confirmas ni das por recibido ningún pago.
+
+`;
+}
+
 function bloqueCobro(ctx: Contexto): string {
   const texto = textoCobro(ctx.config.datos_cobro);
   if (!texto) return "";
@@ -617,11 +632,13 @@ function herramientas(ctx: Contexto): Anthropic.Tool[] {
   const base = todasLasHerramientas(ctx).filter((h) =>
     !(esComercio(ctx) && HERRAMIENTAS_DE_AGENDA.includes(h.name))
   );
-  return esComercio(ctx) ? [...HERRAMIENTAS_DE_COMERCIO, ...base] : base;
+  if (!esComercio(ctx)) return base;
+  const deComercio = HERRAMIENTAS_DE_COMERCIO.filter((h) => h.name !== "crear_link_de_pago" || ctx.cobroMP);
+  return [...deComercio, ...base];
 }
 
 // Lo que solo existe en un negocio que vende. En uno que agenda ni se ofrece ni se ejecuta.
-const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes"];
+const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes", "crear_link_de_pago"];
 const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
   {
     name: "buscar_productos",
@@ -666,6 +683,28 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
         },
       },
       required: ["tipo", "items"],
+    },
+  },
+  {
+    name: "crear_link_de_pago",
+    description:
+      "Crea el link de pago de Mercado Pago de lo que el cliente ya eligió (modelo y talla) y quiere pagar. El precio " +
+      "lo lee el sistema del catálogo. Devuelve el link para pegarlo tal cual. No la uses si solo está mirando o " +
+      "comparando, ni si falta la talla. Nunca confirma un pago: eso lo hace el sistema cuando Mercado Pago cobra.",
+    input_schema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { producto_id: { type: "string" }, cantidad: { type: "integer", description: "1 si no la dijo" } },
+            required: ["producto_id"],
+          },
+        },
+        nota: { type: "string", description: "talla y color elegidos, p. ej. «talla 38, azul marino»" },
+      },
+      required: ["items"],
     },
   },
 ];
@@ -1104,7 +1143,7 @@ function resumenDeEntrada(entrada: Record<string, any>) {
 //
 // reservar_cita no está aquí porque ya se defiende sola con ctx.citaCreada, y porque su primera
 // llamada no reserva nada: repetirla no duplica ninguna cita.
-const UNA_VEZ_POR_MENSAJE = ["dejar_solicitud", "transferir_a_humano"];
+const UNA_VEZ_POR_MENSAJE = ["dejar_solicitud", "transferir_a_humano", "crear_link_de_pago"];
 
 async function ejecutar(ctx: Contexto, nombre: string, entrada: Record<string, any>) {
   const efectos = (ctx.efectos ??= {});
@@ -1158,6 +1197,11 @@ async function correrHerramienta(ctx: Contexto, nombre: string, entrada: Record<
     if (!esComercio(ctx)) return { ok: false, motivo: "no_disponible_en_este_negocio" };
     if (nombre === "buscar_productos") return await buscarProductos(ctx, entrada);
     if (nombre === "enviar_foto") return await enviarFotoProducto(ctx, entrada);
+    if (nombre === "crear_link_de_pago") {
+      // Segunda llave: sin cuenta de Mercado Pago no se crea nada aunque el modelo lo pida.
+      if (!ctx.cobroMP) return { ok: false, motivo: "no_disponible_en_este_negocio" };
+      return await crearLinkDePago(ctx, entrada);
+    }
     return await registrarInteres(ctx, entrada);
   }
   if (nombre === "ver_huecos") return await verHuecos(ctx, entrada);

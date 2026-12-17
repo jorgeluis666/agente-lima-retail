@@ -33,6 +33,7 @@ import {
   soles,
 } from "../_compartido/comercio.js";
 import { tipoDeImagen } from "../_compartido/catalogo.js";
+import { precargarCobroMP } from "./cobromp.ts";
 
 const BUCKET = "productos-catalogo";
 
@@ -51,6 +52,8 @@ export type ContextoComercio = {
   preciosTurno?: Set<string>;
   // Cuántas fotos salieron de verdad en este turno.
   fotosEnviadas?: number;
+  // Si este negocio cobra por link de Mercado Pago (lo decide `precargarCobroMP`).
+  cobroMP?: boolean;
   // Lo que el modelo llegó a ver de cada producto: lo usa el revisor.
   productosVistos?: Record<string, unknown>[];
 };
@@ -77,6 +80,7 @@ export async function precargarComercio(ctx: ContextoComercio) {
   }
   ctx.preciosTurno = new Set();
   ctx.fotosEnviadas = 0;
+  await precargarCobroMP(ctx);
 }
 
 async function anotarEvento(ctx: ContextoComercio, productoId: string, tipo: "consulta" | "intencion") {

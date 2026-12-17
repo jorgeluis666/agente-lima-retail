@@ -9,6 +9,17 @@ project_id = "dnoifkzzmclwlrgthojn"
 [functions.webhook-mercadopago]
 verify_jwt = false
 
+# Los avisos de pago de los links que crea el agente de ventas. Los manda Mercado Pago, sin sesión. Lo que
+# protege este camino es preguntarle el pago a Mercado Pago con la cuenta del negocio, no el JWT.
+[functions.webhook-mercadopago-pedidos]
+verify_jwt = false
+
+# La conexión del Mercado Pago de cada negocio. Sin JWT a nivel de plataforma porque la vuelta de Mercado
+# Pago es el navegador que regresa; el inicio y la desconexión comprueban la sesión DENTRO de la función
+# (y la vuelta va firmada con `state`).
+[functions.conectar-mercadopago]
+verify_jwt = false
+
 # Estas dos al revés, y es importante que se queden así: las llama el navegador de un cliente que ya
 # entró, y el JWT es justamente lo que dice quién es. Con verify_jwt = false, cualquiera podría
 # pedir que se le active un plan, o crear una suscripción a nombre de otro.

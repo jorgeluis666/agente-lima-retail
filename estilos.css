@@ -1346,3 +1346,8 @@ a { color: var(--azul); }
 @media (pointer: coarse) {
   :root { --boton-alto: 44px; }
 }
+
+/* Cobro con Mercado Pago, dentro de «Cómo cobras». */
+.cobro-mp { border: 1px solid var(--borde, #e5e7eb); border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; background: #fff; }
+.cobro-mp h3 { margin: 0 0 6px; font-size: var(--subtitulo-chico); }
+.cobro-mp .acciones-linea { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }

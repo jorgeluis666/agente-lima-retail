@@ -73,6 +73,8 @@ on:
           - asistente-catalogo
           - gestionar-pedidos
           - mi-negocio
+          - webhook-mercadopago-pedidos
+          - conectar-mercadopago
           - anuncios-meta
           - vincular-whatsapp
 
@@ -180,6 +182,8 @@ jobs:
           desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
           desplegar_negocio() { supabase functions deploy mi-negocio --remote="$REF" --yes; }
           desplegar_anuncios() { supabase functions deploy anuncios-meta --remote="$REF" --yes; }
+          desplegar_pedidosmp() { supabase functions deploy webhook-mercadopago-pedidos --remote="$REF" --yes --no-verify-jwt; }
+          desplegar_conectarmp() { supabase functions deploy conectar-mercadopago --remote="$REF" --yes --no-verify-jwt; }
           desplegar_vincular() { supabase functions deploy vincular-whatsapp --remote="$REF" --yes; }
           desplegar_seguimientos() { supabase functions deploy enviar-seguimientos --remote="$REF" --yes --no-verify-jwt; }
           case "$ELEGIDA" in
@@ -199,7 +203,9 @@ jobs:
             mi-negocio)            desplegar_negocio ;;
             anuncios-meta)         desplegar_anuncios ;;
             vincular-whatsapp)     desplegar_vincular ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular ;;
+            webhook-mercadopago-pedidos) desplegar_pedidosmp ;;
+            conectar-mercadopago)  desplegar_conectarmp ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular; desplegar_pedidosmp; desplegar_conectarmp ;;
           esac
 
       - name: Comprobar que responden
@@ -235,6 +241,9 @@ jobs:
               mi-negocio:401) ;;
               anuncios-meta:401) ;;
               vincular-whatsapp:401) ;;
+              # Sin aviso de pago ni negocio, ignora y contesta 200; nunca confirma nada por sí solo.
+              webhook-mercadopago-pedidos:200) ;;
+              conectar-mercadopago:401) ;;
               mi-negocio:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               anuncios-meta:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               vincular-whatsapp:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -275,5 +284,7 @@ jobs:
             mi-negocio)            mirar mi-negocio ;;
             anuncios-meta)         mirar anuncios-meta ;;
             vincular-whatsapp)     mirar vincular-whatsapp ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar anuncios-meta && mirar vincular-whatsapp ;;
+            webhook-mercadopago-pedidos) mirar webhook-mercadopago-pedidos ;;
+            conectar-mercadopago)  mirar conectar-mercadopago ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar anuncios-meta && mirar vincular-whatsapp && mirar webhook-mercadopago-pedidos && mirar conectar-mercadopago ;;
           esac
