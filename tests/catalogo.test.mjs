@@ -618,3 +618,68 @@ test('reiniciar (pantalla): botón, confirmación y limpieza al escribir «borra
   assert.match(js, /Empezamos de nuevo\. Envíame una foto o cuéntame qué producto quieres subir\./);
   assert.doesNotMatch(js, /prodHilo"\)\.innerHTML/);
 });
+
+// ── Carga en lote ─────────────────────────────────────────────────────────────
+import {productosDeLote, aplicarComunes} from '../supabase/functions/_compartido/catalogo.js';
+
+const RUTAS = ['t/borradores/u/a.jpg', 't/borradores/u/b.jpg', 't/borradores/u/c.jpg'];
+const ficha = (n, precio, foto, extra = {}) => ({nombre: n, precio, fotos: [foto], atributos: {Talla: 'EU 38', Stock: '2 pares'}, disponible: true, ...extra});
+
+test('productosDeLote: una pastilla por ficha, con su foto y sin oferta inventada', () => {
+  const r = productosDeLote([ficha('Autry Medalist Low', 550, RUTAS[0]), ficha('Hoka Clifton 10', 480, RUTAS[1])], RUTAS, 10, []);
+  assert.equal(r.aceptados.length, 2);
+  assert.deepEqual(r.aceptados[0].fotos, [RUTAS[0]]);
+  assert.equal(r.aceptados[0].oferta, null);
+  assert.deepEqual(r.aceptados[0].sin, ['oferta']);
+  assert.equal(r.aceptados[1].atributos.Talla, 'EU 38');
+  assert.equal(r.rechazados.length, 0);
+});
+
+test('productosDeLote: rechaza lo que no se lee, lo repetido, fotos ajenas y lo que no cabe', () => {
+  const r = productosDeLote([
+    ficha('Sin precio', undefined, RUTAS[0]),
+    ficha('Bien', 100, RUTAS[1]),
+    ficha('bien', 100, RUTAS[1]),
+    ficha('Foto ajena', 90, 'otro/negocio/x.jpg'),
+    ficha('Ya estaba', 70, RUTAS[2]),
+  ], RUTAS, 3, [{nombre: 'ya estaba'}]);
+  assert.deepEqual(r.aceptados.map((p) => p.nombre), ['Bien', 'Foto ajena']);
+  assert.deepEqual(r.aceptados[1].fotos, [], 'una foto que no es del negocio se descarta');
+  assert.equal(r.rechazados.length, 3);
+  assert.match(r.rechazados[0].motivo, /precio/);
+  const lleno = productosDeLote([ficha('Uno', 10, RUTAS[0]), ficha('Dos', 20, RUTAS[1])], RUTAS, 1, []);
+  assert.equal(lleno.aceptados.length, 1);
+  assert.match(lleno.rechazados[0].motivo, /llena/);
+  assert.deepEqual(productosDeLote('no es lista', RUTAS, 5, []).aceptados, []);
+});
+
+test('aplicarComunes: rellena lo vacío en todos y nunca pisa lo que ya tienen', () => {
+  const a = {nombre: 'A', entrega: 'Recojo en tienda', atributos: {Talla: '38'}};
+  const b = {nombre: 'B', atributos: {}};
+  const n = aplicarComunes([a, b], {entrega: 'Motorizado, S/ 10', atributos: {Talla: '40', Garantía: '7 días'}, disponible: true});
+  assert.equal(n, 2);
+  assert.equal(a.entrega, 'Recojo en tienda');
+  assert.equal(b.entrega, 'Motorizado, S/ 10');
+  assert.equal(a.atributos.Talla, '38');
+  assert.equal(b.atributos.Talla, '40');
+  assert.equal(a.atributos['Garantía'], '7 días');
+  assert.equal(b.disponible, true);
+  assert.equal(aplicarComunes([{nombre: 'C', entrega: 'x'}], {}), 0);
+});
+
+test('lote (servidor): herramientas, instrucciones y límite de salida', () => {
+  const ts = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  assert.match(ts, /name: "cargar_varios_productos"/);
+  assert.match(ts, /name: "aplicar_a_todos"/);
+  assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN\]/);
+  assert.match(ts, /llamada\.name === "cargar_varios_productos" \? aplicarLote/);
+  assert.match(ts, /max_tokens: 2500/);
+  const lote = ts.slice(ts.indexOf('function aplicarLote'), ts.indexOf('// Lo que hace la herramienta'));
+  assert.doesNotMatch(lote, /lr_agente_productos|lr_agente_guardar_producto/, 'el lote solo llena la lista, no guarda');
+  const prompt = ts.slice(ts.indexOf('function instrucciones'), ts.indexOf('Deno.serve'));
+  assert.match(prompt, /CARGA EN LOTE/);
+  assert.match(prompt, /UN solo mensaje con 2 o 3 preguntas generales/);
+  assert.match(prompt, /Precio en tiendas/);
+  const cuerpo = prompt.slice(prompt.indexOf('return `Eres') + 8, prompt.indexOf('Catálogo actual del negocio'));
+  assert.ok(!cuerpo.includes('`'), 'sin comillas invertidas dentro del texto (rompe deno check)');
+});
