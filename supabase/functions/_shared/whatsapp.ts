@@ -618,7 +618,7 @@ export async function enviarPlantilla(
 // CTA con URL o texto. Lo interactivo solo se puede mandar dentro de las 24 horas de la última
 // respuesta del cliente, que es siempre el caso aquí. Lo que el cliente pulsa llega como un mensaje
 // con su id (Entrante.botonId) y el título como texto.
-export async function enviarPayload(cliente: Cliente, payload: Record<string, unknown>): Promise<string | null> {
+export async function enviarPayload(cliente: Cliente, payload: object): Promise<string | null> {
   const respuesta = await fetch(
     `https://graph.facebook.com/${GRAPH()}/${cliente.phoneNumberId}/messages`,
     {
