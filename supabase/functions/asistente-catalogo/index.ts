@@ -188,7 +188,7 @@ const HERRAMIENTA: Anthropic.Tool = {
       precio: { type: "number", description: "precio normal en soles" },
       oferta: { type: ["number", "null"], description: "precio de oferta en soles, menor que el normal; null si ya no hay oferta" },
       descripcion: { type: "string", description: "descripción comercial corta, solo con datos confirmados" },
-      atributos: { type: "object", description: "datos cortos como talla, color, material (solo si el dueño los dijo)" },
+      atributos: { type: "object", description: "datos cortos como marca, talla, color, material (solo si el dueño los dijo)" },
       fotos: { type: "array", items: { type: "string" }, description: "rutas de las fotos de ESTE producto, tal como aparecen en la lista" },
       entrega: { type: "string", description: "cómo se entrega o envía (costo, zonas, recojo), solo lo que el dueño dijo" },
       disponible: { type: "boolean", description: "true si hay para vender hoy; false si está agotado" },
@@ -206,7 +206,7 @@ const CAMPOS_PRODUCTO = {
   precio: { type: "number", description: "precio de venta en soles (el que paga el cliente)" },
   oferta: { type: ["number", "null"], description: "solo si la foto o el dueño dicen que hay oferta; si no, null" },
   descripcion: { type: "string", description: "NO la uses al cargar varios: déjala fuera (ahorra tiempo); el precio de referencia va en atributos" },
-  atributos: { type: "object", description: "talla, color, stock… tal como se leen en la ficha, en texto corto" },
+  atributos: { type: "object", description: "marca, talla, color, stock… tal como se leen en la ficha, en texto corto. La marca va en la clave «marca» (Hoka, Brooks, Saucony…)" },
   fotos: { type: "array", items: { type: "string" }, description: "la ruta de la foto de ESTE producto, tal como aparece en la lista" },
   entrega: { type: "string", description: "solo si la ficha o el dueño lo dicen" },
   disponible: { type: "boolean", description: "true si hay para vender hoy (stock, «último par»); false si está agotado" },
@@ -296,6 +296,8 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
   tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en atributos
   como «Precio en tiendas». No escribas descripción: es opcional y alarga la espera. Si dice que hay stock o «último
   par», disponible = true. Atributos cortos: talla, color, stock.
+  MARCA: pon siempre la marca en el atributo «marca» (Hoka, Brooks, Saucony, On, Autry…), tal como se lee en el flyer o
+  en el nombre, y deja el nombre como el modelo completo («Hoka Mach 6»). Si no se lee ninguna marca, no la inventes.
   COLOR: si el flyer trae un código de color (MLST, RSLT, WHT/SPACE), en «color» escribe el nombre del color que ves en
   la foto, en palabras que entienda un cliente (azul marino con naranja, rosa, blanco con azul), y el código déjalo en
   otro atributo llamado «codigo». Nunca dejes un código como único color.

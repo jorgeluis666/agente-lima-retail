@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { inferirMarca, marcaDeProducto, atributosSinMarca, leerAtributos, validarProducto, aplicarCampos } from '../supabase/functions/_compartido/catalogo.js';
+import { buscar } from '../supabase/functions/_compartido/comercio.js';
+import { marcaDe } from '../supabase/functions/_compartido/estadoconv.js';
+
+const leer = (r) => readFileSync(new URL('../' + r, import.meta.url), 'utf8');
+
+test('la marca sale del nombre cuando empieza por una conocida', () => {
+  assert.equal(inferirMarca('Hoka Mach 6'), 'Hoka');
+  assert.equal(inferirMarca('On The Roger ADV Pro Clay'), 'On');
+  assert.equal(inferirMarca('Online Shirt'), null);
+  assert.equal(inferirMarca('New Balance 574'), 'New Balance');
+  assert.equal(inferirMarca('Polo azul'), null);
+  assert.equal(marcaDeProducto({ nombre: 'Brooks Ghost 16', atributos: {} }), 'Brooks');
+  assert.equal(marcaDeProducto({ nombre: 'Ghost 16', atributos: { Marca: 'Brooks' } }), 'Brooks');
+});
+
+test('al validar un producto la marca queda en atributos.marca, escrita o inferida', () => {
+  const a = validarProducto({ nombre: 'Hoka Mach 6', precio: 480, atributos: { color: 'rosa' } });
+  assert.equal(a.ok, true);
+  assert.equal(a.producto.atributos.marca, 'Hoka');
+  const b = validarProducto({ nombre: 'Mach 6', precio: 480, atributos: { MARCA: 'Hoka', color: 'rosa' } });
+  assert.equal(b.producto.atributos.marca, 'Hoka');
+  const c = validarProducto({ nombre: 'Polo azul', precio: 39, atributos: {} });
+  assert.equal(c.producto.atributos.marca, undefined);
+  assert.deepEqual(atributosSinMarca({ marca: 'Hoka', color: 'rosa' }), { color: 'rosa' });
+  assert.equal(leerAtributos('Marca: Hoka; color: rosa').marca, 'Hoka');
+});
+
+test('el agente puede buscar por marca y el estado la usa', () => {
+  const productos = [
+    { id: 'a', nombre: 'Mach 6', descripcion_comercial: '', atributos: { marca: 'Hoka', color: 'rosa' }, activo: true },
+    { id: 'b', nombre: 'Ghost 16', descripcion_comercial: '', atributos: { marca: 'Brooks' }, activo: true },
+  ];
+  assert.deepEqual(buscar(productos, 'tienes hoka').map((p) => p.id), ['a']);
+  assert.equal(marcaDe([{ nombre: 'Mach 6', datos_registrados: { marca: 'Hoka' } }, { nombre: 'Clifton 10', datos_registrados: { marca: 'Hoka' } }]), 'Hoka');
+});
+
+test('panel: columna y campo Marca, sin repetirla entre los atributos', () => {
+  const h = leer('index.html');
+  assert.match(h, /<th scope="col">Producto y descripción<\/th><th scope="col">Marca<\/th><th scope="col">Precio/);
+  const a = leer('app.js');
+  assert.match(a, /clave: "marca", etiqueta: "Marca"/);
+  assert.match(a, /celdaTabla\("Marca"/);
+  assert.match(a, /k\.toLowerCase\(\) !== "marca"/);
+  assert.match(a, /td\.colSpan = 8/);
+  assert.match(leer('supabase/functions/asistente-catalogo/index.ts'), /MARCA: pon siempre la marca en el atributo «marca»/);
+  assert.match(leer('supabase/sql/300-marcas-demo.sql'), /not \(coalesce\(p\.atributos, '\{\}'::jsonb\) \? 'marca'\)/);
+});
+
+test('editar la marca de una ficha, y editar los atributos no la borra', () => {
+  const ficha = { nombre: 'Mach 6', precio: 480, atributos: { marca: 'Hoka', color: 'rosa' } };
+  const cambiada = aplicarCampos(ficha, { marca: 'Hoka One One' });
+  assert.equal(cambiada.propuesta.atributos.marca, 'Hoka One One');
+  assert.equal(cambiada.propuesta.atributos.color, 'rosa');
+  const sinMarca = aplicarCampos(ficha, { marca: '' });
+  assert.equal(sinMarca.propuesta.atributos.marca, undefined);
+  const attrs = aplicarCampos(ficha, { atributos: 'color: azul marino' });
+  assert.equal(attrs.propuesta.atributos.marca, 'Hoka');
+  assert.equal(attrs.propuesta.atributos.color, 'azul marino');
+});

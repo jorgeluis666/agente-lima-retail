@@ -39,6 +39,42 @@ export function aImporte(valor) {
 
 const texto = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
+// ── Marca ────────────────────────────────────────────────────────────────
+// La marca vive en los atributos del producto (clave «marca»): no necesita columna y viaja sola hasta
+// el agente de WhatsApp, que la busca y la dice. Si el dueño no la escribe, se saca del nombre cuando
+// empieza por una marca conocida («Hoka Mach 6» → Hoka).
+const MARCAS = [
+  "Hoka", "Brooks", "Saucony", "On", "Autry", "Nike", "Adidas", "Puma", "Asics", "New Balance", "Mizuno",
+  "Reebok", "Under Armour", "Salomon", "Skechers", "Converse", "Vans", "Fila", "Jordan", "Merrell",
+  "Topo Athletic", "Altra", "Diadora", "Umbro", "Lacoste", "Columbia", "The North Face",
+];
+const sinTildesCat = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** La marca que dice el nombre, si empieza por una conocida; si no, null. */
+export function inferirMarca(nombre) {
+  const n = sinTildesCat(nombre).replace(/\s+/g, " ").trim();
+  for (const m of MARCAS) {
+    const k = sinTildesCat(m);
+    if (n === k || n.startsWith(k + " ")) return m;
+  }
+  return null;
+}
+
+/** La marca de un producto: la de sus atributos, y si falta, la que dice el nombre. */
+export function marcaDeProducto(p) {
+  const a = p?.atributos && typeof p.atributos === "object" ? p.atributos : {};
+  const clave = Object.keys(a).find((k) => k.toLowerCase() === "marca");
+  return (clave && texto(a[clave], 40)) || inferirMarca(p?.nombre) || "";
+}
+
+/** Los atributos sin la marca, que tiene su propia columna. */
+export function atributosSinMarca(a) {
+  return Object.fromEntries(Object.entries(a || {}).filter(([k]) => k.toLowerCase() !== "marca"));
+}
+
+/** «Marca», «MARCA» y «marca» son la misma clave. */
+const claveDeAtributo = (k) => (String(k).trim().toLowerCase() === "marca" ? "marca" : k);
+
 /**
  * Valida lo que propuso el modelo. Devuelve `{ok:true, producto}` o `{ok:false, falta, error}`.
  * `falta` es lo que hay que preguntar (nombre o precio); `error` es algo que no se puede aceptar.
@@ -71,9 +107,14 @@ export function validarProducto(entrada, rutasPermitidas = []) {
   const crudos = entrada?.atributos && typeof entrada.atributos === "object" && !Array.isArray(entrada.atributos)
     ? entrada.atributos : {};
   for (const [k, v] of Object.entries(crudos).slice(0, 12)) {
-    const clave = texto(k, 30);
+    const clave = claveDeAtributo(texto(k, 30));
     const valor = Array.isArray(v) ? v.map((x) => texto(x, 30)).filter(Boolean).join(", ") : texto(v, 80);
     if (clave && valor) atributos[clave] = valor;
+  }
+  // Sin marca escrita, la que dice el nombre («Hoka Mach 6»).
+  if (!atributos.marca) {
+    const dicha = inferirMarca(nombre);
+    if (dicha) atributos.marca = dicha;
   }
 
   return {
@@ -169,7 +210,7 @@ export function leerAtributos(entrada) {
     const t = texto(trozo, 120);
     if (!t) continue;
     const i = t.indexOf(":");
-    let clave = i > 0 ? texto(t.slice(0, i), 30) : "Dato";
+    let clave = i > 0 ? claveDeAtributo(texto(t.slice(0, i), 30)) : "Dato";
     const valor = texto(i > 0 ? t.slice(i + 1) : t, 80);
     if (!clave || !valor) continue;
     for (let n = 2; clave in salida; n++) clave = `${clave} ${n}`;
@@ -216,7 +257,17 @@ export function aplicarCampos(propuesta, c, rutasPermitidas = []) {
     if (p.oferta >= precio) return {ok: false, error: "La oferta tiene que ser menor que el precio normal."};
   }
   if (cambio.entrega !== undefined) p.entrega = texto(cambio.entrega, 300);
-  if (cambio.atributos !== undefined) p.atributos = leerAtributos(cambio.atributos);
+  if (cambio.atributos !== undefined) {
+    // Editar los atributos no borra la marca: tiene su propio campo.
+    const marcaPrevia = p.atributos?.marca;
+    p.atributos = leerAtributos(cambio.atributos);
+    if (!p.atributos.marca && marcaPrevia && cambio.marca === undefined) p.atributos.marca = marcaPrevia;
+  }
+  if (cambio.marca !== undefined) {
+    const m = texto(cambio.marca, 40);
+    p.atributos = {...(p.atributos || {})};
+    if (m) p.atributos.marca = m; else delete p.atributos.marca;
+  }
   if (typeof cambio.disponible === "boolean") p.disponible = cambio.disponible;
   let fotos = Array.isArray(p.fotos) ? [...p.fotos] : [];
   if (Array.isArray(cambio.fotos_quitar)) {
@@ -336,7 +387,8 @@ export function aplicarComunes(propuestas, campos) {
     if (disponible !== undefined && typeof p.disponible !== "boolean") { p.disponible = disponible; cambio = true; }
     for (const [k, v] of Object.entries(atributos).slice(0, 12)) {
       p.atributos = p.atributos && typeof p.atributos === "object" ? p.atributos : {};
-      if (!(k in p.atributos) && texto(v, 80)) { p.atributos[k] = texto(v, 80); cambio = true; }
+      const clave = claveDeAtributo(k);
+      if (!(clave in p.atributos) && texto(v, 80)) { p.atributos[clave] = texto(v, 80); cambio = true; }
     }
     if (cambio) cambiadas++;
   }
