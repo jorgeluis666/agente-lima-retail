@@ -54,6 +54,8 @@ export type ContextoComercio = {
   fotosEnviadas?: number;
   // Si este negocio cobra por link de Mercado Pago (lo decide `precargarCobroMP`).
   cobroMP?: boolean;
+  // El link de pago que se creó en este turno: el webhook lo manda como botón «Pagar ahora».
+  linkPago?: string;
   // Lo que el modelo llegó a ver de cada producto: lo usa el revisor.
   productosVistos?: Record<string, unknown>[];
 };

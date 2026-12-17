@@ -152,6 +152,7 @@ export async function crearLinkDePago(ctx: ContextoComercio, entrada: Record<str
   ctx.preciosTurno.add(enteroDe(total.toFixed(2)));
   for (const l of lineas) ctx.preciosTurno.add(enteroDe(Number(l.precio_unitario_pen).toFixed(2)));
 
+  ctx.linkPago = link;
   return {
     ok: true,
     link,

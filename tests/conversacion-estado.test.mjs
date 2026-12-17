@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  botonesDeModelos, elegirModelos, esAfirmacionCorta, marcaDe, modelosOfrecidos, ofreceFotos,
+  opcionesDeModelos, elegirModelos, esAfirmacionCorta, marcaDe, modelosOfrecidos, ofreceFotos,
   parecidos, recortarHistorial, resumenDeEstado, revisionNecesaria, tallaDe, tituloBoton, vigente,
 } from '../supabase/functions/_compartido/estadoconv.js';
 
@@ -38,11 +38,11 @@ test('un nombre o «todos» eligen lo que toca; una pregunta o una charla distin
   assert.equal(esAfirmacionCorta('no'), false);
 });
 
-test('botones: uno por modelo y «Ver ambos» con dos; ninguno con uno solo o con más de tres', () => {
-  assert.deepEqual(botonesDeModelos(modelos).map((b) => b.title), ['Ver Clifton 10', 'Ver Mach 6', 'Ver ambos']);
-  assert.equal(botonesDeModelos([modelos[0]]).length, 0);
-  assert.equal(botonesDeModelos([...modelos, ...modelos, ...modelos]).length, 0);
-  assert.equal(botonesDeModelos([...modelos, { id: 'c', nombre: 'Brooks Ghost 16' }]).length, 3);
+test('opciones: un id foto_<producto> por modelo, con el precio de descripción y título de 20 como máximo', () => {
+  const ops = opcionesDeModelos(modelos, [{ producto_id: 'a', precio_vigente: 'S/ 480.00' }]);
+  assert.deepEqual(ops.map((o) => o.id), ['foto_a', 'foto_b']);
+  assert.deepEqual(ops.map((o) => o.titulo), ['Ver Clifton 10', 'Ver Mach 6']);
+  assert.equal(ops[0].descripcion, 'S/ 480.00');
   for (const n of ['On The Roger ADV Pro Clay', 'Autry Medalist Low', 'Saucony Endorphin Speed 4']) {
     assert.ok(tituloBoton(n).length <= 20, n);
   }
@@ -78,7 +78,9 @@ test('el webhook usa el atajo antes del modelo, recorta el historial y manda bot
   const w = leer('supabase/functions/webhook-whatsapp/index.ts');
   assert.ok(w.indexOf('atajoDeFotos(') < w.indexOf('await responder(ctx'), 'el atajo va antes del modelo');
   assert.match(w, /recortarHistorial\(todos, config\.ventana_historial\)/);
-  assert.match(w, /enviarBotones\(cliente, entrante\.waId, resultado\.texto, botones\)/);
+  assert.match(w, /buildWhatsAppPayload\(/);
+  assert.match(w, /enviarPayload\(cliente, armado\.payload\)/);
+  assert.match(w, /entrante\.botonId/);
   assert.match(w, /guardarEstadoIA\(/);
   assert.match(w, /etiquetas:/);
   assert.match(w, /ms: \{\s*previo: msPrevio/);

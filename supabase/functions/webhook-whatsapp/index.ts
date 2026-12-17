@@ -26,7 +26,7 @@ import {
   descargarMediaBytes,
   elModeloLoPuedeVer,
   firmaValida,
-  enviarBotones,
+  enviarPayload,
   enviarTexto,
   guardarWaba,
   mensajesEntrantes,
@@ -57,11 +57,12 @@ import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos } from "../_shared/atajo.ts";
+import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
-  botonesDeModelos,
   marcaDe,
   modelosOfrecidos,
   ofreceFotos,
+  opcionesDeModelos,
   parecidos,
   recortarHistorial,
   tallaDe,
@@ -274,7 +275,7 @@ async function atender(
   // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
   // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
   const estadoPrevio = (conversacion.estado_ia ?? {}) as Record<string, any>;
-  if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio)) return;
+  if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
   // estándares los acepta como verdaderos y no frena una respuesta correcta.
@@ -301,22 +302,32 @@ async function atender(
 
   const resultado = await responder(ctx, previos);
 
-  // Con dos o tres modelos y la pregunta «¿quieres ver la foto de alguno?», el mensaje lleva botones:
-  // el cliente pulsa en vez de escribir, y no hay ambigüedad sobre cuál quiere.
+  // La respuesta sale como botones, lista o botón «Pagar ahora» cuando conviene: el cliente toca en vez
+  // de escribir y no hay duda de cuál quiere. Es el código quien arma el payload (_compartido/payloadwa.js)
+  // a partir de los productos que de verdad devolvió el catálogo; el modelo solo escribe el texto.
   const vistosTurno = [...new Map((ctx.productosVistos ?? []).map((p: any) => [p.producto_id, p])).values()];
-  const ofrecidos = ctx.modo === "ecommerce" && !resultado.transferido && resultado.veredicto !== "frenado" &&
-      ofreceFotos(resultado.texto)
-    ? modelosOfrecidos(resultado.texto, vistosTurno)
-    : [];
-  const botones = config.usar_botones && resultado.texto.length <= 1000 ? botonesDeModelos(ofrecidos) : [];
+  const normal = ctx.modo === "ecommerce" && !resultado.transferido && resultado.veredicto !== "frenado";
+  const ofrecidos = normal && ofreceFotos(resultado.texto) ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  const linkPago = normal && ctx.linkPago && resultado.texto.includes(ctx.linkPago) ? ctx.linkPago : null;
+  const armado = buildWhatsAppPayload(
+    entrante.waId,
+    linkPago
+      ? {
+        // El link va en el botón; en el cuerpo queda el resto del mensaje.
+        mensaje: resultado.texto.split(linkPago).join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || "Aquí puedes pagar:",
+        url_cta: { texto: "Pagar ahora", url: linkPago },
+      }
+      : { mensaje: resultado.texto, opciones: opcionesDeModelos(ofrecidos, vistosTurno) },
+    config,
+  );
   const desdeEnvio = Date.now();
   let waMessageId: string | null = null;
-  if (botones.length) {
+  if (armado.tipo !== "texto") {
     try {
-      waMessageId = await enviarBotones(cliente, entrante.waId, resultado.texto, botones);
+      waMessageId = await enviarPayload(cliente, armado.payload);
     } catch (error) {
-      // Los botones son una mejora: si Meta los rechaza, el mensaje sale igual como texto.
-      await anotar("error", "webhook", "no se pudieron mandar los botones", { error: String(error) }, entrante.waId, cliente.tenantId);
+      // Lo interactivo es una mejora: si Meta lo rechaza, el mensaje sale igual como texto.
+      await anotar("error", "webhook", "no se pudo mandar el mensaje interactivo", { error: String(error), tipo: armado.tipo }, entrante.waId, cliente.tenantId);
       waMessageId = await enviarTexto(cliente, entrante.waId, resultado.texto);
     }
   } else {

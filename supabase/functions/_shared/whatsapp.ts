@@ -152,6 +152,9 @@ export type Entrante = {
   // _shared/cliente.ts), y hasta ahora se tiraba: con un solo número no hacía falta mirarlo.
   // Vacío cuando el aviso no lo trae, y entonces se atiende como Lima Retail, igual que siempre.
   phoneNumberId: string;
+  // El id del botón o de la fila de lista que tocó (el texto del mensaje es su título). Con él se
+  // sabe exactamente qué eligió, sin interpretar lo que escribió.
+  botonId?: string;
   // Si el cliente llegó tocando un anuncio de «Click to WhatsApp», Meta lo dice en el primer mensaje
   // (`referral`). Es lo único que permite saber qué anuncio trae ventas: se guarda y nada más.
   anuncio?: { adId: string; clid: string | null; titular: string | null };
@@ -308,7 +311,11 @@ export function mensajesEntrantes(payload: unknown): Entrante[] {
           }
           : undefined;
 
-        salida.push({ waId, nombre, texto, waMessageId, phoneNumberId, media, anuncio });
+        const botonId = m.type === "interactive"
+          ? String(m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || "").trim().slice(0, 256) || undefined
+          : undefined;
+
+        salida.push({ waId, nombre, texto, waMessageId, phoneNumberId, botonId, media, anuncio });
       }
     }
   }
@@ -607,20 +614,11 @@ export async function enviarPlantilla(
   return cuerpo?.messages?.[0]?.id ?? null;
 }
 
-// Mensaje con botones de respuesta rápida (máximo 3, título de hasta 20 caracteres). Solo se puede
-// mandar dentro de las 24 horas de la última respuesta del cliente, que es siempre el caso aquí:
-// se manda en respuesta a un mensaje suyo. Lo que el cliente pulsa llega como un mensaje de texto
-// con el título del botón (ver mensajesEntrantes), así que no hace falta otro camino de entrada.
-export async function enviarBotones(
-  cliente: Cliente,
-  waId: string,
-  cuerpo: string,
-  botones: { id: string; title: string }[],
-): Promise<string | null> {
-  const lista = botones.slice(0, 3).map((b) => ({
-    type: "reply",
-    reply: { id: b.id.slice(0, 256), title: b.title.slice(0, 20) },
-  }));
+// Manda un payload ya armado por buildWhatsAppPayload (_compartido/payloadwa.js): botones, lista,
+// CTA con URL o texto. Lo interactivo solo se puede mandar dentro de las 24 horas de la última
+// respuesta del cliente, que es siempre el caso aquí. Lo que el cliente pulsa llega como un mensaje
+// con su id (Entrante.botonId) y el título como texto.
+export async function enviarPayload(cliente: Cliente, payload: Record<string, unknown>): Promise<string | null> {
   const respuesta = await fetch(
     `https://graph.facebook.com/${GRAPH()}/${cliente.phoneNumberId}/messages`,
     {
@@ -629,18 +627,12 @@ export async function enviarBotones(
         authorization: `Bearer ${cliente.token}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: waId,
-        type: "interactive",
-        interactive: { type: "button", body: { text: cuerpo.slice(0, 1024) }, action: { buttons: lista } },
-      }),
+      body: JSON.stringify(payload),
     },
   );
   const salida = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) {
-    throw new Error(`WhatsApp rechazó los botones: ${salida?.error?.message || `HTTP ${respuesta.status}`}`);
+    throw new Error(`WhatsApp rechazó el mensaje interactivo: ${salida?.error?.message || `HTTP ${respuesta.status}`}`);
   }
   return salida?.messages?.[0]?.id ?? null;
 }

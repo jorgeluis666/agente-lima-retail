@@ -120,6 +120,8 @@ export type Contexto = {
   respuestasDadas?: number;
   // Este negocio cobra por link de Mercado Pago: solo entonces el agente ve crear_link_de_pago.
   cobroMP?: boolean;
+  // El link de pago creado en este turno (lo manda el webhook como botón «Pagar ahora»).
+  linkPago?: string;
   // Este mensaje no contesta a nadie: lo empieza el asistente porque la conversación se enfrió y
   // la ventana de WhatsApp se va a cerrar. Son las horas que lleva callado el cliente.
   seguimiento?: number;
