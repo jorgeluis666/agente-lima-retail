@@ -241,7 +241,9 @@ test('la pantalla usa las medidas del panel y no las suyas', () => {
   // tamaño del texto y el alto del botón salen de :root, iguales para los siete módulos.
   assert.doesNotMatch(css, /\.negocio-msg \{[^}]*font-size/);
   assert.doesNotMatch(css, /\.negocio-sugerencias \.boton \{[^}]*min-height/);
-  assert.doesNotMatch(css, /\.chat-caja textarea \{[^}]*font-size/);
+  // La caja de escribir sí lleva tamaño, pero de la variable y no a mano: es el único campo de esta
+  // pantalla, se usa desde el celular y por debajo de 16 px iOS hace zoom solo al tocarlo.
+  assert.match(css, /\.chat-caja textarea \{[^}]*font-size: var\(--campo-texto\)/);
   // El botón redondo de enviar sí conserva su medida: es un círculo, no un `.boton`.
   assert.match(css, /\.chat-redondo \{ width: 48px; height: 48px/);
 });

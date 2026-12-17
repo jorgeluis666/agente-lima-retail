@@ -563,7 +563,7 @@ a { color: var(--azul); }
 .admin-kpi-pie .malo { color: var(--rojo); }
 .admin-barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .admin-barra .lista-filtros { border: 0; padding: 0; flex: 1; }
-.admin-barra input[type="search"] { font: inherit; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 8px; min-width: 240px; background: #fff; }
+.admin-barra input[type="search"] { font: inherit; font-size: var(--campo-texto); padding: 7px 10px; border: 1px solid var(--borde); border-radius: 8px; min-width: 240px; background: #fff; }
 .admin-barra input:focus { outline: 0; border-color: var(--azul); }
 .admin-lista { display: flex; flex-direction: column; gap: 8px; }
 .admin-fila {
@@ -945,7 +945,7 @@ a { color: var(--azul); }
 .prod-pestana.activa { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
 .prod-lista-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .prod-lista-cab h2 { flex: 1 1 auto; margin: 0; }
-.prod-buscar { flex: 0 1 280px; min-height: 48px; font: inherit; padding: 8px 14px; border: 2px solid var(--borde); border-radius: 12px; background: #fff; }
+.prod-buscar { flex: 0 1 280px; min-height: 48px; font: inherit; font-size: var(--campo-texto); padding: 8px 14px; border: 2px solid var(--borde); border-radius: 12px; background: #fff; }
 .prod-confirma-nuevo { margin: 12px 0 0; }
 .prod-cola { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--borde); }
 .prod-cola-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -967,13 +967,13 @@ a { color: var(--azul); }
 .prod-campo-etiqueta { grid-column: 1 / -1; font-size: .8125rem; font-weight: 700; color: var(--suave, #64748b); }
 .prod-campo-valor { min-width: 0; overflow-wrap: anywhere; }
 .prod-campo-fila.editando { grid-template-columns: minmax(0, 1fr); padding: 6px 0 10px; }
-.prod-campo-fila.editando input, .prod-campo-fila.editando select { min-height: 48px; font: inherit; padding: 8px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; }
+.prod-campo-fila.editando input, .prod-campo-fila.editando select { min-height: 48px; font: inherit; font-size: var(--campo-texto); padding: 8px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; }
 .prod-fotos-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 6px 0 10px; padding: 10px; border: 2px dashed var(--borde); border-radius: 12px; }
 .prod-cola-fila p { margin: 3px 0 0; }
 .prod-cola-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .prod-campo { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
 .prod-campo.ancho { grid-column: 1 / -1; }
-.prod-campo input { min-height: 48px; font: inherit; font-weight: 400; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 10px; }
+.prod-campo input { min-height: 48px; font: inherit; font-size: var(--campo-texto); font-weight: 400; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 10px; }
 .prod-cola-form .prod-botones { grid-column: 1 / -1; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 /* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
@@ -1157,7 +1157,7 @@ a { color: var(--azul); }
 /* La caja para escribir, como en Claude: una sola pieza redondeada con el botón de enviar adentro. */
 .chat-caja { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 10px 16px; background: #fff; border: 1px solid var(--borde); border-radius: 26px; box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
 .chat-caja:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
-.chat-caja textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; font: inherit; line-height: 1.5; padding: 4px 0; min-height: 30px; max-height: 200px; color: var(--tinta); }
+.chat-caja textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--campo-texto); line-height: 1.5; padding: 4px 0; min-height: 30px; max-height: 200px; color: var(--tinta); }
 .chat-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .chat-ayuda { flex: 1; font-size: var(--texto-pequeno); color: var(--suave); }
 .chat-redondo { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--borde); background: #fff; color: var(--tinta); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -1235,7 +1235,7 @@ a { color: var(--azul); }
 .prod-papelera { display: grid; place-items: center; padding: 0 !important; color: #475569; }
 .prod-pastilla > .prod-editor, .prod-pastilla > .prod-fotos-panel, .prod-pastilla > .prod-confirma { grid-column: 1 / -1; }
 .prod-editor { display: grid; gap: 6px; padding: 8px 10px 10px; background: #f8fbff; border: 1px solid #bfdbfe; border-radius: 12px; }
-.prod-editor input, .prod-editor select { min-height: 44px; font: inherit; padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
+.prod-editor input, .prod-editor select { min-height: 44px; font: inherit; font-size: var(--campo-texto); padding: 6px 12px; border: 2px solid #2563eb; border-radius: 10px; width: 100%; box-sizing: border-box; }
 .prod-editor .prod-botones { display: flex; gap: 8px; }
 .prod-adjunta-acc { display: flex; gap: 4px; margin-top: 4px; }
 

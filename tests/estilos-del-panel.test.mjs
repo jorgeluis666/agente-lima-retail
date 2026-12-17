@@ -26,6 +26,15 @@ test("ningún campo donde se escribe baja de 16 px", () => {
     .filter(([, px]) => px !== undefined && Number(px) < 16);
   assert.deepEqual(campos, [], "campos por debajo de 16 px, van a hacer zoom en iPhone:\n" +
     campos.map(([s, px]) => "  " + s + " → " + px + "px").join("\n"));
+
+  // Y los que no dicen nada: con `font: inherit` y sin tamaño, el campo se queda con el del padre.
+  // Así se me escaparon los dos chats y el buscador, que heredaban 15 px y zumbaban igual.
+  const callados = [...css.matchAll(/([^{}]*(?:input|textarea|select)[^{}]*)\{([^}]*)\}/g)]
+    .filter(([, sel]) => !sel.includes("gate-"))
+    .filter(([, , cuerpo]) => /font(-family)?:/.test(cuerpo) && !/font-size:/.test(cuerpo))
+    .map(([, sel]) => sel.replace(/\s+/g, " ").trim());
+  assert.deepEqual(callados, [], "estos campos heredan el tamaño del padre; dilo con var(--campo-texto):\n  " +
+    callados.join("\n  "));
 });
 
 test("título, subtítulo, botón y ancho se reparten desde esas medidas", () => {
