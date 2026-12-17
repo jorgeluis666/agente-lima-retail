@@ -120,3 +120,10 @@ test('Mejora tu Agente: pasos de velocidad y diagnóstico, controles guardados y
   assert.match(sql, /m\.user_id = auth\.uid\(\) and m\.tenant_id = p_tenant/);
   assert.ok(!/texto|contenido/.test(sql.split('jsonb_build_object')[1].split(') as f')[0]), 'no devuelve mensajes');
 });
+
+test('reglas duras: el envío, el abono y el «gratis» que el dueño escribió en el producto no frenan el cierre', () => {
+  const a = leer('supabase/functions/_shared/asistente.ts');
+  assert.match(a, /p\.condiciones_entrega, p\.descripcion, p\.datos_registrados/);
+  assert.match(a, /for \(const n of datosDeProductos\.match\(\/\\d\[\\d\.,\]\*\/g\) \?\? \[\]\) permitidos\.add\(enteroDe\(n\)\)/);
+  assert.match(a, /const gratisEnDatos = \/gratis\/\.test\(base \+ " " \+ datosDeProductos\)/);
+});
