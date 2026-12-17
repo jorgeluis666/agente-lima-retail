@@ -53,10 +53,10 @@ test('link de pago: solo https sin espacios; lo demás no se guarda', () => {
   assert.match(textoCobro({ link: 'https://mpago.la/abc' }), /- Link de pago: https:\/\/mpago\.la\/abc/);
 });
 
-test('agente de productos: flujo de venta, estándares del negocio y fotos sin precio', () => {
+test('agente de productos: flujo de venta, estándares del negocio y fotos solo si las pide', () => {
   const ts = readFileSync(new URL('../supabase/functions/_shared/asistente.ts', import.meta.url), 'utf8');
   const prompt = ts.slice(ts.indexOf('function promptComercio'), ts.indexOf('function bloqueCobro'));
-  for (const frase of ['nunca contestes solo «no encuentro»', 'aproximada=true', 'Muestra primero, precio después', 'nunca con un',
+  for (const frase of ['nunca contestes solo «no encuentro»', 'aproximada=true', 'Primero conversa, luego muestra', 'nunca con un', 'Nunca mandes fotos que no pidió', 'ver la imagen de alguno', 'conversacional, inteligente y educada',
     'Sin stock o sin su talla', 'solo si en el catálogo existe', 'UN solo llamado a la acción']) {
     assert.ok(prompt.includes(frase), frase);
   }
@@ -68,7 +68,7 @@ test('agente de productos: flujo de venta, estándares del negocio y fotos sin p
   const com = readFileSync(new URL('../supabase/functions/_shared/comercio.ts', import.meta.url), 'utf8');
   assert.match(com, /buscarDetallado\(catalogo, consulta/);
   assert.match(com, /aproximada: true/);
-  assert.match(com, /sin precio/);
+  assert.match(com, /pregunta cuál le gusta o si quiere ver otra/);
 });
 
 test('plantilla Calzado y color con nombre en el asistente de carga', () => {
