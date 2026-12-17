@@ -1078,7 +1078,7 @@
   // «Cómo cobras»: se ve solo en negocios que venden productos y solo si la base ya tiene la columna
   // (250-cobro.sql). Sin ella el paso se esconde y NO se manda al guardar: escribir una columna que no
   // existe rompería el guardado de toda la configuración.
-  const CAMPOS_COBRO_PANTALLA = {yape: "cfgCobroYape", plin: "cfgCobroPlin", banco: "cfgCobroBanco", abono: "cfgCobroAbono", otros: "cfgCobroOtros"};
+  const CAMPOS_COBRO_PANTALLA = {yape: "cfgCobroYape", plin: "cfgCobroPlin", banco: "cfgCobroBanco", abono: "cfgCobroAbono", link: "cfgCobroLink", otros: "cfgCobroOtros"};
   const cobroDisponible = () => !!configFila && Object.hasOwn(configFila, "datos_cobro");
 
   function ponerCobro(datos) {
@@ -1091,6 +1091,10 @@
     for (const [clave, id] of Object.entries(CAMPOS_COBRO_PANTALLA)) {
       const v = $(id).value.replace(/\s+/g, " ").trim();
       if (v) salida[clave] = v;
+    }
+    // Un link de pago que no empieza con https no es un link: se avisa en vez de guardarlo en silencio.
+    if (salida.link && !/^https:\/\/\S+$/i.test(salida.link)) {
+      throw new Error("El link de pago tiene que empezar con https:// y no llevar espacios. Pégalo completo o déjalo vacío.");
     }
     return salida;
   }

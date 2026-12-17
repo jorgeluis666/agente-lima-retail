@@ -9,17 +9,25 @@ export const CAMPOS_COBRO = {
   plin: {etiqueta: "Plin", max: 120},
   banco: {etiqueta: "Cuenta bancaria", max: 240},
   abono: {etiqueta: "Abono para separar el pedido", max: 200},
+  link: {etiqueta: "Link de pago", max: 300, url: true},
   otros: {etiqueta: "Otras indicaciones", max: 300},
 };
 
 const limpio = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Un link de pago solo vale si es una dirección https sin espacios: lo demás no es un link y el agente no lo da. */
+const esLink = (v) => /^https:\/\/[^\s]+$/i.test(v);
+const valor = (v, def) => {
+  const t = limpio(v, def.max);
+  return def.url && t && !esLink(t) ? "" : t;
+};
 
 /** Deja solo los campos conocidos, como texto corto. Lo vacío no se guarda. */
 export function limpiarCobro(entrada) {
   const crudo = entrada && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
   const salida = {};
   for (const [clave, def] of Object.entries(CAMPOS_COBRO)) {
-    const v = limpio(crudo[clave], def.max);
+    const v = valor(crudo[clave], def);
     if (v) salida[clave] = v;
   }
   return salida;
@@ -31,7 +39,7 @@ export function mezclarCobro(actual, nuevo) {
   const n = nuevo && typeof nuevo === "object" ? nuevo : {};
   for (const [clave, def] of Object.entries(CAMPOS_COBRO)) {
     if (!(clave in n)) continue;
-    const v = limpio(n[clave], def.max);
+    const v = valor(n[clave], def);
     if (v) base[clave] = v; else delete base[clave];
   }
   return base;

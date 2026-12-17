@@ -20,18 +20,75 @@ export function palabrasDe(consulta) {
   return [...new Set(normalizar(consulta).split(" ").filter((p) => p.length >= 2 && !VACIAS.has(p)))];
 }
 
-/** Cuántas palabras de la consulta aparecen en el producto (el nombre pesa el triple). */
-export function puntuar(producto, palabras) {
+/**
+ * Cómo se suelen escribir mal las marcas de calzado y ropa, y como las dice la gente por teléfono. Lo que tiene más de dos
+ * letras de diferencia no lo alcanza la distancia de edición («naik» está a 2 de «nike»); esto lo cubre. Cada clave es una
+ * palabra suelta ya normalizada.
+ */
+export const ALIAS_MARCAS = {
+  naik: "nike", naiki: "nike", naique: "nike", nayk: "nike", naikis: "nike",
+  adida: "adidas", adidaz: "adidas", adiddas: "adidas", adias: "adidas", adidass: "adidas",
+  hoja: "hoka", hooka: "hoka", joka: "hoka", jocka: "hoka", hoca: "hoka",
+  pumma: "puma", conberse: "converse", converce: "converse", converss: "converse",
+  asix: "asics", asic: "asics", rebok: "reebok", ribok: "reebok", skecher: "skechers", esquechers: "skechers",
+  bans: "vans", balans: "balance", niu: "new", sauconi: "saucony", sokoni: "saucony", brooks: "brooks", bruks: "brooks",
+};
+
+/** Distancia de edición con intercambio de letras vecinas: «naik» y «nike» están a 1, «hoja» y «hoka» a 1. */
+export function distancia(a, b) {
+  if (a === b) return 0;
+  const m = a.length, n = b.length;
+  if (!m || !n) return Math.max(m, n);
+  const d = Array.from({length: m + 1}, (_, i) => [i, ...new Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + costo);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[m][n];
+}
+
+/** Cuántas letras de diferencia se perdonan: nada en palabras cortas (evita «on» ≈ «un»), una hasta siete letras, dos desde ocho. */
+export function tolerancia(palabra) {
+  const n = palabra.length;
+  return n <= 3 ? 0 : n <= 7 ? 1 : 2;
+}
+
+/** ¿Alguna palabra del texto se parece a esta, con errores de tipeo? Solo palabras de 4 letras o más. */
+function seParece(palabra, texto) {
+  if (palabra.length < 4) return false;
+  const tol = tolerancia(palabra);
+  return texto.split(" ").some((w) => w.length >= 4 && Math.abs(w.length - palabra.length) <= tol && distancia(palabra, w) <= tol);
+}
+
+/**
+ * Qué tanto encaja un producto: puntos y si algún acierto fue exacto. El nombre pesa el triple; un acierto con
+ * errores de tipeo («hooka» por «hoka») vale menos que uno exacto y se marca para que el agente lo confirme.
+ */
+export function puntuarDetalle(producto, palabras) {
   const nombre = normalizar(producto.nombre);
   const resto = normalizar(
     `${producto.descripcion_comercial ?? ""} ${Object.values(producto.atributos ?? {}).join(" ")}`,
   );
-  let puntos = 0;
+  let puntos = 0, exactos = 0;
   for (const p of palabras) {
-    if (nombre.includes(p)) puntos += 3;
-    else if (resto.includes(p)) puntos += 1;
+    const alias = ALIAS_MARCAS[p];
+    if (nombre.includes(p)) { puntos += 3; exactos++; }
+    else if (resto.includes(p)) { puntos += 1; exactos++; }
+    else if (alias && nombre.includes(alias)) puntos += 2;
+    else if (alias && resto.includes(alias)) puntos += 1;
+    else if (seParece(p, nombre)) puntos += 2;
+    else if (seParece(p, resto)) puntos += 1;
   }
-  return puntos;
+  return {puntos, exactos};
+}
+
+/** Cuántas palabras de la consulta aparecen en el producto (el nombre pesa el triple). */
+export function puntuar(producto, palabras) {
+  return puntuarDetalle(producto, palabras).puntos;
 }
 
 /**
@@ -40,14 +97,19 @@ export function puntuar(producto, palabras) {
  * Una consulta sin palabras útiles no devuelve nada: mejor preguntar que soltar el catálogo entero.
  */
 export function buscar(productos, consulta, limite = 5) {
+  return buscarDetallado(productos, consulta, limite).productos;
+}
+
+/** Igual que `buscar`, y dice si TODO lo hallado fue por parecido («hooka» → Hoka) y no por una palabra exacta. */
+export function buscarDetallado(productos, consulta, limite = 5) {
   const palabras = palabrasDe(consulta);
-  if (!palabras.length) return [];
-  return productos
-    .map((p) => ({p, puntos: puntuar(p, palabras)}))
+  if (!palabras.length) return {productos: [], aproximada: false};
+  const puntuados = productos
+    .map((p) => ({p, ...puntuarDetalle(p, palabras)}))
     .filter((x) => x.puntos > 0)
     .sort((a, b) => b.puntos - a.puntos || Number(b.p.activo) - Number(a.p.activo) || a.p.nombre.localeCompare(b.p.nombre))
-    .slice(0, Math.min(Math.max(limite, 1), 10))
-    .map((x) => x.p);
+    .slice(0, Math.min(Math.max(limite, 1), 10));
+  return {productos: puntuados.map((x) => x.p), aproximada: puntuados.length > 0 && puntuados.every((x) => x.exactos === 0)};
 }
 
 /** Precio con el que se vende hoy: la oferta si existe y es menor. */
@@ -104,8 +166,8 @@ export function claveEvento(waMessageId, productoId, tipo) {
 }
 
 /** El pie de la foto: nombre y precio vigente. */
-export function pieDeFoto(p) {
-  return `${p.nombre} · ${soles(precioVigente(p))}`.slice(0, 300);
+export function pieDeFoto(p, conPrecio = false) {
+  return (conPrecio ? `${p.nombre} · ${soles(precioVigente(p))}` : String(p.nombre)).slice(0, 300);
 }
 
 /** ¿El texto dice que ya mandó una foto? Para no afirmarlo si no salió. */

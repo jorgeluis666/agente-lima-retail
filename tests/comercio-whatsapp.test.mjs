@@ -55,7 +55,8 @@ test('el modelo ve el precio vigente con la oferta explicada, y nunca rutas ni i
   assert.deepEqual(v.datos_registrados, {tallas: 'M, L'});
   assert.equal(JSON.stringify(v).includes('t/a.jpg'), false);
   assert.equal(precioVigente(catalogo[1]), 20);
-  assert.equal(pieDeFoto(catalogo[0]), 'Polo de algodón azul · S/ 39.00');
+  assert.equal(pieDeFoto(catalogo[0]), 'Polo de algodón azul');
+  assert.equal(pieDeFoto(catalogo[0], true), 'Polo de algodón azul · S/ 39.00');
 });
 
 test('los precios verdaderos del catálogo (regular y de oferta) los acepta el filtro', () => {
