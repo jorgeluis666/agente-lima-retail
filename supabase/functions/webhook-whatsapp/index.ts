@@ -26,6 +26,7 @@ import {
   descargarMediaBytes,
   elModeloLoPuedeVer,
   firmaValida,
+  enviarBotones,
   enviarTexto,
   guardarWaba,
   mensajesEntrantes,
@@ -41,6 +42,7 @@ import {
   type Adjunto,
   anotarRevision,
   guardarMensajeCliente,
+  guardarEstadoIA,
   guardarMensajePropio,
   historial,
   leerConfig,
@@ -54,6 +56,17 @@ import {
 import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
+import { atajoDeFotos } from "../_shared/atajo.ts";
+import {
+  botonesDeModelos,
+  marcaDe,
+  modelosOfrecidos,
+  ofreceFotos,
+  parecidos,
+  recortarHistorial,
+  tallaDe,
+  vigente,
+} from "../_compartido/estadoconv.js";
 import { atenderAdministrativo, esNumeroAdmin } from "../_shared/admin-wa.ts";
 
 // Lo que se responde a lo que no se puede leer. Dice qué llegó, para que no parezca que el
@@ -258,21 +271,72 @@ async function atender(
     modo: await leerModo(cliente),
   };
 
+  // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
+  // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
+  const estadoPrevio = (conversacion.estado_ia ?? {}) as Record<string, any>;
+  if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio)) return;
+
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
   // estándares los acepta como verdaderos y no frena una respuesta correcta.
-  if (ctx.modo === "ecommerce") await precargarComercio(ctx);
+  if (ctx.modo === "ecommerce") {
+    await precargarComercio(ctx);
+    // Lo que se encontró en el turno anterior no se vuelve a buscar para seguir la misma charla: el
+    // modelo y el revisor lo reciben como ya visto.
+    if (vigente(estadoPrevio) && Array.isArray(estadoPrevio.vistos)) {
+      ctx.productosVistos = [...estadoPrevio.vistos];
+      ctx.estadoIA = estadoPrevio;
+    }
+  }
 
-  const previos = await historial(cliente, entrante.waId, 20);
+  const todos = await historial(cliente, entrante.waId, 20);
+  const msPrevio = Date.now() - inicio;
+  // El modelo ve solo los últimos mensajes (4 a 12, por defecto 6): menos texto que leer y menos que
+  // pagar. Lo que importa del resto va en el estado de la conversación.
+  const previos = ctx.modo === "ecommerce" ? recortarHistorial(todos, config.ventana_historial) : todos;
   // Cuántas veces ha contestado ya el asistente aquí. Se cuenta sobre los últimos 20 mensajes y
   // no sobre la conversación entera: con un tope de tres o cuatro, que es para lo que sirve, los
   // veinte últimos lo cubren de sobra, y en una conversación más larga la cuenta se queda corta
   // por arriba —sigue por encima del tope—, que es el lado seguro.
-  ctx.respuestasDadas = previos.filter((m) => m.rol === "asistente").length;
+  ctx.respuestasDadas = todos.filter((m) => m.rol === "asistente").length;
 
   const resultado = await responder(ctx, previos);
 
-  const waMessageId = await enviarTexto(cliente, entrante.waId, resultado.texto);
+  // Con dos o tres modelos y la pregunta «¿quieres ver la foto de alguno?», el mensaje lleva botones:
+  // el cliente pulsa en vez de escribir, y no hay ambigüedad sobre cuál quiere.
+  const vistosTurno = [...new Map((ctx.productosVistos ?? []).map((p: any) => [p.producto_id, p])).values()];
+  const ofrecidos = ctx.modo === "ecommerce" && !resultado.transferido && resultado.veredicto !== "frenado" &&
+      ofreceFotos(resultado.texto)
+    ? modelosOfrecidos(resultado.texto, vistosTurno)
+    : [];
+  const botones = config.usar_botones && resultado.texto.length <= 1000 ? botonesDeModelos(ofrecidos) : [];
+  const desdeEnvio = Date.now();
+  let waMessageId: string | null = null;
+  if (botones.length) {
+    try {
+      waMessageId = await enviarBotones(cliente, entrante.waId, resultado.texto, botones);
+    } catch (error) {
+      // Los botones son una mejora: si Meta los rechaza, el mensaje sale igual como texto.
+      await anotar("error", "webhook", "no se pudieron mandar los botones", { error: String(error) }, entrante.waId, cliente.tenantId);
+      waMessageId = await enviarTexto(cliente, entrante.waId, resultado.texto);
+    }
+  } else {
+    waMessageId = await enviarTexto(cliente, entrante.waId, resultado.texto);
+  }
+  const msEnvio = Date.now() - desdeEnvio;
   await guardarMensajePropio(cliente, entrante.waId, resultado.texto, "asistente", waMessageId);
+
+  // El estado para el siguiente turno: qué se ofreció, qué modelos se mostraron, talla y marca.
+  if (ctx.modo === "ecommerce") {
+    const vistos = (vistosTurno.length ? vistosTurno : estadoPrevio.vistos ?? []).slice(0, 5);
+    await guardarEstadoIA(cliente, entrante.waId, {
+      fase: ofrecidos.length ? "esperando_foto" : ctx.fotosEnviadas ? "eligiendo" : null,
+      modelos: ofrecidos.length ? ofrecidos : estadoPrevio.modelos ?? [],
+      vistos,
+      talla: tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ?? estadoPrevio.talla ?? null,
+      marca: marcaDe(vistos) ?? estadoPrevio.marca ?? null,
+      at: new Date().toISOString(),
+    });
+  }
   await anotarRevision(
     cliente,
     entrante.waId,
@@ -306,6 +370,21 @@ async function atender(
     intentos: resultado.intentos,
     cita: resultado.citaCreada?.etiqueta ?? null,
     ...(observaciones.length ? { observaciones } : {}),
+    // Dónde se fue el tiempo, en milisegundos: lo previo (lecturas y descargas), el modelo, las
+    // herramientas (catálogo y envío de fotos), el revisor y el envío. Con esto se ve el cuello de botella.
+    ms: {
+      previo: msPrevio,
+      modelo: ctx.ms?.modelo ?? 0,
+      herramientas: ctx.ms?.herramientas ?? 0,
+      revisor: ctx.ms?.revisor ?? 0,
+      envio: msEnvio,
+      total: Date.now() - inicio,
+    },
+    // Marcas para el filtro del panel: respuesta lenta (más de 8 s) y repetición del mensaje anterior.
+    etiquetas: [
+      ...(Date.now() - inicio > 8000 ? ["lenta"] : []),
+      ...(parecidos(resultado.texto, [...todos].reverse().find((m) => m.rol === "asistente" && !m.texto.startsWith("(foto)"))?.texto ?? "") ? ["repeticion"] : []),
+    ],
     // Salió con el revisor todavía objetando: la conversación ya quedó marcada para que alguien
     // la mire, y aquí queda dicho para poder contarlas.
     ...(resultado.reparos ? { reparos: true } : {}),

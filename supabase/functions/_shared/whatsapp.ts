@@ -607,6 +607,44 @@ export async function enviarPlantilla(
   return cuerpo?.messages?.[0]?.id ?? null;
 }
 
+// Mensaje con botones de respuesta rápida (máximo 3, título de hasta 20 caracteres). Solo se puede
+// mandar dentro de las 24 horas de la última respuesta del cliente, que es siempre el caso aquí:
+// se manda en respuesta a un mensaje suyo. Lo que el cliente pulsa llega como un mensaje de texto
+// con el título del botón (ver mensajesEntrantes), así que no hace falta otro camino de entrada.
+export async function enviarBotones(
+  cliente: Cliente,
+  waId: string,
+  cuerpo: string,
+  botones: { id: string; title: string }[],
+): Promise<string | null> {
+  const lista = botones.slice(0, 3).map((b) => ({
+    type: "reply",
+    reply: { id: b.id.slice(0, 256), title: b.title.slice(0, 20) },
+  }));
+  const respuesta = await fetch(
+    `https://graph.facebook.com/${GRAPH()}/${cliente.phoneNumberId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${cliente.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: waId,
+        type: "interactive",
+        interactive: { type: "button", body: { text: cuerpo.slice(0, 1024) }, action: { buttons: lista } },
+      }),
+    },
+  );
+  const salida = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) {
+    throw new Error(`WhatsApp rechazó los botones: ${salida?.error?.message || `HTTP ${respuesta.status}`}`);
+  }
+  return salida?.messages?.[0]?.id ?? null;
+}
+
 export async function enviarTexto(cliente: Cliente, waId: string, texto: string): Promise<string | null> {
   const respuesta = await fetch(
     `https://graph.facebook.com/${GRAPH()}/${cliente.phoneNumberId}/messages`,

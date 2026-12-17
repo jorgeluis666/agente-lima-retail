@@ -23,6 +23,7 @@ import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 import { buscarProductos, enviarFotoProducto, registrarInteres } from "./comercio.ts";
+import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
@@ -147,6 +148,14 @@ export type Contexto = {
   semaforo?: Semaforo | null;
   // Modalidad del negocio en ESTE mensaje. Sin valor se trata como «servicios».
   modo?: "servicios" | "ecommerce";
+  // Lo que se ofreció y mostró en el turno anterior (ver _compartido/estadoconv.js). Va al modelo
+  // como un bloque aparte, fuera de lo que se cachea.
+  estadoIA?: Record<string, any>;
+  // El contexto de «Agentes IA», leído una vez por mensaje y no en cada vuelta del modelo.
+  contextoWa?: string;
+  // Cuánto tardó cada parte de este mensaje, en milisegundos: lo que se anota en la bitácora para
+  // ver dónde se va el tiempo (modelo, herramientas con base de datos, revisor).
+  ms?: { modelo: number; herramientas: number; revisor: number };
   // Solo en negocios que venden (ver comercio.ts): los precios reales del catálogo y los que se
   // dijeron en este turno, cuántas fotos salieron y qué vio el modelo de cada producto.
   catalogoPrecios?: Set<string>;
@@ -462,6 +471,14 @@ Cómo vendes (en orden, sin saltarte pasos ni soltar todo de golpe):
    (medias, kit de limpieza, protector), ofrécelo una vez, sin presionar. Si no existe en el catálogo, no lo menciones.
 7. Suena como una persona atenta: conversacional, inteligente y educada, de tú. Cada mensaje es corto, natural, de
    chat, y termina con UN solo llamado a la acción (normalmente una pregunta).
+
+Reglas para no dar vueltas (obligatorias):
+- Anti-repetición: nunca vuelvas a listar en texto productos que ya mostraste en tu mensaje inmediatamente anterior. Si el
+  bloque «Estado de la conversación» trae modelos_mostrados, esos ya se listaron.
+- Confirmaciones cortas: si ofreciste enviar fotos de uno o más productos y el cliente responde «sí» (o equivalente),
+  ejecuta enseguida enviar_foto con los modelos que mostraste. No vuelvas a preguntar cuál quiere ver en texto; si son
+  varios, manda las fotos de todos (hasta 3).
+- Respuestas breves: mantén cada respuesta concisa y orientada a avanzar al siguiente paso de la venta.
 
 ${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}${ctx.estandares.saludo ? `# Cómo abres una conversación nueva
 Si es el primer mensaje que te escriben, abre así —con tus palabras, no copiado letra por letra—:
@@ -1252,17 +1269,33 @@ function texto(respuesta: Anthropic.Message): string {
 // pueden no estar en los tipos de la versión del SDK que resuelva Deno, y un desajuste de tipos
 // no debe tumbar el despliegue del webhook.
 async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
+  // El contexto de «Agentes IA» se lee una vez por mensaje: antes se leía en cada vuelta de las
+  // herramientas, y cada lectura es una consulta a la base de datos con el cliente esperando.
+  ctx.contextoWa ??= await contextoDe("whatsapp");
+  // Dos bloques: lo estable (reglas, catálogo del negocio, estándares) lleva marca de caché, así que
+  // las vueltas de herramientas y los mensajes siguientes lo leen a una décima parte del precio y
+  // más rápido; lo que cambia en cada turno (el estado) va después, sin caché.
+  const bloques: Record<string, unknown>[] = [
+    { type: "text", text: promptSistema(ctx) + ctx.contextoWa, cache_control: { type: "ephemeral" } },
+  ];
+  const estadoTxt = resumenDeEstado(ctx.estadoIA);
+  if (estadoTxt) {
+    bloques.push({
+      type: "text",
+      text: "# Estado de la conversación (lo que ya mostraste y la talla; no lo vuelvas a listar)\n" + estadoTxt,
+    });
+  }
+  const desde = Date.now();
   const respuesta = (await ia().messages.create({
     model: ctx.config.modelo_conversacion!,
     max_tokens: 2048,
-    // El conocimiento del negocio ya viene en ctx; esto es lo que se le carga aparte desde el
-    // módulo «Agentes IA», que vale para cualquier agente y no solo para el de WhatsApp.
-    system: promptSistema(ctx) + (await contextoDe("whatsapp")),
+    system: bloques,
     messages: mensajes,
     tools: herramientas(ctx),
     thinking: { type: "adaptive" },
     output_config: { effort: "low" },
   } as any)) as Anthropic.Message;
+  (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).modelo += Date.now() - desde;
 
   // Cada vuelta del bucle de herramientas es una llamada que se paga, así que cada una deja su
   // fila. Aquí no hay usuario de la agencia: del otro lado escribe un prospecto, y el registro lo
@@ -1356,14 +1389,17 @@ export async function redactar(
     );
     const resultados: Anthropic.ToolResultBlockParam[] = [];
     for (const uso of usos) {
+      const desdeHerramienta = Date.now();
       try {
         const salida = await ejecutar(ctx, uso.name, (uso.input ?? {}) as Record<string, any>);
+        (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).herramientas += Date.now() - desdeHerramienta;
         resultados.push({
           type: "tool_result",
           tool_use_id: uso.id,
           content: JSON.stringify(salida),
         });
       } catch (error) {
+        (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).herramientas += Date.now() - desdeHerramienta;
         await anotarDe(ctx)("error", "claude", `herramienta ${uso.name} falló`, { error: String(error) });
         resultados.push({
           type: "tool_result",
@@ -1764,13 +1800,30 @@ export type Resultado = {
   reparos?: boolean;
 };
 
+async function revisarMidiendo(ctx: Contexto, borrador: string, previos: Mensaje[]): Promise<string[]> {
+  const desde = Date.now();
+  try {
+    return await revisar(borrador, ctx, previos);
+  } finally {
+    (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).revisor += Date.now() - desde;
+  }
+}
+
 export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resultado> {
   const primero = await redactar(ctx, previos);
   // La transferencia no pasa por el filtro: la frase es de la agencia, no del modelo.
   if (ctx.transferido) {
     return { texto: fraseTraspaso(ctx), borrador: primero, veredicto: "aprobado", observaciones: [], intentos: 1, citaCreada: ctx.citaCreada, transferido: true };
   }
-  const observaciones = [...reglasDuras(primero, ctx), ...(primero ? await revisar(primero, ctx, previos) : [])];
+  // El revisor es una segunda llamada al modelo, y en una tienda la mayoría de los mensajes son
+  // conversación («¿qué talla usas?», «¿te mando la foto?») sin una cifra ni una promesa que
+  // comprobar. Esos salen directos; las reglas duras de arriba siguen mirándolos todos. Lo que
+  // menciona precio, stock, envío, pago o una confirmación sí pasa por el revisor.
+  const hayQueRevisar = !esComercio(ctx) || revisionNecesaria(primero);
+  const observaciones = [
+    ...reglasDuras(primero, ctx),
+    ...(primero && hayQueRevisar ? await revisarMidiendo(ctx, primero, previos) : []),
+  ];
 
   if (primero && !observaciones.length) {
     return {
@@ -1789,7 +1842,7 @@ export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resu
     return { texto: fraseTraspaso(ctx), borrador: primero, veredicto: "corregido", observaciones, intentos: 2, citaCreada: ctx.citaCreada, transferido: true };
   }
   const duras = reglasDuras(segundo, ctx);
-  const delRevisor = segundo ? await revisar(segundo, ctx, previos) : [];
+  const delRevisor = segundo ? await revisarMidiendo(ctx, segundo, previos) : [];
   const restantes = [...duras, ...delRevisor];
 
   if (segundo && !restantes.length) {
