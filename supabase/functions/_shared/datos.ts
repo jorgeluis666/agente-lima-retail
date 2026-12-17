@@ -51,6 +51,10 @@ export type Config = {
   catalogo_limite: number;
   // Botones interactivos de WhatsApp cuando se ofrecen 2 o 3 modelos.
   usar_botones: boolean;
+  // Desde cuántas opciones se pasa de botones (máximo 3) a una lista desplegable.
+  umbral_lista: number;
+  // Con exactamente dos modelos, añade el botón «Ver ambos».
+  boton_ver_ambos: boolean;
   // Cuántos mensajes recientes ve el modelo (4 a 12). Menos historial = respuestas más rápidas.
   ventana_historial: number;
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
@@ -181,6 +185,8 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
     catalogo_limite: Math.min(10, Math.max(1, Number(fila.catalogo_limite ?? 5))),
     usar_botones: fila.usar_botones !== false,
+    umbral_lista: Math.min(10, Math.max(2, Math.trunc(Number(fila.umbral_lista ?? 4)) || 4)),
+    boton_ver_ambos: fila.boton_ver_ambos !== false,
     ventana_historial: Math.min(12, Math.max(4, Math.trunc(Number(fila.ventana_historial ?? 6)) || 6)),
     accion_si_foto: fila.accion_si_foto === "botones" || fila.accion_si_foto === "preguntar" ? fila.accion_si_foto : "fotos",
     datos_cobro: limpiarCobro(fila.datos_cobro) as Record<string, string>,

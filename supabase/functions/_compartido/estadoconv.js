@@ -94,13 +94,14 @@ export function tituloBoton(nombre) {
   return (corte > 6 ? t.slice(0, corte) : t).trim();
 }
 
-/** Los botones de la oferta: uno por modelo y «Ver ambos» si son dos. Con 1 o más de 3 modelos, ninguno. */
-export function botonesDeModelos(modelos) {
-  const n = (modelos || []).length;
-  if (n < 2 || n > 3) return [];
-  const botones = modelos.map((m, i) => ({ id: `foto:${i}`, title: tituloBoton(m.nombre) }));
-  if (n === 2) botones.push({ id: "foto:todos", title: "Ver ambos" });
-  return botones;
+/** Las opciones de la oferta para el adaptador de WhatsApp: una por modelo, con el precio como descripción. */
+export function opcionesDeModelos(modelos, vistos = []) {
+  const precio = new Map((vistos || []).map((p) => [p.producto_id, p.precio_vigente]));
+  return (modelos || []).map((m) => ({
+    id: `foto_${m.id}`,
+    titulo: tituloBoton(m.nombre),
+    descripcion: precio.get(m.id) ? String(precio.get(m.id)) : "",
+  }));
 }
 
 /** La talla que dijo el cliente, la más reciente: «talla 38», «EU 38», o un «38» suelto en un mensaje corto. */
