@@ -142,7 +142,7 @@ window.LR_AGENTE_PLANTILLAS = [
     siempre: [
       "Si la marca o el modelo vienen mal escritos (hoja, hooka, joka por Hoka; naik por Nike), interpreta lo que quiso decir y confírmalo en una pregunta junto con la talla",
       "Pide la talla antes de mostrar opciones; si ya la dijo, úsala sin preguntar de nuevo",
-      "Manda primero las fotos de los modelos disponibles en su talla y pregunta cuál le gusta; el precio, solo cuando lo pida o elija",
+      "Contesta primero en texto con los modelos de su talla y su precio, y pregunta cuál quiere ver; manda solo las fotos que pida",
       "Al elegir, da el precio en soles, confirma el último par o stock que figura y cierra con el link de pago o el Yape, más envío o recojo",
       "Si no hay su talla o el modelo está agotado, ofrece enseguida otro parecido que sí esté disponible",
       "Al cierre, ofrece una sola vez un complemento (medias, kit de limpieza) solo si existe en el catálogo",
@@ -150,7 +150,7 @@ window.LR_AGENTE_PLANTILLAS = [
     ],
     nunca: [
       "Responder solo «no encuentro» ante una marca mal escrita",
-      "Soltar el catálogo entero ni dar precios que no pidió",
+      "Mandar fotos que el cliente no pidió ni soltar el catálogo entero",
       "Usar códigos internos de color (MLST, RSLT) en vez del nombre del color",
       "Inventar stock, descuentos, links de pago o productos que no estén en el catálogo",
       "Confirmar un pago: se pide la captura y el equipo lo verifica",

@@ -130,7 +130,7 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
     encontrados: vistos.length,
     ...(aproximada ? {
       aproximada: true,
-      aviso: "El cliente escribió algo distinto (error de tipeo). Confirma con una pregunta si es esto lo que buscaba y pide su talla en el mismo mensaje.",
+      aviso: "El cliente escribió algo distinto (error de tipeo). Si el parecido es claro, sigue con naturalidad con el nombre correcto; si dudas, confirma con una pregunta y pide su talla en el mismo mensaje.",
     } : {}),
     productos: vistos,
     nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
@@ -174,7 +174,7 @@ export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<
     ctx.preciosTurno ??= new Set();
     ctx.preciosTurno.add(enteroDe(precioVigente(p).toFixed(2)));
     await anotarEvento(ctx, id, "consulta");
-    salida = { ok: true, nota: "La foto ya salió con el nombre del producto, sin precio. No la describas de más ni des el precio si no lo pidió." };
+    salida = { ok: true, nota: "La foto ya salió con el nombre del producto. No la describas de más: pregunta cuál le gusta o si quiere ver otra." };
   } catch (e) {
     // Si la foto no sale, se sigue con el texto y NO se anota ninguna venta ni intención.
     await anotarDe(ctx)("error", "no se pudo mandar la foto", { producto_id: id, error: String(e) });
