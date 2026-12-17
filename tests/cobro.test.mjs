@@ -38,7 +38,7 @@ test('SQL 250: columna aditiva, con tope, sin secretos ni cambios de RLS', () =>
 test('agente de WhatsApp: da solo los datos cargados, no confirma pagos y no marca el abono como monto inventado', () => {
   const ts = leer('supabase/functions/_shared/asistente.ts');
   assert.match(ts, /function bloqueCobro\(ctx: Contexto\)/);
-  assert.match(ts, /\$\{bloqueCobro\(ctx\)\}# Lo que sabes del negocio/);
+  assert.match(ts, /\$\{bloqueCobro\(ctx\)\}\$\{ctx\.estandares\.saludo/);
   const f = ts.slice(ts.indexOf('function bloqueCobro'), ts.indexOf('function promptServicios'));
   assert.match(f, /if \(!texto\) return ""/, 'sin datos, el agente se comporta como siempre');
   assert.match(f, /No inventes/);

@@ -83,7 +83,7 @@ test('el selector ofrece Mensual, Trimestral y Anual', () => {
 
 test('hay una plantilla por rubro y los espacios van entre corchetes', () => {
   const claves = ventana.LR_AGENTE_PLANTILLAS.map((p) => p.clave);
-  assert.equal(JSON.stringify(claves), JSON.stringify(['tienda', 'inmobiliaria', 'servicios', 'b2b']));
+  assert.equal(JSON.stringify(claves), JSON.stringify(['tienda', 'calzado', 'inmobiliaria', 'servicios', 'b2b']));
   for (const p of ventana.LR_AGENTE_PLANTILLAS) {
     assert.match(p.servicios, /\[NOMBRE DE TU EMPRESA\]/, p.clave);
     assert.match(p.servicios, /\[TU HORARIO\]|\[HORARIO DE VISITAS\]/, p.clave);

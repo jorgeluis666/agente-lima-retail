@@ -239,6 +239,7 @@ const HERRAMIENTA_COBRO: Anthropic.Tool = {
       plin: { type: "string", description: "número de Plin" },
       banco: { type: "string", description: "banco, número de cuenta, CCI y titular" },
       abono: { type: "string", description: "abono para separar el pedido, p. ej. «S/ 50 por Yape»" },
+      link: { type: "string", description: "link de pago que el dueño dictó o pegó (debe empezar con https://); solo si lo dijo" },
       otros: { type: "string", description: "otras indicaciones, p. ej. «enviar la captura del pago»" },
     },
   },
@@ -295,6 +296,9 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
   tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en atributos
   como «Precio en tiendas». No escribas descripción: es opcional y alarga la espera. Si dice que hay stock o «último
   par», disponible = true. Atributos cortos: talla, color, stock.
+  COLOR: si el flyer trae un código de color (MLST, RSLT, WHT/SPACE), en «color» escribe el nombre del color que ves en
+  la foto, en palabras que entienda un cliente (azul marino con naranja, rosa, blanco con azul), y el código déjalo en
+  otro atributo llamado «codigo». Nunca dejes un código como único color.
 - Tu respuesta lleva UN solo mensaje con 2 o 3 preguntas generales, iguales para todos. Escríbelo PRIMERO y, en ese mismo
   turno, llama a las herramientas: así el dueño lo recibe sin esperar otra vuelta. Las preguntas son: cómo se entrega y cuánto cuesta el envío,
   si hay recojo en tienda y cómo cobra (Yape o Plin con su número, cuenta bancaria, abono para separar el pedido).

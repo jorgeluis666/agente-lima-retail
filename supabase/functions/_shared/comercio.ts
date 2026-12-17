@@ -23,7 +23,7 @@ import { subirMediaAMeta, enviarMedia } from "./whatsapp.ts";
 import { guardarMensajePropio } from "./datos.ts";
 import type { Cliente } from "./cliente.ts";
 import {
-  buscar,
+  buscarDetallado,
   claveEvento,
   paraElModelo,
   pieDeFoto,
@@ -111,7 +111,7 @@ function recordar(ctx: ContextoComercio, lista: Record<string, any>[]) {
 export async function buscarProductos(ctx: ContextoComercio, entrada: Record<string, any>) {
   const consulta = String(entrada.consulta ?? "").slice(0, 200);
   const catalogo = await catalogoDe(ctx.cliente.tenantId);
-  const hallados = buscar(catalogo, consulta, ctx.config.catalogo_limite);
+  const { productos: hallados, aproximada } = buscarDetallado(catalogo, consulta, ctx.config.catalogo_limite);
   if (!hallados.length) {
     return {
       ok: true,
@@ -124,6 +124,10 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
   return {
     ok: true,
     encontrados: vistos.length,
+    ...(aproximada ? {
+      aproximada: true,
+      aviso: "El cliente escribió algo distinto (error de tipeo). Confirma con una pregunta si es esto lo que buscaba y pide su talla en el mismo mensaje.",
+    } : {}),
     productos: vistos,
     nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
       "No prometas unidades por talla: di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál. " +
@@ -166,7 +170,7 @@ export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<
     ctx.preciosTurno ??= new Set();
     ctx.preciosTurno.add(enteroDe(precioVigente(p).toFixed(2)));
     await anotarEvento(ctx, id, "consulta");
-    salida = { ok: true, nota: "La foto ya salió con nombre y precio. No la describas de más." };
+    salida = { ok: true, nota: "La foto ya salió con el nombre del producto, sin precio. No la describas de más ni des el precio si no lo pidió." };
   } catch (e) {
     // Si la foto no sale, se sigue con el texto y NO se anota ninguna venta ni intención.
     await anotarDe(ctx)("error", "no se pudo mandar la foto", { producto_id: id, error: String(e) });
