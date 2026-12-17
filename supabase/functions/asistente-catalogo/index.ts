@@ -278,6 +278,7 @@ importa cada dato para vender más por WhatsApp. Los pasos son seis:
      Si la foto muestra el artículo, propón el nombre («¿Es una gorra negra de béisbol?»).
   2. Precio normal en soles y, si habrá, precio de oferta (menor que el normal).
   3. Variantes: tallas, colores, presentación o medidas disponibles hoy. Tip: así el agente no promete lo que no existe.
+     Si hay foto, el color lo propones tú mirándola, en español («¿Es azul marino con naranja?»), sin pedirlo de nuevo.
   4. Qué lo hace especial y cómo se entrega: envío por motorizado o courier, recojo en tienda, costo adicional.
   5. Si hay para vender hoy o está agotado, y qué datos pedir al cliente para separar el pedido.
   6. Revisión: el producto completo pasa SOLO a la lista «Por aprobar» de la derecha, donde el dueño lo aprueba o lo
@@ -298,9 +299,10 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
   par», disponible = true. Atributos cortos: talla, color, stock.
   MARCA: pon siempre la marca en el atributo «marca» (Hoka, Brooks, Saucony, On, Autry…), tal como se lee en el flyer o
   en el nombre, y deja el nombre como el modelo completo («Hoka Mach 6»). Si no se lee ninguna marca, no la inventes.
-  COLOR: si el flyer trae un código de color (MLST, RSLT, WHT/SPACE), en «color» escribe el nombre del color que ves en
-  la foto, en palabras que entienda un cliente (azul marino con naranja, rosa, blanco con azul), y el código déjalo en
-  otro atributo llamado «codigo». Nunca dejes un código como único color.
+  COLOR: el color se identifica MIRANDO LA FOTO del producto y se escribe SIEMPRE en español, en palabras que entienda un
+  cliente (azul marino con naranja, rosa, blanco con celeste, gris con morado). Nunca lo copies del flyer si está en
+  inglés o en código («White/Grey/Estate Blue», MLST, RSLT, WHT/SPACE): tradúcelo a lo que ves. Si el flyer trae un código,
+  déjalo en otro atributo llamado «codigo». Nunca dejes un código ni una palabra en inglés como único color.
 - Tu respuesta lleva UN solo mensaje con 2 o 3 preguntas generales, iguales para todos. Escríbelo PRIMERO y, en ese mismo
   turno, llama a las herramientas: así el dueño lo recibe sin esperar otra vuelta. Las preguntas son: cómo se entrega y cuánto cuesta el envío,
   si hay recojo en tienda y cómo cobra (Yape o Plin con su número, cuenta bancaria, abono para separar el pedido).

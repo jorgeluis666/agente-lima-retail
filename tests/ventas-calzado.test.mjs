@@ -76,7 +76,7 @@ test('plantilla Calzado y color con nombre en el asistente de carga', () => {
   assert.match(cfg, /clave: "calzado"/);
   assert.match(cfg, /hoja, hooka, joka por Hoka/);
   const cat = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
-  assert.match(cat, /COLOR: si el flyer trae un código de color/);
+  assert.match(cat, /COLOR: el color se identifica MIRANDO LA FOTO/);
   assert.match(cat, /link: \{ type: "string"/);
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(app, /link: "cfgCobroLink"/);
