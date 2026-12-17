@@ -72,6 +72,26 @@ export function atributosSinMarca(a) {
   return Object.fromEntries(Object.entries(a || {}).filter(([k]) => k.toLowerCase() !== "marca"));
 }
 
+// ── Color en español ───────────────────────────────────────────────────────
+// La regla principal está en el asistente (mira la foto y lo escribe en español). Esto es el respaldo: si aun
+// así llega un color en inglés («White/Grey»), las palabras de colores básicos se pasan a español.
+const COLORES_EN = {
+  white: "blanco", black: "negro", grey: "gris", gray: "gris", blue: "azul", navy: "azul marino", red: "rojo",
+  green: "verde", pink: "rosa", yellow: "amarillo", orange: "naranja", purple: "morado", violet: "violeta",
+  brown: "marrón", beige: "beige", cream: "crema", silver: "plateado", gold: "dorado", tan: "beige",
+  light: "claro", dark: "oscuro", lime: "verde limón", teal: "turquesa", burgundy: "vino", maroon: "vino",
+};
+/** Pasa a español las palabras de color básicas; lo que no reconoce lo deja tal cual. */
+export function colorEnEspanol(valor) {
+  const t = String(valor ?? "");
+  if (!/[a-z]/i.test(t)) return t;
+  return t.replace(/[A-Za-z]+/g, (w) => COLORES_EN[w.toLowerCase()] ?? w)
+    // «azul claro» en vez de «claro azul»: el adjetivo del inglés va antes.
+    .replace(/\b(claro|oscuro) ([a-záéíóúñ]+)\b/gi, (_m, adj, color) => color + " " + adj)
+    .replace(/\s*\/\s*/g, " / ");
+}
+const esClaveColor = (k) => /^(color|colour|colores)$/i.test(String(k).trim());
+
 /** «Marca», «MARCA» y «marca» son la misma clave. */
 const claveDeAtributo = (k) => (String(k).trim().toLowerCase() === "marca" ? "marca" : k);
 
@@ -109,7 +129,7 @@ export function validarProducto(entrada, rutasPermitidas = []) {
   for (const [k, v] of Object.entries(crudos).slice(0, 12)) {
     const clave = claveDeAtributo(texto(k, 30));
     const valor = Array.isArray(v) ? v.map((x) => texto(x, 30)).filter(Boolean).join(", ") : texto(v, 80);
-    if (clave && valor) atributos[clave] = valor;
+    if (clave && valor) atributos[clave] = esClaveColor(clave) ? colorEnEspanol(valor) : valor;
   }
   // Sin marca escrita, la que dice el nombre («Hoka Mach 6»).
   if (!atributos.marca) {
@@ -214,7 +234,7 @@ export function leerAtributos(entrada) {
     const valor = texto(i > 0 ? t.slice(i + 1) : t, 80);
     if (!clave || !valor) continue;
     for (let n = 2; clave in salida; n++) clave = `${clave} ${n}`;
-    salida[clave] = valor;
+    salida[clave] = esClaveColor(clave) ? colorEnEspanol(valor) : valor;
   }
   return salida;
 }

@@ -61,3 +61,15 @@ test('editar la marca de una ficha, y editar los atributos no la borra', () => {
   assert.equal(attrs.propuesta.atributos.marca, 'Hoka');
   assert.equal(attrs.propuesta.atributos.color, 'azul marino');
 });
+
+test('el color se pasa a español si llega en inglés y no toca lo que ya está en español', async () => {
+  const { colorEnEspanol } = await import('../supabase/functions/_compartido/catalogo.js');
+  assert.equal(colorEnEspanol('White/Grey/Blue'), 'blanco / gris / azul');
+  assert.equal(colorEnEspanol('Light Blue'), 'azul claro');
+  assert.equal(colorEnEspanol('azul marino con naranja'), 'azul marino con naranja');
+  assert.equal(colorEnEspanol('RSLT'), 'RSLT');
+  const a = validarProducto({ nombre: 'Brooks Ghost 16', precio: 380, atributos: { Color: 'White/Grey' } });
+  assert.equal(a.producto.atributos.Color, 'blanco / gris');
+  assert.equal(leerAtributos('color: Black').color, 'negro');
+  assert.match(leer('supabase/functions/asistente-catalogo/index.ts'), /SIEMPRE en español/);
+});
