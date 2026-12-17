@@ -61,3 +61,131 @@ test("en el celular el panel es una columna", () => {
   const movil = css.slice(css.lastIndexOf("@media (max-width: 860px)"));
   assert.match(movil, /\.disposicion \{ grid-template-columns: 1fr; \}/);
 });
+
+// ── La lista de los que todavía se ponen su propio tamaño ────────────────────────────────────────
+// La unificación dejó el titular, el subtítulo, el párrafo, el botón y el ancho saliendo de `:root`,
+// pero el archivo todavía tiene estos tamaños escritos a mano. No es una lista de aprobados: es el
+// inventario de lo que queda, y está aquí para que nadie añada uno más sin darse cuenta. Ya pasó una
+// vez: «Reiniciar chat» llegó con un párrafo de 14 px que no era ni `--texto` ni `--texto-pequeno`.
+//
+// Si una regla tuya hace fallar esta prueba, tienes dos salidas honradas: usar la variable que le
+// toca, o añadir el selector aquí porque de verdad necesita su tamaño. Lo que no vale es cambiar la
+// lista sin mirar.
+const CON_TAMANO_PROPIO = [
+  // Fuera del panel: la pantalla de carga, la puerta de entrada y las tarjetas de plan.
+  ".gate-aviso",
+  ".gate-aviso.bueno:not(:empty)",
+  ".gate-ayuda",
+  ".gate-form button",
+  ".gate-form input",
+  ".gate-legal",
+  ".gate-marca",
+  ".gate-pie",
+  ".gate-titulo",
+  ".marca.grande",
+  ".pasos li::before",
+  ".pasos span",
+  ".plan-ahorro",
+  ".plan-precio",
+  ".plan-precio small",
+  "h1",
+
+  // La barra lateral y el medidor: tienen su escala a propósito, y el contenido se ajustó a ella.
+  ".lateral-nombre",
+  ".lateral-sitio",
+  ".medida-cifra",
+  ".medida-nombre",
+  ".medidor-cifras",
+  ".modulo-contador",
+  ".modulo-flecha",
+  ".modulo-nombre",
+  ".modulo-pie",
+
+  // Dentro del panel: etiquetas, chips, iconos y fichas con escala propia. Deuda pendiente de revisar.
+  "#vistaMejora .campos label, #vistaMejora label.campo-ancho",
+  "#vistaMejora .config label small",
+  ".act-numero",
+  ".act-pasos-txt b",
+  ".act-pasos-txt small",
+  ".admin-conectar input",
+  ".admin-conectar label",
+  ".admin-cupon-form label",
+  ".admin-insignia",
+  ".admin-kpi-nombre",
+  ".admin-kpi-pie",
+  ".admin-sub",
+  ".anu-veredicto",
+  '.asist input:not([type="checkbox"]):not([type="radio"]), .asist textarea, .asist select',
+  ".asist-etiqueta",
+  ".asist-pantalla label",
+  ".asist-resumen",
+  ".aviso",
+  ".chip",
+  ".ciclos .chip",
+  '.config input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), .admin-barra input[type="search"]',
+  '.config input[type="text"], .config input[type="number"], .config input[type="date"], .config textarea, .config select',
+  ".config label",
+  ".config label small",
+  ".conversacion-nombre",
+  ".conversacion-resumen",
+  ".criterio label",
+  ".cupon input, .admin-cupon-form input, .admin-cupon-form select",
+  ".cupon label",
+  ".enlace",
+  ".estado-wa",
+  ".etiqueta",
+  ".franja-aviso",
+  '.horario-dia input[type="time"]',
+  ".horario-sep",
+  ".interruptor",
+  ".mensaje",
+  ".mensaje-quien",
+  ".modo-confirma",
+  ".negocio-codigo-cifra",
+  ".negocio-vinculo",
+  ".paso",
+  ".paso-cab p",
+  ".paso-nav-titulo",
+  ".prod-campo",
+  ".prod-campo-etiqueta",
+  ".prod-chat .chat-ayuda",
+  ".prod-chat .prod-chip",
+  ".prod-chat .prod-progreso-texto",
+  ".prod-chip",
+  ".prod-continuar",
+  ".prod-estado",
+  ".prod-etiqueta",
+  ".prod-foto-vacia",
+  ".prod-lapiz",
+  ".prod-lapiz-chico",
+  ".prod-nombre",
+  ".prod-pastilla .prod-foto-marco .prod-foto-vacia",
+  ".prod-precio",
+  ".prod-progreso-texto",
+  ".prod-tabla",
+  ".prod-tabla .pequeno",
+  ".prod-tabla td",
+  ".prod-tabla td::before",
+  ".prod-tabla th",
+  ".prod-tag",
+  '.res-agregar select, .res select, .res input[type="text"], .res input[type="number"]',
+  ".res-cant",
+  ".res-sin-foto",
+  ".soporte-menu small",
+  ".usuario",
+];
+
+test("nadie añade un tamaño de letra nuevo a mano", () => {
+  const sin = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const puestos = new Set();
+  for (const [, sel, cuerpo] of sin.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/font-size:\s*[\d.]/.test(cuerpo)) puestos.add(sel.replace(/\s+/g, " ").trim());
+  }
+  const nuevos = [...puestos].filter((s) => !CON_TAMANO_PROPIO.includes(s));
+  assert.deepEqual(nuevos, [], "tamaño de letra escrito a mano en:\n  " + nuevos.join("\n  ") +
+    "\nUsa una variable de :root (--titulo, --subtitulo, --subtitulo-chico, --texto, --texto-pequeno)" +
+    "\no añade el selector a CON_TAMANO_PROPIO si de verdad le hace falta el suyo.");
+
+  const idos = CON_TAMANO_PROPIO.filter((s) => !puestos.has(s));
+  assert.deepEqual(idos, [], "ya no existen, bórralos de la lista:\n  " + idos.join("\n  "));
+});

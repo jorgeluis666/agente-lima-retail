@@ -499,7 +499,7 @@ test('la cola de aprobación: pastillas con foto y lápiz, micro-tags con lápiz
   assert.match(app, /"Cola de aprobación \("/);
   assert.match(app, /prod-cola-item prod-pastilla/);
   // micro-tags: precio (alerta si falta), oferta, atributos, envío y estado
-  for (const t of ['"Falta precio"', '"Sin oferta"', '"Sin variantes"', '"Envío: "', '"s/def"', '"Agotado"']) assert.ok(app.includes(t), t);
+  for (const t of ['"Falta precio"', '"Sin oferta"', '"Sin variantes"', '"Envío: "', '"Envío por definir"', '"Agotado"']) assert.ok(app.includes(t), t);
   assert.match(app, /prod-tag" \+ \(g\.malo \? " malo" : ""\)/);
   assert.match(css, /\.prod-tag\.malo \{ color: #b42318/);
   // asa ⋮⋮: arrastrar y también flechas ↑ ↓ (teclado)
@@ -716,4 +716,13 @@ test('latencia (pantalla): las firmas de fotos se piden juntas y las fotos se de
   const js = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(js, /await firmarFotos\(\[\.\.\.\(b\?\.ficha\?\.fotos \|\| \[\]\), \.\.\.\(b\?\.cola \|\| \[\]\)\.flatMap/);
   assert.match(js, /img\.decoding = "async"/);
+});
+
+test('contraseña: el enlace del correo abre el formulario y el vencido avisa', () => {
+  const js = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(js, /let irAClaveNueva = \/type=recovery\/\.test\(URL_AL_ABRIR\)/);
+  assert.ok(js.indexOf('URL_AL_ABRIR') < js.indexOf('window.supabase.createClient(cfg.url'), 'se lee antes de crear el cliente');
+  assert.match(js, /evento === "PASSWORD_RECOVERY"\) irAClaveNueva = true/);
+  assert.match(js, /mostrarVista\("usuarios"\);\s*const nota = \$\("notaClave"\)/);
+  assert.match(js, /Ese enlace venció o ya se usó/);
 });
