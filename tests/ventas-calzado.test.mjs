@@ -82,3 +82,10 @@ test('plantilla Calzado y color con nombre en el asistente de carga', () => {
   assert.match(app, /link: "cfgCobroLink"/);
   assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /id="cfgCobroLink"/);
 });
+
+test('bandeja: columna de 360px, alto mínimo y chat que llena el hilo', () => {
+  const css = readFileSync(new URL('../estilos.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bandeja \{[^}]*grid-template-columns: 360px 1fr[^}]*min-height: max\(520px, calc\(100vh - 150px\)\)/);
+  assert.match(css, /\.bandeja \{[^}]*grid-template-rows: minmax\(0, 1fr\)/);
+  assert.match(css, /#hiloContenido:not\(\[hidden\]\) \{[^}]*display: flex[^}]*flex: 1[^}]*min-height: 0/);
+});
