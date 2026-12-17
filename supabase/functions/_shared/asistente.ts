@@ -1495,9 +1495,16 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   const permitidos = new Set((base.match(/\d[\d.,]*/g) ?? []).map(enteroDe));
   // En un negocio que vende, los precios verdaderos son los del catálogo, no los del texto de
   // conocimiento: un «S/ 39.00 en oferta» correcto no puede salir frenado por eso.
+  // Y lo que el dueño escribió en cada producto (envío, abono, recojo) es suyo y verdadero: «envío S/ 10»
+  // y «abono de S/ 50» no son precios inventados. Sin esto, el cierre correcto salía frenado.
+  let datosDeProductos = "";
   if (esComercio(ctx)) {
     for (const n of ctx.catalogoPrecios ?? []) permitidos.add(n);
     for (const n of ctx.preciosTurno ?? []) permitidos.add(n);
+    datosDeProductos = SIN_TILDES((ctx.productosVistos ?? []).map((p) =>
+      [p.condiciones_entrega, p.descripcion, p.datos_registrados ? JSON.stringify(p.datos_registrados) : ""].join(" ")
+    ).join(" "));
+    for (const n of datosDeProductos.match(/\d[\d.,]*/g) ?? []) permitidos.add(enteroDe(n));
   }
   const montos = borrador.match(/(?:s\/\.?|us\$|\$)\s?\d[\d.,]*|\d[\d.,]*\s?(?:soles|dolares|dólares)/gi) ?? [];
   for (const monto of montos) {
@@ -1509,7 +1516,12 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
 
   // Descuentos y promesas: solo si la agencia los permite por escrito.
   const descuentoMax = Number((estandares.limites as any)?.descuento_max_pct ?? 0);
-  if (/descuento|dscto|rebaja|promocion|promoción|gratis/i.test(borrador) && !descuentoMax) {
+  // «Recojo gratis» es una condición de entrega que escribió el dueño, no un regalo: se acepta la
+  // palabra «gratis» cuando figura en los datos del negocio o de los productos que se mostraron.
+  const gratisEnDatos = /gratis/.test(base + " " + datosDeProductos);
+  const prometeAlgo = /descuento|dscto|rebaja|promocion|promoción/i.test(borrador) ||
+    (/gratis/i.test(borrador) && !gratisEnDatos);
+  if (prometeAlgo && !descuentoMax) {
     observaciones.push("Ofrece descuento, promoción o algo gratis, y los estándares no lo permiten.");
   }
   if (/garantiz|resultados? asegurad|100\s?%\s?(seguro|exito|éxito)/i.test(plano)) {
