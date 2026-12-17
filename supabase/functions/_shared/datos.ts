@@ -49,6 +49,12 @@ export type Config = {
   modelo_validacion?: string;
   // Cuántos productos devuelve una búsqueda del catálogo (negocios que venden). De 1 a 10.
   catalogo_limite: number;
+  // Botones interactivos de WhatsApp cuando se ofrecen 2 o 3 modelos.
+  usar_botones: boolean;
+  // Cuántos mensajes recientes ve el modelo (4 a 12). Menos historial = respuestas más rápidas.
+  ventana_historial: number;
+  // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
+  accion_si_foto: "fotos" | "botones" | "preguntar";
   // Cómo cobra el negocio (Yape, Plin, cuenta, abono). Ver _compartido/cobro.js. `{}` si no cargó nada.
   datos_cobro: Record<string, string>;
 };
@@ -96,6 +102,8 @@ export type Conversacion = {
   semaforo?: "verde" | "amarillo" | "gris";
   // Reserva propuesta y aún sin confirmar; vacío cuando no hay ninguna.
   reserva_pendiente?: Record<string, unknown>;
+  // Lo que se ofreció y mostró en el último turno (ver _compartido/estadoconv.js). Vacío si no hay.
+  estado_ia?: Record<string, any>;
 };
 
 export type Mensaje = {
@@ -172,6 +180,9 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     modelo_conversacion: fila.modelo_conversacion || "claude-haiku-5-5",
     modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
     catalogo_limite: Math.min(10, Math.max(1, Number(fila.catalogo_limite ?? 5))),
+    usar_botones: fila.usar_botones !== false,
+    ventana_historial: Math.min(12, Math.max(4, Math.trunc(Number(fila.ventana_historial ?? 6)) || 6)),
+    accion_si_foto: fila.accion_si_foto === "botones" || fila.accion_si_foto === "preguntar" ? fila.accion_si_foto : "fotos",
     datos_cobro: limpiarCobro(fila.datos_cobro) as Record<string, string>,
   };
 }
@@ -390,6 +401,21 @@ export async function historial(cliente: Cliente, waId: string, limite = 20): Pr
     .limit(limite);
   if (error) throw new Error(`No se pudo leer el historial: ${error.message}`);
   return ((data ?? []) as Mensaje[]).reverse();
+}
+
+// El estado va en su propia escritura y no junto con las demás marcas: si la columna todavía no
+// existe, lo único que se pierde es el estado, no la etiqueta de atención ni el semáforo.
+export async function guardarEstadoIA(cliente: Cliente, waId: string, estado: Record<string, unknown>) {
+  const { error } = await db()
+    .from("lr_suite_agenda_conversaciones")
+    .update({ estado_ia: estado })
+    .eq("tenant_id", cliente.tenantId)
+    .eq("wa_id", waId);
+  if (error) {
+    await anotar("error", "datos", "no se pudo guardar el estado de la conversación", {
+      error: error.message,
+    }, waId, cliente.tenantId);
+  }
 }
 
 export async function marcarConversacion(
