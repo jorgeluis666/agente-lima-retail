@@ -120,6 +120,13 @@
     window.addEventListener("resize", hacerSitio);
   }
 
+  // Lo que trae el enlace del correo, leído ANTES de crear el cliente: él limpia la dirección al procesarla.
+  // Un enlace de «olvidé mi contraseña» deja entrar con una sesión de recuperación; sin esto el dueño quedaba
+  // dentro sin ver el formulario para cambiarla. Uno vencido o ya usado llega como error en la dirección.
+  const URL_AL_ABRIR = location.hash + "&" + location.search;
+  let irAClaveNueva = /type=recovery/.test(URL_AL_ABRIR);
+  const enlaceVencido = /error_code=otp_expired|error_description=.*(expired|invalid)/i.test(URL_AL_ABRIR);
+
   const db = window.supabase.createClient(cfg.url, cfg.anonKey, {
     auth: {storage: almacen, storageKey: CLAVE_SESION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
   });
@@ -2514,7 +2521,7 @@
       tag: (f) => ({texto: corto(textoAtributos(f.atributos) || "Sin variantes", 26)})},
     {clave: "entrega", etiqueta: "Envío y condiciones",
       valor: (f) => f.entrega || "",
-      tag: (f) => ({texto: "Envío: " + (f.entrega ? corto(f.entrega, 20) : "s/def")})},
+      tag: (f) => ({texto: f.entrega ? "Envío: " + corto(f.entrega, 20) : "Envío por definir"})},
     {clave: "disponible", etiqueta: "Estado", select: true,
       valor: (f) => (f.disponible === false ? "no" : "si"),
       tag: (f) => ({texto: f.disponible === false ? "Agotado" : "En venta"})},
@@ -4626,6 +4633,17 @@
     soyAdmin = await averiguarSiSoyAdmin();
     $("moduloSuperAdmin").hidden = !soyAdmin;
     mostrarVista(location.hash.replace(/^#/, ""));
+    if (irAClaveNueva) {
+      // Vino del correo de «olvidé mi contraseña»: se abre directo el formulario para elegir la nueva.
+      irAClaveNueva = false;
+      history.replaceState(null, "", location.pathname + "#usuarios");
+      mostrarVista("usuarios");
+      const nota = $("notaClave");
+      nota.textContent = "Elige tu nueva contraseña y pulsa «Cambiar».";
+      nota.className = "pequeno bueno";
+      $("claveNueva").scrollIntoView({block: "center"});
+      $("claveNueva").focus();
+    }
 
     // Sin cuenta de cliente no hay conversaciones que pedir, y pedirlas sería gastar una consulta
     // para que la base devuelva cero filas por política. Con el medidor igual: sin cuenta no hay
@@ -4642,7 +4660,15 @@
   // Ninguno de los dos escribe `sesion`: solo avisan de que algo cambió. Quien la lee es
   // `enrutarAhora`, y la lee en el momento de usarla. Que los dos avisen no molesta, porque el
   // enrutado se serializa.
-  db.auth.onAuthStateChange(() => { enrutar(); });
+  db.auth.onAuthStateChange((evento) => {
+    if (evento === "PASSWORD_RECOVERY") irAClaveNueva = true;
+    enrutar();
+  });
+
+  if (enlaceVencido) {
+    history.replaceState(null, "", location.pathname);
+    avisar("Ese enlace venció o ya se usó. Escribe tu correo y pulsa «Olvidé mi contraseña» para pedir uno nuevo.", "malo");
+  }
 
   enrutar().catch((e) => fallaArranque(mensajeDeError(e)));
 })();
