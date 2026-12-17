@@ -252,3 +252,34 @@ export function ordenarCola(cola, ids) {
   for (const c of lista) if (por.has(c.id)) nueva.push(c);
   return nueva;
 }
+
+// ── «Empezar de nuevo» escrito en el chat ─────────────────────────────────────
+// El dueño escribe «borra el chat» y el asistente tiene que HACERLO, no contestar que no puede. Se
+// detecta antes de llamar al modelo: no gasta tokens y no depende de que el modelo entienda. Solo
+// cuenta el mensaje entero (corto y sin fotos): «empecemos de nuevo con el polo azul» es una
+// conversación, no una orden, y no debe tirar el borrador.
+export function pideReiniciar(texto) {
+  const t = String(texto ?? "")
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9ñ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!t || t.length > 70) return false;
+  const pre = "(?:(?:por favor|porfa|quiero|quisiera|necesito|puedes|podrias|me gustaria|ahora|ya|hola) )*";
+  const objeto = "(?:todo )?(?:el |este |la |mi |nuestro )?(?:chat|conversacion|hilo|historial)(?: actual)?";
+  const desdeCero = "(?:de nuevo|otra vez|desde cero|de cero)";
+  const cola = "(?: (?:y|para) (?:empezar|comenzar|arrancar) " + desdeCero + ")?";
+  const reglas = [
+    // «borra / elimina / limpia / vacía / reinicia el chat» (y los typos: «elimna»)
+    new RegExp("^" + pre + "(?:borr\\w*|elim\\w*|limpi\\w*|vaci\\w*|reinici\\w*|reset\\w*) " + objeto + cola + "$"),
+    // «reiniciar» a secas
+    new RegExp("^" + pre + "(?:reinici\\w*|resete\\w*)(?: " + desdeCero + ")?$"),
+    // «empezar de nuevo», «comencemos otra vez»
+    new RegExp("^" + pre + "(?:emp[ie]\\w*|comen\\w*|arranc\\w*)(?: (?:el chat|la conversacion))? " + desdeCero + "$"),
+    new RegExp("^" + pre + "(?:volver|volvamos) a (?:empezar|comenzar)(?: " + desdeCero + ")?$"),
+    // «nuevo producto desde cero»
+    new RegExp("^" + pre + "(?:nuevo|otro) producto " + desdeCero + "$"),
+  ];
+  return reglas.some((r) => r.test(t));
+}

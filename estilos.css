@@ -977,6 +977,13 @@ a { color: var(--azul); }
   height: var(--prod-alto, calc(100dvh - 130px)); min-height: 480px; }
 .prod-arriba .prod-chat { display: flex; flex-direction: column; height: auto; min-height: 0; padding: 14px 18px; }
 .prod-arriba .prod-chat h2 { margin: 0 0 4px; }
+/* La cabecera lleva «Reiniciar chat» a la derecha; en pantallas angostas el botón baja debajo del título. */
+.prod-chat-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.prod-chat-cab .boton { flex: 0 0 auto; }
+.prod-reiniciar-conf { margin: 6px 0 4px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 12px; background: #fff8e6; }
+.prod-reiniciar-conf[hidden] { display: none; }
+.prod-reiniciar-conf p { margin: 0 0 10px; font-size: .875rem; }
+.prod-reiniciar-botones { display: flex; gap: 8px; flex-wrap: wrap; }
 /* El asistente, 2 px más chico: más líneas a la vista sin gastar pantalla. */
 .prod-chat .prod-progreso-texto { font-size: .875rem; }
 .prod-chat .prod-chip { font-size: .75rem; }

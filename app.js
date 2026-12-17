@@ -2043,7 +2043,9 @@
     "Sube una o varias fotos del primero y dime cómo se llama. Yo te iré preguntando lo que falte: " +
     "precio, tallas o colores, si está en oferta… Todo lo que me digas es lo que tu agente le contará a tus clientes.";
   const SALUDO_OTRO = "¡Listo! Tu producto ya está en el catálogo. ¿Cargamos otro?";
+  const SALUDO_REINICIO = "¡Listo! Empezamos de nuevo. Envíame una foto o cuéntame qué producto quieres subir.";
   let prodAcabaDeGuardar = false;
+  let prodAcabaDeReiniciar = false;
 
   function pintarSugerenciasProd() {
     const caja = $("prodSugerencias");
@@ -2067,7 +2069,9 @@
     const b = prodBorrador;
     const hilo = $("prodHilo");
     hilo.replaceChildren();
-    if (!(b?.turnos || []).length) burbuja("asistente", prodAcabaDeGuardar ? SALUDO_OTRO : SALUDO_PRODUCTOS);
+    if (!(b?.turnos || []).length) {
+      burbuja("asistente", prodAcabaDeReiniciar ? SALUDO_REINICIO : prodAcabaDeGuardar ? SALUDO_OTRO : SALUDO_PRODUCTOS);
+    }
     for (const t of (b?.turnos || [])) {
       if (t.usuario) burbuja("yo", t.usuario);
       burbuja("asistente", t.asistente);
@@ -2191,6 +2195,9 @@
       autoalto($("prodTexto"));
       avisoProd("");
       prodAcabaDeGuardar = false;
+      // «Borra el chat» escrito: el servidor ya lo hizo y avisa con reset. Es lo mismo que el botón.
+      prodAcabaDeReiniciar = !!r.reset;
+      $("prodReiniciarConf").hidden = true;
       await pintarBorrador();
       await pintarAdjuntas();
     } catch (err) {
@@ -2199,6 +2206,34 @@
       avisoProd(mensajeDeError(err) + (err.motivo ? "" : " Tu mensaje sigue escrito: vuelve a enviarlo."), true);
     } finally {
       prodOcupado = false;
+      refrescarEnvioProd();
+    }
+  }
+
+  // El botón «Reiniciar chat»: primero pregunta en la misma tarjeta; al confirmar, el servidor vacía el
+  // hilo, el producto en curso y las fotos sueltas. Lo ya guardado y la lista «Por aprobar» no se tocan.
+  async function reiniciarChatProductos() {
+    if (prodOcupado) return;
+    prodOcupado = true;
+    $("prodReiniciarSi").disabled = true;
+    try {
+      const r = await llamarCatalogo({accion: "reiniciar"});
+      prodBorrador = r.borrador;
+      prodAdjuntas = [];
+      prodOp = null;
+      prodAcabaDeGuardar = false;
+      prodAcabaDeReiniciar = true;
+      $("prodTexto").value = "";
+      autoalto($("prodTexto"));
+      avisoProd("");
+      $("prodReiniciarConf").hidden = true;
+      await pintarBorrador();
+      await pintarAdjuntas();
+    } catch (err) {
+      avisoProd(mensajeDeError(err), true);
+    } finally {
+      prodOcupado = false;
+      $("prodReiniciarSi").disabled = false;
       refrescarEnvioProd();
     }
   }
@@ -2212,6 +2247,7 @@
       prodAdjuntas = [];
       prodOp = null;
       prodAcabaDeGuardar = false;
+      prodAcabaDeReiniciar = false;
       avisoProd("");
       await pintarBorrador();
       await pintarAdjuntas();
@@ -2828,6 +2864,14 @@
   $("prodSubir").addEventListener("click", () => $("prodArchivos").click());
   $("prodArchivos").addEventListener("change", (ev) => { if (ev.target.files.length) subirFotos(ev.target.files); });
   $("formProd").addEventListener("submit", enviarProd);
+  $("prodReiniciar").addEventListener("click", () => {
+    if (prodOcupado) return;
+    const conf = $("prodReiniciarConf");
+    conf.hidden = !conf.hidden;
+    if (!conf.hidden) $("prodReiniciarNo").focus();
+  });
+  $("prodReiniciarNo").addEventListener("click", () => { $("prodReiniciarConf").hidden = true; $("prodReiniciar").focus(); });
+  $("prodReiniciarSi").addEventListener("click", reiniciarChatProductos);
   $("prodTexto").addEventListener("input", () => { autoalto($("prodTexto")); refrescarEnvioProd(); });
   // Enter envía y Mayús+Enter baja de línea, como en cualquier chat.
   $("prodTexto").addEventListener("keydown", (ev) => {
