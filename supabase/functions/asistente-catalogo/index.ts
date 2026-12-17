@@ -20,7 +20,7 @@
 // ni llama otra vez ni cobra otra vez. Si Claude falla, no se cobra.
 //
 // ── Acciones ────────────────────────────────────────────────────
-//   estado_borrador · subir_foto · turno · guardar · descartar · estado · archivar
+//   estado_borrador · subir_foto · turno · guardar · descartar · reiniciar · estado · archivar
 //   a_la_lista · aprobar · aprobar_todos · editar_ficha · quitar   (la lista «Por aprobar»)
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -35,6 +35,7 @@ import {
   MAX_BYTES_FOTO,
   MAX_FOTOS_POR_PRODUCTO,
   MAX_FOTOS_POR_TURNO,
+  pideReiniciar,
   progresoFicha,
   RESERVA_CATALOGO,
   resumenProducto,
@@ -47,6 +48,7 @@ const BUCKET = "productos-catalogo";
 const MAX_VUELTAS = 3;
 // Productos completos esperando aprobación. Más de diez a la vez ya no se revisan con cuidado.
 const MAX_COLA = 10;
+const TEXTO_REINICIO = "¡Listo! Empezamos de nuevo. Envíame una foto o cuéntame qué producto quieres subir.";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://agente.limaretail.com",
@@ -291,6 +293,12 @@ Deno.serve(async (peticion) => {
       return responder({ ok: true });
     }
 
+    // ── reiniciar (el botón «Reiniciar chat») ─────────────────
+    if (accion === "reiniciar") {
+      const limpio = await reiniciarChat(tenant, user.id);
+      return responder({ ok: true, reset: true, borrador: vista(limpio) });
+    }
+
     // ── La lista «Por aprobar» ───────────────────────────────
     if (accion === "a_la_lista") {
       const { b, version } = await leerBorrador(tenant, user.id);
@@ -446,6 +454,29 @@ async function fotosDelProducto(tenant: string, id: string | null): Promise<stri
   return (data?.fotos as string[]) ?? [];
 }
 
+// «Empezar de nuevo»: se vacía el hilo, el producto en curso y las fotos sueltas de este hilo. NO se toca
+// lo ya guardado (productos y sus fotos), la lista «Por aprobar» —son productos completos que el dueño
+// todavía no decidió— ni el consumo de Tokens Lima Retail, que se anota aparte, turno a turno.
+async function reiniciarChat(tenant: string, userId: string): Promise<Borrador> {
+  const { b, version } = await leerBorrador(tenant, userId);
+  const limpio = nuevoBorrador(b.ultimo_guardado);
+  limpio.cola = b.cola ?? [];
+  // Primero se guarda el borrador limpio; si el borrado de fotos falla, el chat ya quedó reiniciado.
+  await guardarBorrador(tenant, userId, limpio, version);
+  const enLista = new Set(limpio.cola.flatMap((c) => c.propuesta?.fotos ?? []));
+  const sueltas = (b.subidas ?? []).filter((r) => !enLista.has(r) && rutaDeNegocio(r, tenant));
+  if (sueltas.length) {
+    try {
+      // `lr_agente_fotos_sin_uso` devuelve solo las que ningún producto referencia.
+      const { data: libres } = await db.rpc("lr_agente_fotos_sin_uso", { p_tenant: tenant, p_rutas: sueltas });
+      if (Array.isArray(libres) && libres.length) await db.storage.from(BUCKET).remove(libres);
+    } catch (e) {
+      console.error("[asistente-catalogo] reiniciar fotos", e);
+    }
+  }
+  return limpio;
+}
+
 // Fotos del borrador de este usuario con más de 7 días que ningún producto usa. Las que comparten
 // varios productos no se tocan: `lr_agente_fotos_sin_uso` solo devuelve las que nadie referencia.
 async function limpiarHuerfanas(tenant: string, userId: string) {
@@ -467,6 +498,13 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
   const op = String(cuerpo.op_id ?? "");
   if (!/^[\w-]{8,64}$/.test(op)) return responder({ error: "Falta la clave del mensaje." }, 400);
   const mensaje = String(cuerpo.mensaje ?? "").trim().slice(0, 1500);
+
+  // «Borra el chat», «empezar de nuevo»: se hace, sin llamar al modelo y sin cobrar. No cuenta como turno.
+  const trajoFotos = Array.isArray(cuerpo.fotos) && cuerpo.fotos.length > 0;
+  if (!trajoFotos && pideReiniciar(mensaje)) {
+    const limpio = await reiniciarChat(tenant, userId);
+    return responder({ ok: true, reset: true, texto: TEXTO_REINICIO, borrador: vista(limpio) });
+  }
 
   const { b, version } = await leerBorrador(tenant, userId);
 

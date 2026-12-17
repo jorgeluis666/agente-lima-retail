@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=59">
+<link rel="stylesheet" href="estilos.css?v=60">
 </head>
 <body>
 
@@ -889,7 +889,17 @@
 
         <div class="prod-arriba">
           <section class="prod-chat" aria-label="Asistente de carga">
-            <h2>Asistente de Carga · Cuéntame qué vendes</h2>
+            <div class="prod-chat-cab">
+              <h2>Asistente de Carga · Cuéntame qué vendes</h2>
+              <button type="button" class="boton pequeno" id="prodReiniciar">Reiniciar chat</button>
+            </div>
+            <div class="prod-reiniciar-conf" id="prodReiniciarConf" role="alertdialog" aria-label="Reiniciar chat" hidden>
+              <p>¿Empezar una conversación nueva? No se borrarán los productos que ya guardaste en tu catálogo.</p>
+              <div class="prod-reiniciar-botones">
+                <button type="button" class="boton primario pequeno" id="prodReiniciarSi">Sí, empezar de nuevo</button>
+                <button type="button" class="boton pequeno" id="prodReiniciarNo">Cancelar</button>
+              </div>
+            </div>
             <div class="prod-progreso" id="prodProgreso" hidden>
               <p class="prod-progreso-texto" id="prodProgresoTexto"></p>
               <div class="prod-barra" id="prodBarra" role="progressbar" aria-label="Completitud del producto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prodBarraRelleno"></span></div>
@@ -1356,6 +1366,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>

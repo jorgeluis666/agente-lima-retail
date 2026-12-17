@@ -567,3 +567,54 @@ test('la tabla del catálogo es limpia: atributos en líneas, estado en píldora
   assert.match(css, /\.prod-foto-tabla \{ width: 44px; height: 44px/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
 });
+
+// ── Reiniciar chat ────────────────────────────────────────────────────────────
+import {pideReiniciar} from '../supabase/functions/_compartido/catalogo.js';
+
+test('pideReiniciar: reconoce las frases de empezar de nuevo, con typos', () => {
+  for (const t of ['reiniciar chat', 'Borrar chat', 'Elimna todo el chat para empezar otra vez', 'elimina todo el chat',
+    'empezar de nuevo', 'Empecemos de nuevo', 'nuevo producto desde cero', 'Por favor, reinicia la conversación',
+    'reiniciar', 'Limpia el chat', 'volver a empezar']) {
+    assert.equal(pideReiniciar(t), true, t);
+  }
+});
+
+test('pideReiniciar: una conversación normal no tira el borrador', () => {
+  for (const t of ['empecemos de nuevo con el polo azul', 'elimina el polo', 'borrar la gorra', 'nuevo producto',
+    'reiniciar el precio', 'hola', 'Polo algodón azul S/ 50', 'elimina', '', null, undefined,
+    'borra todo el chat y además cambia el precio del polo a S/ 80 y ponlo en oferta por favor ahora']) {
+    assert.equal(pideReiniciar(t), false, String(t));
+  }
+});
+
+test('reiniciar (servidor): vacía hilo, borrador y fotos sueltas, y respeta lista, productos y consumo', () => {
+  const ts = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  assert.match(ts, /accion === "reiniciar"/);
+  const f = ts.slice(ts.indexOf('async function reiniciarChat'), ts.indexOf('// Fotos del borrador de este usuario'));
+  assert.match(f, /nuevoBorrador\(b\.ultimo_guardado\)/, 'conserva el último guardado');
+  assert.match(f, /limpio\.cola = b\.cola/, 'la lista «Por aprobar» no se vacía');
+  assert.match(f, /lr_agente_fotos_sin_uso/, 'solo se borran fotos que ningún producto usa');
+  assert.match(f, /enLista/, 'las fotos de la lista no se borran');
+  assert.ok(f.indexOf('guardarBorrador') < f.indexOf('storage'), 'primero se reinicia, luego se limpian fotos');
+  assert.doesNotMatch(f, /lr_agente_productos|registrarUso|uso_tokens/, 'no toca productos ni consumo');
+});
+
+test('reiniciar (turno): se detecta antes de reservar tokens y solo sin fotos', () => {
+  const ts = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  const t = ts.slice(ts.indexOf('async function turno'));
+  assert.ok(t.indexOf('pideReiniciar(mensaje)') > 0);
+  assert.ok(t.indexOf('pideReiniciar(mensaje)') < t.indexOf('lr_agente_reservar_tokens'), 'no gasta ni reserva tokens');
+  assert.match(t, /!trajoFotos && pideReiniciar/);
+  assert.match(t, /reset: true/);
+});
+
+test('reiniciar (pantalla): botón, confirmación y limpieza al escribir «borra el chat»', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(html, /id="prodReiniciar"[^>]*>Reiniciar chat</);
+  assert.match(html, /No se borrarán los productos que ya guardaste en tu catálogo/);
+  assert.match(js, /llamarCatalogo\(\{accion: "reiniciar"\}\)/);
+  assert.match(js, /prodAcabaDeReiniciar = !!r\.reset/);
+  assert.match(js, /Empezamos de nuevo\. Envíame una foto o cuéntame qué producto quieres subir\./);
+  assert.doesNotMatch(js, /prodHilo"\)\.innerHTML/);
+});
