@@ -283,3 +283,62 @@ export function pideReiniciar(texto) {
   ];
   return reglas.some((r) => r.test(t));
 }
+
+// ── Carga en lote ─────────────────────────────────────────────────────────────
+// Cuando el dueño sube varias fotos y cada una es la ficha de un producto (nombre, precio y talla escritos
+// en la imagen), el asistente las lee todas y las manda juntas. Aquí se decide cuáles se aceptan: la IA
+// propone, el código valida cada una con las mismas reglas de siempre.
+
+/**
+ * `lista` es lo que mandó el modelo; `permitidas` las fotos de este negocio; `cupo` cuántas caben en la lista
+ * «Por aprobar»; `existentes` las propuestas que ya están en la lista (para no duplicar por un reintento).
+ * → {aceptados: [propuesta], rechazados: [{nombre, motivo}]}
+ */
+export function productosDeLote(lista, permitidas = [], cupo = 10, existentes = []) {
+  const aceptados = [];
+  const rechazados = [];
+  const buenas = new Set(permitidas);
+  const vistos = new Set((existentes || []).map((e) => texto(e?.nombre, 120).toLowerCase()).filter(Boolean));
+  for (const crudo of (Array.isArray(lista) ? lista : []).slice(0, 20)) {
+    const nombre = texto(crudo?.nombre, 120);
+    if (aceptados.length >= cupo) { rechazados.push({nombre, motivo: "La lista «Por aprobar» ya está llena."}); continue; }
+    const fotos = (Array.isArray(crudo?.fotos) ? crudo.fotos.map(String) : []).filter((f) => buenas.has(f));
+    const propuesta = {
+      nombre: crudo?.nombre, precio: crudo?.precio, oferta: crudo?.oferta ?? null,
+      descripcion: crudo?.descripcion, atributos: crudo?.atributos, fotos,
+      entrega: crudo?.entrega,
+      disponible: typeof crudo?.disponible === "boolean" ? crudo.disponible : undefined,
+      sin: crudo?.oferta == null ? ["oferta"] : [],
+    };
+    const v = validarProducto(propuesta, permitidas);
+    if (!v.ok) { rechazados.push({nombre, motivo: v.falta ? `Falta el ${v.falta}.` : (v.error ?? "No es válido.")}); continue; }
+    const clave = v.producto.nombre.toLowerCase();
+    if (vistos.has(clave)) { rechazados.push({nombre, motivo: "Ya está en la lista."}); continue; }
+    vistos.add(clave);
+    aceptados.push(propuesta);
+  }
+  return {aceptados, rechazados};
+}
+
+/**
+ * Lo que es igual para todos (cómo se entrega, el costo del envío…) se aplica a cada propuesta SOLO donde
+ * está vacío: nunca pisa lo que ya leyó de una ficha o lo que el dueño corrigió.
+ * → cuántas propuestas cambiaron.
+ */
+export function aplicarComunes(propuestas, campos) {
+  const entrega = texto(campos?.entrega, 300);
+  const disponible = typeof campos?.disponible === "boolean" ? campos.disponible : undefined;
+  const atributos = campos?.atributos && typeof campos.atributos === "object" && !Array.isArray(campos.atributos) ? campos.atributos : {};
+  let cambiadas = 0;
+  for (const p of propuestas || []) {
+    let cambio = false;
+    if (entrega && !texto(p.entrega, 300)) { p.entrega = entrega; cambio = true; }
+    if (disponible !== undefined && typeof p.disponible !== "boolean") { p.disponible = disponible; cambio = true; }
+    for (const [k, v] of Object.entries(atributos).slice(0, 12)) {
+      p.atributos = p.atributos && typeof p.atributos === "object" ? p.atributos : {};
+      if (!(k in p.atributos) && texto(v, 80)) { p.atributos[k] = texto(v, 80); cambio = true; }
+    }
+    if (cambio) cambiadas++;
+  }
+  return cambiadas;
+}

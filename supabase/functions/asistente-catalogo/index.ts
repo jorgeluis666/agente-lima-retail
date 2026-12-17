@@ -21,6 +21,7 @@
 //
 // ── Acciones ────────────────────────────────────────────────────
 //   estado_borrador · subir_foto · turno · guardar · descartar · reiniciar · estado · archivar
+//   (turno: cargar_varios_productos y aplicar_a_todos suben varias fichas a la vez)
 //   a_la_lista · aprobar · aprobar_todos · editar_ficha · quitar   (la lista «Por aprobar»)
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -34,8 +35,10 @@ import {
   EXTENSION,
   MAX_BYTES_FOTO,
   MAX_FOTOS_POR_PRODUCTO,
+  aplicarComunes,
   MAX_FOTOS_POR_TURNO,
   pideReiniciar,
+  productosDeLote,
   progresoFicha,
   RESERVA_CATALOGO,
   resumenProducto,
@@ -194,13 +197,57 @@ const HERRAMIENTA: Anthropic.Tool = {
   },
 };
 
+const CAMPOS_PRODUCTO = {
+  nombre: { type: "string" },
+  precio: { type: "number", description: "precio de venta en soles (el que paga el cliente)" },
+  oferta: { type: ["number", "null"], description: "solo si la foto o el dueño dicen que hay oferta; si no, null" },
+  descripcion: { type: "string", description: "corta, solo con datos que se leen en la foto (p. ej. «Precio en tiendas S/ 1300»)" },
+  atributos: { type: "object", description: "talla, color, stock… tal como se leen en la ficha, en texto corto" },
+  fotos: { type: "array", items: { type: "string" }, description: "la ruta de la foto de ESTE producto, tal como aparece en la lista" },
+  entrega: { type: "string", description: "solo si la ficha o el dueño lo dicen" },
+  disponible: { type: "boolean", description: "true si hay para vender hoy (stock, «último par»); false si está agotado" },
+};
+
+const HERRAMIENTA_LOTE: Anthropic.Tool = {
+  name: "cargar_varios_productos",
+  description:
+    "Carga VARIOS productos de una vez, uno por foto, cuando el dueño sube varias fotos y cada una es la ficha de " +
+    "un producto con sus datos escritos (nombre, precio, talla, stock). Pasan directo a la lista «Por aprobar». " +
+    "Úsala UNA sola vez con todas las fichas del mensaje. Anota solo lo que se lee con claridad; no inventes. " +
+    "Las que no se lean o no tengan nombre y precio vuelven como rechazadas: pregunta solo por esas.",
+  input_schema: {
+    type: "object",
+    properties: { productos: { type: "array", items: { type: "object", properties: CAMPOS_PRODUCTO }, description: "un elemento por producto" } },
+    required: ["productos"],
+  },
+};
+
+const HERRAMIENTA_COMUN: Anthropic.Tool = {
+  name: "aplicar_a_todos",
+  description:
+    "Aplica a TODOS los productos de la lista «Por aprobar» lo que es igual para todos (cómo se entrega, costo " +
+    "de envío, recojo en tienda, si hay para vender hoy). Solo rellena donde falta: no pisa lo que ya tiene cada uno. " +
+    "Úsala con lo que el dueño conteste a tus preguntas generales.",
+  input_schema: {
+    type: "object",
+    properties: {
+      entrega: { type: "string", description: "p. ej. «Envío por motorizado en Lima, costo S/ 10; también recojo en tienda»" },
+      disponible: { type: "boolean" },
+      atributos: { type: "object", description: "datos iguales para todos, solo si el dueño los dijo" },
+    },
+  },
+};
+
+
 function instrucciones(existentes: any[], subidas: string[]) {
   const catalogo = existentes.length
     ? existentes.map((p) => `- id=${p.id} · ${p.nombre} · S/ ${p.precio_pen}${p.precio_oferta_pen ? ` (oferta S/ ${p.precio_oferta_pen})` : ""}`).join("\n")
     : "(todavía no hay productos)";
   return `Eres el asistente que ayuda al dueño de un negocio peruano a cargar su catálogo por chat.
-Habla en español de Perú, simple y amable, frases cortas, sin jerga. Ve de a UN producto por vez: si en las
-fotos hay varios artículos, pregunta qué fotos son de cuál y empieza por uno.
+Habla en español de Perú, simple y amable, frases cortas, sin jerga. Cuando el dueño te cuenta UN producto,
+ve de a uno. Pero si en un mismo mensaje llegan VARIAS fotos y cada foto ya es la ficha de un producto (traen
+escritos el nombre, el precio, la talla o el stock), NO las trabajes una por una: ver CARGA EN LOTE, más abajo.
+Si en las fotos hay varios artículos sin datos escritos, pregunta qué fotos son de cuál y empieza por uno.
 
 Eres un entrevistador y un buen asesor: llevas de la mano al dueño, en orden, y le explicas en una frase POR QUÉ
 importa cada dato para vender más por WhatsApp. Los pasos son seis:
@@ -219,12 +266,22 @@ repitas una pregunta ya contestada. Si dice «no hay», «no aplica» o «no hag
 Si dice «no sé» o «ya está», pasa al resumen sin insistir. Cuando ya hay nombre y precio, puede guardar en cualquier
 momento.
 
+CARGA EN LOTE (varias fichas en un mismo mensaje):
+- Lee TODAS las fotos del mensaje y llama UNA sola vez a cargar_varios_productos, con un producto por foto y la ruta
+  exacta de esa foto (el pie del mensaje las lista en orden). Eso las deja de inmediato en «Por aprobar».
+- De cada ficha toma solo lo que se lee: nombre, precio de venta, talla, color, stock. Si la ficha trae dos precios (uno
+  tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en la
+  descripción como «Precio en tiendas S/ X». Si dice que hay stock o «último par», disponible = true.
+- Después escribe UN solo mensaje con 2 o 3 preguntas generales, iguales para todos: cómo se entrega y cuánto cuesta el envío,
+  si hay recojo en tienda y qué datos pedir al cliente para separar el pedido. Con lo que conteste, llama a aplicar_a_todos.
+- No preguntes producto por producto lo que ya se lee en la ficha. Solo pregunta por las rechazadas o ilegibles.
+
 Si en este mensaje ves fotos, mira SIEMPRE las que hay en la conversación: «la foto» es la última que subió.
 Nunca digas que no puedes ver una foto que aparece en la conversación; si de verdad no se distingue, pide otra.
 
 Reglas:
 - Escribe sin renglones en blanco: frases cortas en bloques pegados, una línea debajo de otra, sin dejar líneas vacías entre ellas.
-- Haz UNA sola pregunta breve por turno. Cuando convenga, ofrécele opciones cortas para que conteste fácil
+- Haz UNA sola pregunta breve por turno (en la carga en lote, UN solo mensaje con las 2 o 3 generales). Cuando convenga, ofrécele opciones cortas para que conteste fácil
   («¿Qué tallas tienes: S, M, L?»). Empieza con una frase que confirme lo que acabas de anotar.
 - Usa la herramienta crear_o_actualizar_producto con lo que sepas; no guardas nada: el dueño toca «Guardar producto».
 - NO inventes composición, garantía, disponibilidad, envío, descuentos ni medidas. Solo lo que el dueño dijo o se ve claro.
@@ -593,10 +650,10 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
       const r = await ia().messages.create({
         model: modelo,
-        max_tokens: 1024,
+        max_tokens: 2500,   // cargar seis fichas de una vez no cabe en 1024
         system: instrucciones(existentes ?? [], b.subidas.filter((r) => !(b.cola ?? []).some((c) => (c.propuesta.fotos ?? []).includes(r)))),
         messages: mensajes,
-        tools: [HERRAMIENTA],
+        tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN],
       } as any) as Anthropic.Message;
       const u = (r as any).usage ?? {};
       uso.input_tokens += u.input_tokens ?? 0;
@@ -611,7 +668,10 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       mensajes.push({ role: "assistant", content: r.content });
       const resultados: Anthropic.ToolResultBlockParam[] = [];
       for (const llamada of usos) {
-        resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? [])) });
+        resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(
+          llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
+          : llamada.name === "aplicar_a_todos" ? aplicarATodos(b, llamada.input as any)
+          : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? [])) });
       }
       mensajes.push({ role: "user", content: resultados });
     }
@@ -635,6 +695,33 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
   } finally {
     await soltar();
   }
+}
+
+// Varias fichas de una vez: cada una pasa directo a la lista «Por aprobar». Tampoco escribe en productos.
+function aplicarLote(b: Borrador, entrada: Record<string, any>, tenant: string) {
+  b.cola = b.cola ?? [];
+  const permitidas = b.subidas.filter((r) => rutaDeNegocio(r, tenant));
+  const r = productosDeLote(entrada?.productos, permitidas, Math.max(0, MAX_COLA - b.cola.length), b.cola.map((c) => c.propuesta));
+  for (const propuesta of r.aceptados) b.cola.push({ id: crypto.randomUUID(), edita: null, propuesta });
+  return {
+    ok: r.aceptados.length > 0,
+    agregados: r.aceptados.length,
+    nombres: r.aceptados.map((p) => String(p.nombre)),
+    rechazados: r.rechazados,
+    en_lista: b.cola.length,
+    nota: r.aceptados.length
+      ? "Ya están en la lista «Por aprobar». Ahora haz UN solo mensaje con 2 o 3 preguntas generales (cómo se entrega y costo del envío, " +
+        "si hay recojo en tienda, qué datos pedir al cliente) y aplica lo que conteste con aplicar_a_todos. No preguntes producto por producto."
+      : "No se pudo cargar ninguno. Pregunta solo lo que falta.",
+  };
+}
+
+// Lo que es igual para todos: a cada producto de la lista (y al que está en curso) donde todavía falta.
+function aplicarATodos(b: Borrador, entrada: Record<string, any>) {
+  const props = [...(b.cola ?? []).map((c) => c.propuesta), ...(b.propuesta?.nombre ? [b.propuesta] : [])];
+  const cambiados = aplicarComunes(props, entrada);
+  return { ok: true, productos_actualizados: cambiados, en_lista: (b.cola ?? []).length,
+    nota: "Anotado en todos. Dile al dueño que revise y apruebe la lista a la derecha, o pregunta si falta algo." };
 }
 
 // Lo que hace la herramienta: rellenar el borrador. NO escribe en productos.
