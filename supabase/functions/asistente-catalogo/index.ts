@@ -688,7 +688,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     // Suma de lo que cuesta TODA la vuelta (puede haber varias llamadas por la herramienta).
     const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let textoFinal = "";
-    const reloj = { preparar: Date.now() - t0, modelo: 0, vueltas: 0 };
+    const reloj = { preparar: Date.now() - t0, ia: 0, vueltas: 0 };
 
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
       // La parte fija de las instrucciones va en caché (lo único que cambia entre mensajes es el catálogo y la
@@ -706,7 +706,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
         messages: mensajes,
         tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO],
       } as any) as Anthropic.Message;
-      reloj.modelo += Date.now() - tModelo;
+      reloj.ia += Date.now() - tModelo;
       reloj.vueltas++;
       const u = (r as any).usage ?? {};
       uso.input_tokens += u.input_tokens ?? 0;
