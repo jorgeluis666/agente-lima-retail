@@ -28,6 +28,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { anotar, secreto } from "../_shared/base.ts";
 import { registrarUso } from "../_shared/uso.ts";
+import { mezclarCobro } from "../_compartido/cobro.js";
 import { aBase64 } from "../_shared/whatsapp.ts";
 import {
   aplicarCampos,
@@ -222,6 +223,24 @@ const HERRAMIENTA_LOTE: Anthropic.Tool = {
   },
 };
 
+const HERRAMIENTA_COBRO: Anthropic.Tool = {
+  name: "guardar_datos_cobro",
+  description:
+    "Guarda CÓMO COBRA EL NEGOCIO (no es de un producto): Yape, Plin, cuenta bancaria, abono para separar. El agente de " +
+    "WhatsApp se los dará al cliente cuando quiera pagar. Úsala cuando el dueño cuente cómo cobra. Pasa solo lo que dijo, " +
+    "tal cual (números y nombres exactos); no inventes ninguno. Un campo en blanco lo borra.",
+  input_schema: {
+    type: "object",
+    properties: {
+      yape: { type: "string", description: "número de Yape y a nombre de quién" },
+      plin: { type: "string", description: "número de Plin" },
+      banco: { type: "string", description: "banco, número de cuenta, CCI y titular" },
+      abono: { type: "string", description: "abono para separar el pedido, p. ej. «S/ 50 por Yape»" },
+      otros: { type: "string", description: "otras indicaciones, p. ej. «enviar la captura del pago»" },
+    },
+  },
+};
+
 const HERRAMIENTA_COMUN: Anthropic.Tool = {
   name: "aplicar_a_todos",
   description:
@@ -273,7 +292,9 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
   tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en la
   descripción como «Precio en tiendas S/ X». Si dice que hay stock o «último par», disponible = true.
 - Después escribe UN solo mensaje con 2 o 3 preguntas generales, iguales para todos: cómo se entrega y cuánto cuesta el envío,
-  si hay recojo en tienda y qué datos pedir al cliente para separar el pedido. Con lo que conteste, llama a aplicar_a_todos.
+  si hay recojo en tienda y cómo cobra (Yape o Plin con su número, cuenta bancaria, abono para separar el pedido).
+  Lo de entrega y envío, llama a aplicar_a_todos. Lo de cómo cobra es del NEGOCIO, no de cada producto: guárdalo con
+  guardar_datos_cobro, con los números y nombres tal como los dijo. Nunca inventes un número o una cuenta.
 - No preguntes producto por producto lo que ya se lee en la ficha. Solo pregunta por las rechazadas o ilegibles.
 
 Si en este mensaje ves fotos, mira SIEMPRE las que hay en la conversación: «la foto» es la última que subió.
@@ -653,7 +674,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
         max_tokens: 2500,   // cargar seis fichas de una vez no cabe en 1024
         system: instrucciones(existentes ?? [], b.subidas.filter((r) => !(b.cola ?? []).some((c) => (c.propuesta.fotos ?? []).includes(r)))),
         messages: mensajes,
-        tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN],
+        tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO],
       } as any) as Anthropic.Message;
       const u = (r as any).usage ?? {};
       uso.input_tokens += u.input_tokens ?? 0;
@@ -669,7 +690,8 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       const resultados: Anthropic.ToolResultBlockParam[] = [];
       for (const llamada of usos) {
         resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(
-          llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
+          llamada.name === "guardar_datos_cobro" ? await guardarCobro(tenant, llamada.input as any)
+          : llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
           : llamada.name === "aplicar_a_todos" ? aplicarATodos(b, llamada.input as any)
           : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? [])) });
       }
@@ -714,6 +736,27 @@ function aplicarLote(b: Borrador, entrada: Record<string, any>, tenant: string) 
         "si hay recojo en tienda, qué datos pedir al cliente) y aplica lo que conteste con aplicar_a_todos. No preguntes producto por producto."
       : "No se pudo cargar ninguno. Pregunta solo lo que falta.",
   };
+}
+
+// Cómo cobra el negocio. Es del negocio, no del producto: va a la configuración (`datos_cobro`), no al borrador.
+// Mezcla campo por campo y no pisa lo que el dueño no mencionó. Sin la columna (falta correr 250-cobro.sql) o
+// sin fila de configuración, lo dice y la carga de productos sigue.
+async function guardarCobro(tenant: string, entrada: Record<string, any>) {
+  const { data, error } = await db.from("lr_suite_agenda_config").select("datos_cobro").eq("tenant_id", tenant).maybeSingle();
+  const sinColumna = !!error;
+  if (sinColumna) {
+    console.error("[asistente-catalogo] cobro", error);
+    return { ok: false, nota: "Todavía no se pueden guardar los datos de cobro. Díselo al dueño con amabilidad y sigue con los productos." };
+  }
+  const datos = mezclarCobro(data?.datos_cobro, entrada);
+  const r = data
+    ? await db.from("lr_suite_agenda_config").update({ datos_cobro: datos }).eq("tenant_id", tenant)
+    : await db.from("lr_suite_agenda_config").insert({ app_id: tenant, tenant_id: tenant, datos_cobro: datos });
+  if (r.error) {
+    console.error("[asistente-catalogo] cobro", r.error);
+    return { ok: false, nota: "No se pudo guardar. Díselo al dueño y sigue con los productos." };
+  }
+  return { ok: true, guardado: datos, nota: "Anotado: el agente de WhatsApp se lo dará al cliente cuando quiera pagar. El dueño puede revisarlo en Mejora tu Agente → Cómo cobras." };
 }
 
 // Lo que es igual para todos: a cada producto de la lista (y al que está en curso) donde todavía falta.

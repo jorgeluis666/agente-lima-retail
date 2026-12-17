@@ -754,6 +754,7 @@
     }
     // El número de pedidos esperando se ve en el menú sin tener que entrar.
     if (modoActual() === "ecommerce" && typeof contarPendientes === "function") contarPendientes().catch(() => {});
+    ponerPasoCobro();
   }
 
   function mostrarVista(cual) {
@@ -1040,6 +1041,8 @@
       $("cfgNegocioServicios").value = c.negocio_servicios || "";
       $("cfgCitaNombre").value = c.cita_nombre || "";
       $("cfgMotivoReunion").value = c.motivo_reunion || "";
+      ponerCobro(c.datos_cobro);
+      ponerPasoCobro();
 
       $("cfgSaludo").value = e.saludo || "";
       $("cfgTono").value = e.tono || "";
@@ -1063,6 +1066,32 @@
     } catch (err) {
       notaConfig("No se pudo cargar: " + mensajeDeError(err), "malo");
     }
+  }
+
+  // «Cómo cobras»: se ve solo en negocios que venden productos y solo si la base ya tiene la columna
+  // (250-cobro.sql). Sin ella el paso se esconde y NO se manda al guardar: escribir una columna que no
+  // existe rompería el guardado de toda la configuración.
+  const CAMPOS_COBRO_PANTALLA = {yape: "cfgCobroYape", plin: "cfgCobroPlin", banco: "cfgCobroBanco", abono: "cfgCobroAbono", otros: "cfgCobroOtros"};
+  const cobroDisponible = () => !!configFila && Object.hasOwn(configFila, "datos_cobro");
+
+  function ponerCobro(datos) {
+    const d = datos && typeof datos === "object" ? datos : {};
+    for (const [clave, id] of Object.entries(CAMPOS_COBRO_PANTALLA)) $(id).value = d[clave] || "";
+  }
+
+  function leerCobro() {
+    const salida = {};
+    for (const [clave, id] of Object.entries(CAMPOS_COBRO_PANTALLA)) {
+      const v = $(id).value.replace(/\s+/g, " ").trim();
+      if (v) salida[clave] = v;
+    }
+    return salida;
+  }
+
+  function ponerPasoCobro() {
+    const ver = modoActual() === "ecommerce" && cobroDisponible();
+    $("pasoCobroBoton").hidden = !ver;
+    if (!ver && $("pasoCobroBoton").classList.contains("activo")) verPasoConfig("identidad");
   }
 
   function ponerTextoInterruptor() {
@@ -1176,6 +1205,7 @@
       feriados: comas($("cfgFeriados").value),
       horario: leerHorario(),
     };
+    if (cobroDisponible()) campos.datos_cobro = leerCobro();
 
     // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
     // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
@@ -1781,6 +1811,7 @@
   const PASOS_CONFIG = {
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
     instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
+    cobro: ["Cómo cobras", "Tu Yape, Plin o cuenta, y el abono para separar: es lo que el agente le dice a quien quiere pagar."],
     horario: ["Horario", "Cuándo puede ofrecer citas y cuánto dura cada una."],
     criterio: ["Afinación de criterio", "Las preguntas que te hacen siempre, con la respuesta que quieres que dé."],
     whatsapp: ["WhatsApp", "El número por el que atiende el agente."],

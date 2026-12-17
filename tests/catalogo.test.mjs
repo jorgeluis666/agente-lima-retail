@@ -671,7 +671,7 @@ test('lote (servidor): herramientas, instrucciones y límite de salida', () => {
   const ts = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
   assert.match(ts, /name: "cargar_varios_productos"/);
   assert.match(ts, /name: "aplicar_a_todos"/);
-  assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN\]/);
+  assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO\]/);
   assert.match(ts, /llamada\.name === "cargar_varios_productos" \? aplicarLote/);
   assert.match(ts, /max_tokens: 2500/);
   const lote = ts.slice(ts.indexOf('function aplicarLote'), ts.indexOf('// Lo que hace la herramienta'));

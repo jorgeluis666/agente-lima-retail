@@ -1,6 +1,7 @@
 // Lectura y escritura de lo que el asistente necesita saber y recordar.
 import { anotar, db, lista } from "./base.ts";
 import type { Cliente } from "./cliente.ts";
+import { limpiarCobro } from "../_compartido/cobro.js";
 
 export type TipoReunion = {
   id: string;
@@ -48,6 +49,8 @@ export type Config = {
   modelo_validacion?: string;
   // Cuántos productos devuelve una búsqueda del catálogo (negocios que venden). De 1 a 10.
   catalogo_limite: number;
+  // Cómo cobra el negocio (Yape, Plin, cuenta, abono). Ver _compartido/cobro.js. `{}` si no cargó nada.
+  datos_cobro: Record<string, string>;
 };
 
 export type Estandares = {
@@ -169,6 +172,7 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     modelo_conversacion: fila.modelo_conversacion || "claude-haiku-5-5",
     modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
     catalogo_limite: Math.min(10, Math.max(1, Number(fila.catalogo_limite ?? 5))),
+    datos_cobro: limpiarCobro(fila.datos_cobro),
   };
 }
 
