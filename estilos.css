@@ -1356,3 +1356,12 @@ a { color: var(--azul); }
 .cobro-mp { border: 1px solid var(--borde, #e5e7eb); border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; background: #fff; }
 .cobro-mp h3 { margin: 0 0 6px; font-size: var(--subtitulo-chico); }
 .cobro-mp .acciones-linea { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+
+/* Diagnóstico de respuestas: una fila por respuesta con su tiempo total y el desglose debajo. */
+.diag-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.diag-lista { display: flex; flex-direction: column; gap: 8px; }
+.diag-fila { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.diag-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.diag-cuando, .diag-cliente { color: var(--suave); font-size: var(--texto-pequeno); }
+.diag-total { margin-left: auto; }
+.diag-desglose { margin-top: 4px; }

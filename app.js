@@ -1050,6 +1050,7 @@
       $("cfgMotivoReunion").value = c.motivo_reunion || "";
       ponerCobro(c.datos_cobro);
       ponerPasoCobro();
+      ponerVelocidad(c);
 
       $("cfgSaludo").value = e.saludo || "";
       $("cfgTono").value = e.tono || "";
@@ -1182,6 +1183,111 @@
     if (!ver && $("pasoCobroBoton").classList.contains("activo")) verPasoConfig("identidad");
   }
 
+  // ── Velocidad y botones, y diagnóstico ──────────────────────────────────
+  // Solo para negocios que venden y solo si la base ya tiene las columnas (270 y 280).
+  const velocidadDisponible = () => !!configFila && Object.hasOwn(configFila, "ventana_historial") &&
+    Object.hasOwn(configFila, "umbral_lista");
+  const ACCIONES_SI = ["fotos", "botones", "preguntar"];
+
+  function ponerVelocidad(c) {
+    $("cfgUsarBotones").checked = c.usar_botones !== false;
+    $("cfgUmbralLista").value = String(Math.min(6, Math.max(2, Number(c.umbral_lista) || 4)));
+    $("cfgVerAmbos").checked = c.boton_ver_ambos !== false;
+    const v = Math.min(12, Math.max(4, Number(c.ventana_historial) || 6));
+    $("cfgVentana").value = String(v);
+    $("cfgVentanaValor").textContent = String(v);
+    $("cfgAccionSi").value = ACCIONES_SI.includes(c.accion_si_foto) ? c.accion_si_foto : "fotos";
+    ponerEstadoVelocidad();
+    const ver = modoActual() === "ecommerce" && velocidadDisponible();
+    $("pasoVelocidadBoton").hidden = !ver;
+    $("pasoDiagnosticoBoton").hidden = !ver;
+    for (const b of [$("pasoVelocidadBoton"), $("pasoDiagnosticoBoton")]) {
+      if (!ver && b.classList.contains("activo")) verPasoConfig("identidad");
+    }
+  }
+
+  // Sin botones automáticos, todo sale como texto: lo que depende de ellos se apaga.
+  function ponerEstadoVelocidad() {
+    const on = $("cfgUsarBotones").checked;
+    $("cfgUmbralLista").disabled = !on;
+    $("cfgVerAmbos").disabled = !on;
+  }
+  $("cfgUsarBotones").addEventListener("change", ponerEstadoVelocidad);
+  $("cfgVentana").addEventListener("input", () => { $("cfgVentanaValor").textContent = $("cfgVentana").value; });
+
+  function leerVelocidad() {
+    const accion = $("cfgAccionSi").value;
+    return {
+      usar_botones: $("cfgUsarBotones").checked,
+      umbral_lista: Math.min(6, Math.max(2, Number($("cfgUmbralLista").value) || 4)),
+      boton_ver_ambos: $("cfgVerAmbos").checked,
+      ventana_historial: Math.min(12, Math.max(4, Math.trunc(Number($("cfgVentana").value)) || 6)),
+      accion_si_foto: ACCIONES_SI.includes(accion) ? accion : "fotos",
+    };
+  }
+
+  // Diagnóstico: las últimas respuestas del agente con sus tiempos. Salen de la bitácora por una
+  // función que solo devuelve las del negocio de quien mira y nunca el contenido de los mensajes.
+  let diagFilas = [];
+  let diagFiltro = "todas";
+  const tiempo = (ms) => ms == null ? "—" : ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms";
+
+  async function cargarDiagnostico() {
+    if (!cuenta) return;
+    $("diagNota").textContent = "Cargando…";
+    const r = await db.rpc("lr_agente_mis_respuestas", {p_tenant: cuenta.tenant_id, p_limite: 100});
+    if (r.error) {
+      $("diagNota").textContent = "No se pudo cargar: " + mensajeDeError(r.error);
+      return;
+    }
+    diagFilas = Array.isArray(r.data) ? r.data : [];
+    pintarDiagnostico();
+  }
+
+  function pintarDiagnostico() {
+    const caja = $("diagLista");
+    caja.textContent = "";
+    const filas = diagFilas.filter((f) => diagFiltro === "todas" || (f.etiquetas || []).includes(diagFiltro));
+    $("diagNota").textContent = diagFilas.length
+      ? filas.length + " de " + diagFilas.length + " respuestas"
+      : "Todavía no hay respuestas registradas con tiempos.";
+    for (const f of filas) {
+      const fila = nodo("div", "diag-fila");
+      const cab = nodo("div", "diag-cab");
+      const cuando = new Date(f.creado_at);
+      cab.appendChild(nodo("span", "diag-cuando", cuando.toLocaleString("es-PE", {
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima",
+      })));
+      cab.appendChild(nodo("span", "diag-cliente", "…" + String(f.wa_id || "").slice(-4)));
+      const m = f.ms || {};
+      cab.appendChild(nodo("b", "diag-total", tiempo(m.total)));
+      for (const et of f.etiquetas || []) {
+        cab.appendChild(nodo("span", "etiqueta atencion",
+          et === "lenta" ? "Lenta" : "Repetición"));
+      }
+      fila.appendChild(cab);
+      fila.appendChild(nodo("div", "diag-desglose suave pequeno",
+        f.evento === "respondido"
+          ? "Previo " + tiempo(m.previo) + " · Modelo " + tiempo(m.modelo) + " · Herramientas (catálogo y fotos) " +
+            tiempo(m.herramientas) + " · Revisor " + tiempo(m.revisor) + " · Envío " + tiempo(m.envio)
+          : "Atajo: sin modelo ni revisor"));
+      caja.appendChild(fila);
+    }
+  }
+
+  for (const b of document.querySelectorAll("#diagFiltros [data-diag]")) {
+    b.addEventListener("click", () => {
+      diagFiltro = b.dataset.diag;
+      for (const o of document.querySelectorAll("#diagFiltros [data-diag]")) {
+        const on = o === b;
+        o.classList.toggle("activa", on);
+        o.setAttribute("aria-pressed", String(on));
+      }
+      pintarDiagnostico();
+    });
+  }
+  $("diagActualizar").addEventListener("click", cargarDiagnostico);
+
   function ponerTextoInterruptor() {
     $("cfgBotActivoTexto").textContent = $("cfgBotActivo").checked
       ? "El agente contesta solo"
@@ -1294,6 +1400,8 @@
       horario: leerHorario(),
     };
     if (cobroDisponible()) campos.datos_cobro = leerCobro();
+    // Solo si la base ya tiene las columnas (270 y 280): escribir una que no existe rompería el guardado entero.
+    if (velocidadDisponible()) Object.assign(campos, leerVelocidad());
 
     // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
     // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
@@ -1899,6 +2007,8 @@
   const PASOS_CONFIG = {
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
     instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
+    velocidad: ["Velocidad y botones", "Botones y listas de WhatsApp, cuánto recuerda el agente y qué hace ante un «sí» sin nombre."],
+    diagnostico: ["Diagnóstico", "Cuánto tarda cada respuesta y dónde se va el tiempo. Marca las repetidas y las lentas."],
     cobro: ["Cómo cobras", "Tu Yape, Plin o cuenta, y el abono para separar: es lo que el agente le dice a quien quiere pagar."],
     horario: ["Horario", "Cuándo puede ofrecer citas y cuánto dura cada una."],
     criterio: ["Afinación de criterio", "Las preguntas que te hacen siempre, con la respuesta que quieres que dé."],
@@ -1914,7 +2024,8 @@
     for (const bloque of $("vistaMejora").querySelectorAll("[data-paso]")) {
       bloque.hidden = bloque.dataset.paso !== paso;
     }
-    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad";
+    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad" || paso === "diagnostico";
+    if (paso === "diagnostico") cargarDiagnostico();
     $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
     $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
   }

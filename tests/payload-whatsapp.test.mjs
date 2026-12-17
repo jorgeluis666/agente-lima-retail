@@ -101,3 +101,22 @@ test('SQL 280: umbral de lista y botón «Ver ambos»', () => {
   const d = leer('supabase/functions/_shared/datos.ts');
   assert.match(d, /boton_ver_ambos: fila\.boton_ver_ambos !== false/);
 });
+
+test('Mejora tu Agente: pasos de velocidad y diagnóstico, controles guardados y diagnóstico sin contenido de mensajes', () => {
+  const h = leer('index.html');
+  for (const id of ['cfgUsarBotones', 'cfgUmbralLista', 'cfgVerAmbos', 'cfgVentana', 'cfgAccionSi', 'diagFiltros', 'diagLista']) {
+    assert.ok(h.includes(`id="${id}"`), id);
+  }
+  assert.match(h, /min="4" max="12"/);
+  assert.match(h, /data-diag="repeticion"[^>]*>Loop \/ Repetición/);
+  assert.match(h, /data-diag="lenta"[^>]*>Respuesta lenta/);
+  for (const v of ['fotos', 'botones', 'preguntar']) assert.ok(h.includes(`<option value="${v}"`), v);
+  const a = leer('app.js');
+  assert.match(a, /if \(velocidadDisponible\(\)\) Object\.assign\(campos, leerVelocidad\(\)\)/);
+  assert.match(a, /db\.rpc\("lr_agente_mis_respuestas"/);
+  assert.match(a, /ventana_historial: Math\.min\(12, Math\.max\(4,/);
+  const sql = leer('supabase/sql/290-diagnostico-respuestas.sql');
+  assert.match(sql, /security definer/);
+  assert.match(sql, /m\.user_id = auth\.uid\(\) and m\.tenant_id = p_tenant/);
+  assert.ok(!/texto|contenido/.test(sql.split('jsonb_build_object')[1].split(') as f')[0]), 'no devuelve mensajes');
+});
