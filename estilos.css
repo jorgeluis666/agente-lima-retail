@@ -981,6 +981,10 @@ a { color: var(--azul); }
 .prod-campo input { min-height: 48px; font: inherit; font-size: var(--campo-texto); font-weight: 400; padding: 8px 12px; border: 2px solid var(--borde); border-radius: 10px; }
 .prod-cola-form .prod-botones { grid-column: 1 / -1; }
 .prod-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+/* La barra que pliega y abre la zona del asistente de carga. `display: grid` de .prod-arriba pisaría el
+   atributo hidden, por eso se repite aquí. */
+.prod-carga-barra { display: flex; }
+.prod-carga-barra[hidden], .prod-arriba[hidden] { display: none; }
 /* El chat es lo que se lee: la tarjeta ocupa el alto de la pantalla y el hilo se lleva todo lo que sobra
    (título, avance y caja de escribir son de alto fijo). */
 .prod-arriba { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; align-items: stretch;

@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=68">
+<link rel="stylesheet" href="estilos.css?v=69">
 </head>
 <body>
 
@@ -980,7 +980,15 @@
       </div>
       <div class="prod-layout" id="prodLayout" data-pestana="chat">
 
-        <div class="prod-arriba">
+        <!-- Con el primer producto ya cargado la zona del asistente se pliega y deja la tabla arriba:
+             esta barra la vuelve a abrir. Mientras haya algo a medias o por aprobar, sigue abierta. -->
+        <div class="prod-carga-barra" id="prodCargaBarra" hidden>
+          <button type="button" class="boton" id="prodCargaToggle" aria-expanded="false" aria-controls="prodArriba">
+            Cargar más productos con el asistente <span aria-hidden="true">▾</span>
+          </button>
+        </div>
+
+        <div class="prod-arriba" id="prodArriba">
           <section class="prod-chat" aria-label="Asistente de carga">
             <div class="prod-chat-cab">
               <h2>Asistente de Carga · Cuéntame qué vendes</h2>
@@ -1459,6 +1467,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=68"></script>
+<script src="app.js?v=69"></script>
 </body>
 </html>
