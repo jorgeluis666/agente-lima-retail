@@ -1099,7 +1099,84 @@
     return salida;
   }
 
+  // ── Cobro con Mercado Pago ─────────────────────────────────────────────────
+  // Estados: «plataforma» (cobra con la cuenta de Lima Retail: la demo), «propia» (el negocio conectó la
+  // suya) o ninguno (todavía no cobra por link). Los tokens nunca llegan aquí: solo el estado.
+  async function llamarMercadoPago(accion) {
+    const r = await fetch(cfg.url + "/functions/v1/conectar-mercadopago", {
+      method: "POST",
+      headers: {"content-type": "application/json", Authorization: "Bearer " + sesion.access_token},
+      body: JSON.stringify({accion}),
+    });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok || !datos.ok) throw new Error(datos.error || "No se pudo completar la acción.");
+    return datos;
+  }
+
+  async function pintarCobroMp() {
+    const caja = $("cobroMp");
+    if (modoActual() !== "ecommerce") { caja.hidden = true; return; }
+    let estado = null;
+    try {
+      const {data, error} = await db.rpc("lr_agente_mi_cobro_mp");
+      if (!error) estado = data;
+    } catch { /* sin estado: se muestra como «no conectado» */ }
+    caja.hidden = false;
+    const modo = estado?.modo || null;
+    const activo = estado?.activo === true;
+    $("cobroMpConectar").hidden = modo === "propia" && activo;
+    $("cobroMpDesconectar").hidden = !(modo === "propia" && activo);
+    $("cobroMpConectar").textContent = modo === "propia" ? "Volver a conectar mi Mercado Pago" : "Conectar mi Mercado Pago";
+    $("cobroMpTexto").textContent =
+      modo === "propia" && activo
+        ? "Conectado. Tus clientes pagan con un link de Mercado Pago (Yape o tarjeta) y el dinero llega a tu cuenta. El pedido se confirma solo cuando el pago se acredita."
+        : (modo === "plataforma" || modo === "plataforma_prueba") && activo
+          ? "Estás cobrando con la cuenta de Lima Retail (modo demostración). Tus clientes pagan con un link y el pedido se confirma solo cuando el pago se acredita."
+          : "Conecta tu cuenta de Mercado Pago para que el agente le pase a tu cliente un link de pago (Yape o tarjeta) y confirme el pedido apenas se acredite. Mientras tanto, el agente da los datos de abajo.";
+  }
+
+  $("cobroMpConectar").addEventListener("click", async () => {
+    const nota = $("cobroMpNota");
+    nota.textContent = "Un momento…";
+    try {
+      const datos = await llamarMercadoPago("iniciar");
+      if (!datos.disponible) {
+        nota.textContent = "La conexión con Mercado Pago estará disponible muy pronto. Mientras tanto, usa los datos de abajo.";
+        return;
+      }
+      location.href = datos.url;
+    } catch (e) {
+      nota.textContent = e.message;
+    }
+  });
+
+  $("cobroMpDesconectar").addEventListener("click", async () => {
+    if (!confirm("¿Desconectar tu Mercado Pago? El agente dejará de enviar links de pago.")) return;
+    const nota = $("cobroMpNota");
+    try {
+      await llamarMercadoPago("desconectar");
+      nota.textContent = "Desconectado.";
+      await pintarCobroMp();
+    } catch (e) {
+      nota.textContent = e.message;
+    }
+  });
+
+  // La vuelta de Mercado Pago trae ?mp=ok o ?mp=error; se avisa una vez y se limpia la dirección.
+  (function recogerVueltaDeMercadoPago() {
+    const params = new URLSearchParams(location.search);
+    const mp = params.get("mp");
+    if (!mp) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    window.addEventListener("load", () => {
+      $("cobroMpNota").textContent = mp === "ok"
+        ? "Listo: tu Mercado Pago quedó conectado."
+        : "No se pudo conectar tu Mercado Pago. Inténtalo de nuevo.";
+    });
+  })();
+
   function ponerPasoCobro() {
+    pintarCobroMp();
     const ver = modoActual() === "ecommerce" && cobroDisponible();
     $("pasoCobroBoton").hidden = !ver;
     if (!ver && $("pasoCobroBoton").classList.contains("activo")) verPasoConfig("identidad");
@@ -3185,7 +3262,7 @@
   const precioDeHoy = (p) =>
     p.precio_oferta_pen != null && Number(p.precio_oferta_pen) > 0 && Number(p.precio_oferta_pen) < Number(p.precio_pen)
       ? Number(p.precio_oferta_pen) : Number(p.precio_pen);
-  const ETIQUETA_PAGO = {yape: "Yape", plin: "Plin", transferencia: "Transferencia", efectivo: "Efectivo", otro: "Otro"};
+  const ETIQUETA_PAGO = {yape: "Yape", plin: "Plin", transferencia: "Transferencia", efectivo: "Efectivo", otro: "Otro", mercadopago: "Mercado Pago"};
 
   function haceCuanto(iso) {
     const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);
