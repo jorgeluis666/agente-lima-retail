@@ -683,3 +683,37 @@ test('lote (servidor): herramientas, instrucciones y límite de salida', () => {
   const cuerpo = prompt.slice(prompt.indexOf('return `Eres') + 8, prompt.indexOf('Catálogo actual del negocio'));
   assert.ok(!cuerpo.includes('`'), 'sin comillas invertidas dentro del texto (rompe deno check)');
 });
+
+// ── Latencia del asistente ────────────────────────────────────────────────────
+test('latencia (servidor): una sola vuelta, modelo rápido para texto, fotos en paralelo y caché', () => {
+  const ts = readFileSync(new URL('../supabase/functions/asistente-catalogo/index.ts', import.meta.url), 'utf8');
+  const t = ts.slice(ts.indexOf('async function turno'));
+  // reserva y catálogo a la vez
+  assert.match(t, /const \[\{ data: reserva \}, \{ data: existentes \}\] = await Promise\.all\(\[/);
+  // fotos de este mensaje y previas en paralelo
+  assert.match(t, /const \[imagenes\] = await Promise\.all\(\[\s*Promise\.all\(fotos\.map/);
+  // las que ya son pastilla no se reenvían
+  assert.match(t, /!enLista\.has\(r\)/);
+  // modelo: bueno con imágenes, rápido con solo texto
+  assert.match(t, /imagenes\.length \|\| porRuta\.size/);
+  assert.match(t, /CATALOGO_MODELO_TEXTO"\) \|\| "claude-haiku-5-5"/);
+  // la parte fija de las instrucciones, en caché
+  assert.match(t, /cache_control: \{ type: "ephemeral" \}/);
+  // una sola vuelta si ya escribió su mensaje y las herramientas terminales salieron bien
+  assert.match(ts, /const TERMINALES = new Set\(\["cargar_varios_productos", "aplicar_a_todos", "guardar_datos_cobro"\]\)/);
+  assert.match(t, /if \(textoFinal && sinNovedad\) break;/);
+  assert.match(t, /\(salida\.rechazados \?\? \[\]\)\.length\) sinNovedad = false/);
+  // tiempos
+  assert.match(t, /ms, borrador: vista/);
+  // el prompt pide escribir el mensaje antes de llamar a las herramientas
+  const prompt = ts.slice(ts.indexOf('return `Eres'), ts.indexOf('Catálogo actual del negocio'));
+  assert.match(prompt, /Escríbelo PRIMERO y, en ese mismo\s+turno, llama a las herramientas/);
+  assert.match(prompt, /No escribas descripción/);
+  assert.ok(!prompt.slice(8).includes('`'), 'sin comillas invertidas dentro del texto (rompe deno check)');
+});
+
+test('latencia (pantalla): las firmas de fotos se piden juntas y las fotos se decodifican aparte', () => {
+  const js = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(js, /await firmarFotos\(\[\.\.\.\(b\?\.ficha\?\.fotos \|\| \[\]\), \.\.\.\(b\?\.cola \|\| \[\]\)\.flatMap/);
+  assert.match(js, /img\.decoding = "async"/);
+});

@@ -2035,6 +2035,7 @@
     const img = nodo("img", clase || "prod-foto");
     img.alt = alt || "Foto del producto";
     img.loading = "lazy";
+    img.decoding = "async";   // decodificar la foto fuera del hilo principal: el chat no se traba al llegar el lote
     const url = urlsFotos.get(ruta);
     if (url) img.src = url;
     return img;
@@ -2108,6 +2109,9 @@
       burbuja("asistente", t.asistente);
     }
     pintarSugerenciasProd();
+    // Las firmas de todas las fotos del panel, en UNA sola petición: antes cada bloque pedía las suyas y
+    // esperaba a la anterior. El chat ya está pintado arriba, así que lo que se ve primero es el texto.
+    await firmarFotos([...(b?.ficha?.fotos || []), ...(b?.cola || []).flatMap((c) => c.producto?.fotos || [])]);
     await pintarFilaBorrador();
     await pintarVistaPrevia();
     await pintarCola();

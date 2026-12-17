@@ -50,6 +50,9 @@ import {
 
 const BUCKET = "productos-catalogo";
 const MAX_VUELTAS = 3;
+// Herramientas cuyo resultado no cambia lo que el modelo le dice al dueño: si salen bien y el modelo ya escribió su
+// mensaje, se corta ahí y no se hace una segunda llamada.
+const TERMINALES = new Set(["cargar_varios_productos", "aplicar_a_todos", "guardar_datos_cobro"]);
 // Productos completos esperando aprobación. Más de diez a la vez ya no se revisan con cuidado.
 const MAX_COLA = 10;
 const TEXTO_REINICIO = "¡Listo! Empezamos de nuevo. Envíame una foto o cuéntame qué producto quieres subir.";
@@ -202,7 +205,7 @@ const CAMPOS_PRODUCTO = {
   nombre: { type: "string" },
   precio: { type: "number", description: "precio de venta en soles (el que paga el cliente)" },
   oferta: { type: ["number", "null"], description: "solo si la foto o el dueño dicen que hay oferta; si no, null" },
-  descripcion: { type: "string", description: "corta, solo con datos que se leen en la foto (p. ej. «Precio en tiendas S/ 1300»)" },
+  descripcion: { type: "string", description: "NO la uses al cargar varios: déjala fuera (ahorra tiempo); el precio de referencia va en atributos" },
   atributos: { type: "object", description: "talla, color, stock… tal como se leen en la ficha, en texto corto" },
   fotos: { type: "array", items: { type: "string" }, description: "la ruta de la foto de ESTE producto, tal como aparece en la lista" },
   entrega: { type: "string", description: "solo si la ficha o el dueño lo dicen" },
@@ -289,12 +292,16 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
 - Lee TODAS las fotos del mensaje y llama UNA sola vez a cargar_varios_productos, con un producto por foto y la ruta
   exacta de esa foto (el pie del mensaje las lista en orden). Eso las deja de inmediato en «Por aprobar».
 - De cada ficha toma solo lo que se lee: nombre, precio de venta, talla, color, stock. Si la ficha trae dos precios (uno
-  tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en la
-  descripción como «Precio en tiendas S/ X». Si dice que hay stock o «último par», disponible = true.
-- Después escribe UN solo mensaje con 2 o 3 preguntas generales, iguales para todos: cómo se entrega y cuánto cuesta el envío,
+  tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en atributos
+  como «Precio en tiendas». No escribas descripción: es opcional y alarga la espera. Si dice que hay stock o «último
+  par», disponible = true. Atributos cortos: talla, color, stock.
+- Tu respuesta lleva UN solo mensaje con 2 o 3 preguntas generales, iguales para todos. Escríbelo PRIMERO y, en ese mismo
+  turno, llama a las herramientas: así el dueño lo recibe sin esperar otra vuelta. Las preguntas son: cómo se entrega y cuánto cuesta el envío,
   si hay recojo en tienda y cómo cobra (Yape o Plin con su número, cuenta bancaria, abono para separar el pedido).
   Lo de entrega y envío, llama a aplicar_a_todos. Lo de cómo cobra es del NEGOCIO, no de cada producto: guárdalo con
   guardar_datos_cobro, con los números y nombres tal como los dijo. Nunca inventes un número o una cuenta.
+  Cuando el dueño te conteste esas preguntas, escribe primero una frase corta de confirmación y llama a las dos
+  herramientas a la vez, en el mismo turno.
 - No preguntes producto por producto lo que ya se lee en la ficha. Solo pregunta por las rechazadas o ilegibles.
 
 Si en este mensaje ves fotos, mira SIEMPRE las que hay en la conversación: «la foto» es la última que subió.
@@ -576,6 +583,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
   const op = String(cuerpo.op_id ?? "");
   if (!/^[\w-]{8,64}$/.test(op)) return responder({ error: "Falta la clave del mensaje." }, 400);
   const mensaje = String(cuerpo.mensaje ?? "").trim().slice(0, 1500);
+  const t0 = Date.now();
 
   // «Borra el chat», «empezar de nuevo»: se hace, sin llamar al modelo y sin cobrar. No cuenta como turno.
   const trajoFotos = Array.isArray(cuerpo.fotos) && cuerpo.fotos.length > 0;
@@ -602,8 +610,16 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
   }
   if (!mensaje && !fotos.length) return responder({ error: "Escribe algo o sube una foto." }, 400);
 
-  // El margen, antes de gastar nada. Sin saldo no se llama al modelo.
-  const { data: reserva } = await db.rpc("lr_agente_reservar_tokens", { p_tenant: tenant, p_monto: RESERVA_CATALOGO });
+  // El margen, antes de gastar nada. Sin saldo no se llama al modelo. La lista del catálogo se pide a la vez:
+  // son dos consultas que no dependen una de otra, y esperar cada una por separado era tiempo perdido.
+  const [{ data: reserva }, { data: existentes }] = await Promise.all([
+    db.rpc("lr_agente_reservar_tokens", { p_tenant: tenant, p_monto: RESERVA_CATALOGO }),
+    // Lo que ya existe, para poder editar por id verificado.
+    db.from("lr_agente_productos")
+      .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, activo, fotos")
+      .eq("tenant_id", tenant).is("archivado_at", null)
+      .order("nombre").limit(50),
+  ]);
   if (!reserva?.ok) {
     const motivo = reserva?.motivo === "sin_tokens"
       ? "Se acabaron tus tokens de este mes. Puedes mejorar tu plan o esperar a que se renueve."
@@ -614,45 +630,50 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
   const soltar = () => db.rpc("lr_agente_liberar_reserva", { p_reserva: reservaId }).then(() => {}, () => {});
 
   try {
-    // Lo que ya existe, para poder editar por id verificado.
-    const { data: existentes } = await db.from("lr_agente_productos")
-      .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, activo, fotos")
-      .eq("tenant_id", tenant).is("archivado_at", null)
-      .order("nombre").limit(50);
     const ids = new Set((existentes ?? []).map((p: any) => p.id));
 
-    // La entrevista es la primera impresión del producto y lee fotos: un modelo mejor que el de las
-    // conversaciones con compradores. Se puede cambiar sin tocar código con CATALOGO_MODELO.
-    const modelo = Deno.env.get("CATALOGO_MODELO") || "claude-sonnet-5-5";
-
-    // Las fotos de este mensaje, descargadas del bucket con la llave del servidor.
-    const imagenes: Anthropic.ImageBlockParam[] = [];
-    for (const ruta of fotos) {
+    const aBloque = (bytes: Uint8Array): Anthropic.ImageBlockParam | null => {
+      const mime = tipoDeImagen(bytes);
+      return mime ? { type: "image", source: { type: "base64", media_type: mime as any, data: aBase64(bytes) } } : null;
+    };
+    const bajar = async (ruta: string) => {
       const { data: archivo, error } = await db.storage.from(BUCKET).download(ruta);
       if (error || !archivo) throw error ?? new Error("foto no disponible");
-      const bytes = new Uint8Array(await archivo.arrayBuffer());
-      const mime = tipoDeImagen(bytes);
-      if (!mime) throw new Error("foto ilegible");
-      imagenes.push({ type: "image", source: { type: "base64", media_type: mime as any, data: aBase64(bytes) } });
-    }
+      return new Uint8Array(await archivo.arrayBuffer());
+    };
 
     // Las fotos de los últimos mensajes se vuelven a mostrar: el hilo guardado es solo texto, y sin esto el
-    // modelo decía «la gorra de la foto» y en el turno siguiente «no logro ver la foto».
+    // modelo decía «la gorra de la foto» y en el turno siguiente «no logro ver la foto». Las que ya son una
+    // pastilla de la lista NO se reenvían: ya se leyeron y cada foto de más es tiempo de espera.
+    const enLista = new Set((b.cola ?? []).flatMap((c) => c.propuesta.fotos ?? []));
     const previas: string[] = [];
     for (const t of b.turnos.slice(-2)) for (const r of t.fotos ?? []) {
-      if (!fotos.includes(r) && b.subidas.includes(r) && !previas.includes(r)) previas.push(r);
+      if (!fotos.includes(r) && b.subidas.includes(r) && !enLista.has(r) && !previas.includes(r)) previas.push(r);
     }
+    const cupo = MAX_FOTOS_POR_TURNO - fotos.length;
     const porRuta = new Map<string, Anthropic.ImageBlockParam>();
-    const cupo = MAX_FOTOS_POR_TURNO - imagenes.length;
-    for (const ruta of cupo > 0 ? previas.slice(-cupo) : []) {
-      try {
-        const { data: archivo } = await db.storage.from(BUCKET).download(ruta);
-        if (!archivo) continue;
-        const bytes = new Uint8Array(await archivo.arrayBuffer());
-        const mime = tipoDeImagen(bytes);
-        if (mime) porRuta.set(ruta, { type: "image", source: { type: "base64", media_type: mime as any, data: aBase64(bytes) } });
-      } catch { /* una foto vieja que ya no está no frena el turno */ }
-    }
+
+    // Todas a la vez: seis descargas una tras otra eran seis esperas.
+    const [imagenes] = await Promise.all([
+      Promise.all(fotos.map(async (ruta) => {
+        const bloque = aBloque(await bajar(ruta));
+        if (!bloque) throw new Error("foto ilegible");
+        return bloque;
+      })),
+      Promise.all((cupo > 0 ? previas.slice(-cupo) : []).map(async (ruta) => {
+        try {
+          const bloque = aBloque(await bajar(ruta));
+          if (bloque) porRuta.set(ruta, bloque);
+        } catch { /* una foto vieja que ya no está no frena el turno */ }
+      })),
+    ]);
+
+    // La entrevista lee fotos: con imágenes va el modelo bueno (CATALOGO_MODELO). Con solo texto —contestar el
+    // envío, el precio— no hace falta ver nada y va el rápido (CATALOGO_MODELO_TEXTO). Ambos se cambian sin
+    // tocar código.
+    const modelo = imagenes.length || porRuta.size
+      ? (Deno.env.get("CATALOGO_MODELO") || "claude-sonnet-5-5")
+      : (Deno.env.get("CATALOGO_MODELO_TEXTO") || "claude-haiku-5-5");
     const mensajes: Anthropic.MessageParam[] = [];
     for (const t of b.turnos.slice(-8)) {
       const vistas = (t.fotos ?? []).map((r) => porRuta.get(r)).filter(Boolean) as Anthropic.ImageBlockParam[];
@@ -667,15 +688,26 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     // Suma de lo que cuesta TODA la vuelta (puede haber varias llamadas por la herramienta).
     const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let textoFinal = "";
+    const reloj = { preparar: Date.now() - t0, modelo: 0, vueltas: 0 };
 
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+      // La parte fija de las instrucciones va en caché (lo único que cambia entre mensajes es el catálogo y la
+      // lista de fotos, que van después): se lee más rápido y cuesta menos.
+      const instruccion = instrucciones(existentes ?? [], b.subidas.filter((r) => !(b.cola ?? []).some((c) => (c.propuesta.fotos ?? []).includes(r))));
+      const corte = instruccion.indexOf("\n\nCatálogo actual del negocio");
+      const sistema = corte > 0
+        ? [{ type: "text", text: instruccion.slice(0, corte), cache_control: { type: "ephemeral" } }, { type: "text", text: instruccion.slice(corte) }]
+        : instruccion;
+      const tModelo = Date.now();
       const r = await ia().messages.create({
         model: modelo,
         max_tokens: 2500,   // cargar seis fichas de una vez no cabe en 1024
-        system: instrucciones(existentes ?? [], b.subidas.filter((r) => !(b.cola ?? []).some((c) => (c.propuesta.fotos ?? []).includes(r)))),
+        system: sistema,
         messages: mensajes,
         tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO],
       } as any) as Anthropic.Message;
+      reloj.modelo += Date.now() - tModelo;
+      reloj.vueltas++;
       const u = (r as any).usage ?? {};
       uso.input_tokens += u.input_tokens ?? 0;
       uso.output_tokens += u.output_tokens ?? 0;
@@ -688,13 +720,19 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
 
       mensajes.push({ role: "assistant", content: r.content });
       const resultados: Anthropic.ToolResultBlockParam[] = [];
+      // Si todas las llamadas fueron de las que no cambian lo que se le dice al dueño (cargar varios, aplicar a
+      // todos, guardar el cobro), salieron bien y el modelo ya escribió su mensaje ANTES de llamarlas, no hace
+      // falta otra vuelta solo para repetirlo: es la mitad del tiempo de espera.
+      let sinNovedad = true;
       for (const llamada of usos) {
-        resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(
-          llamada.name === "guardar_datos_cobro" ? await guardarCobro(tenant, llamada.input as any)
+        const salida: any = llamada.name === "guardar_datos_cobro" ? await guardarCobro(tenant, llamada.input as any)
           : llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
           : llamada.name === "aplicar_a_todos" ? aplicarATodos(b, llamada.input as any)
-          : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? [])) });
+          : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? []);
+        if (!TERMINALES.has(llamada.name) || salida?.ok !== true || (salida.rechazados ?? []).length) sinNovedad = false;
+        resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(salida) });
       }
+      if (textoFinal && sinNovedad) break;
       mensajes.push({ role: "user", content: resultados });
     }
 
@@ -709,7 +747,9 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     pasarALaLista(b);
     b.turnos = b.turnos.slice(-30);
     await guardarBorrador(tenant, userId, b, version);
-    return responder({ ok: true, texto: textoFinal, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
+    const ms = { ...reloj, total: Date.now() - t0 };
+    console.log("[asistente-catalogo] turno", JSON.stringify({ modelo, fotos: fotos.length, ...ms }));
+    return responder({ ok: true, texto: textoFinal, ms, borrador: vista(b, await fotosDelProducto(tenant, b.edita)) });
   } catch (e) {
     console.error("[asistente-catalogo] turno", e);
     // Si el modelo falló antes de cobrar, no se cobró nada. La reserva se suelta abajo.
