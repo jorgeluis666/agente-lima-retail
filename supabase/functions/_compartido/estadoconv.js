@@ -117,7 +117,10 @@ export function tallaDe(textosCliente) {
 
 /** La marca común a los modelos («Hoka»), o null si hay varias. */
 export function marcaDe(productos) {
-  const marcas = new Set((productos || []).map((p) => String(p.nombre || "").trim().split(/\s+/)[0]).filter(Boolean));
+  // La marca escrita en el producto manda; si falta, la primera palabra del nombre.
+  const marcas = new Set((productos || []).map((p) =>
+    String(p.datos_registrados?.marca || String(p.nombre || "").trim().split(/\s+/)[0]).trim()
+  ).filter(Boolean));
   return marcas.size === 1 ? [...marcas][0] : null;
 }
 

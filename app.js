@@ -2515,8 +2515,14 @@
 
   // Las celdas comunes a una fila de producto y a la del borrador.
   // Atributos como en una ficha: «Color: negro», una línea cada uno. Hasta dos; el resto, «+N más».
+  // La marca tiene su propia columna: no se repite entre los atributos.
+  const marcaDeAtributos = (a) => {
+    const clave = Object.keys(a || {}).find((k) => k.toLowerCase() === "marca");
+    return clave ? String(a[clave] || "").trim() : "";
+  };
+
   function atributosEnLineas(a) {
-    const pares = Object.entries(a || {}).filter(([, v]) => v);
+    const pares = Object.entries(a || {}).filter(([k, v]) => v && k.toLowerCase() !== "marca");
     const caja = nodo("div", "prod-atributos");
     if (!pares.length) return null;
     for (const [k, v] of pares.slice(0, 2)) caja.append(nodo("div", null, (k === "Dato" ? "" : k + ": ") + v));
@@ -2541,6 +2547,9 @@
     return [
       celdaTabla("Foto", foto(p.fotos?.[0], p.nombre, "prod-foto prod-foto-tabla")),
       celdaTabla("Producto", nombre),
+      celdaTabla("Marca", marcaDeAtributos(p.atributos)
+        ? nodo("strong", null, marcaDeAtributos(p.atributos))
+        : nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin marca")),
       celdaTabla("Precio", precio),
       celdaTabla("Atributos", atributos),
       celdaTabla("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || (p.pendiente ? "Pendiente" : "Sin definir"))),
@@ -2604,7 +2613,7 @@
         if (t.nextElementSibling?.classList.contains("prod-confirma-fila")) return;
         const fila = nodo("tr", "prod-confirma-fila");
         const td = nodo("td");
-        td.colSpan = 7;
+        td.colSpan = 8;
         const pregunta = nodo("div", "prod-confirma");
         pregunta.append(nodo("p", null, "¿Quitar «" + p.nombre + "» de tu catálogo? Tu historial de ventas se conserva."));
         const si = nodo("button", "boton primario", "Sí, quitarlo");
@@ -2702,6 +2711,9 @@
   const corto = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
   const CAMPOS_FICHA = [
     {clave: "nombre", etiqueta: "Nombre", valor: (f) => f.nombre || ""},
+    {clave: "marca", etiqueta: "Marca", ayuda: "Ej.: Hoka, Brooks, Saucony",
+      valor: (f) => marcaDeAtributos(f.atributos),
+      tag: (f) => (marcaDeAtributos(f.atributos) ? {texto: "Marca: " + marcaDeAtributos(f.atributos)} : {texto: "Sin marca"})},
     {clave: "precio", etiqueta: "Precio",
       valor: (f) => (f.precio == null ? "" : String(f.precio)),
       tag: (f) => (f.precio == null ? {texto: "Falta precio", malo: true} : {texto: solesPrecio(f.precio)})},
@@ -2757,7 +2769,7 @@
     } else {
       entrada = nodo("input");
       entrada.type = "text";
-      entrada.maxLength = def.clave === "entrega" || def.clave === "atributos" ? 300 : 120;
+      entrada.maxLength = def.clave === "entrega" || def.clave === "atributos" ? 300 : def.clave === "marca" ? 40 : 120;
       entrada.value = def.valor(f);
       if (def.clave === "precio" || def.clave === "oferta") entrada.inputMode = "decimal";
       if (def.ayuda) entrada.placeholder = def.ayuda;
