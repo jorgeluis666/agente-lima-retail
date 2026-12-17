@@ -127,3 +127,15 @@ test('reglas duras: el envío, el abono y el «gratis» que el dueño escribió 
   assert.match(a, /for \(const n of datosDeProductos\.match\(\/\\d\[\\d\.,\]\*\/g\) \?\? \[\]\) permitidos\.add\(enteroDe\(n\)\)/);
   assert.match(a, /const gratisEnDatos = \/gratis\/\.test\(base \+ " " \+ datosDeProductos\)/);
 });
+
+test('Mis Productos: la zona del asistente de carga se pliega con productos y se abre con la barra', () => {
+  const h = leer('index.html');
+  assert.match(h, /id="prodCargaBarra" hidden/);
+  assert.match(h, /id="prodCargaToggle"[^>]*aria-expanded="false"[^>]*aria-controls="prodArriba"/);
+  assert.match(h, /class="prod-arriba" id="prodArriba"/);
+  const a = leer('app.js');
+  assert.match(a, /const abierta = !hayProductos \|\| \(cargaAbierta \?\? enCurso\)/);
+  assert.match(a, /\$\("prodArriba"\)\.hidden = !abierta/);
+  assert.ok(a.indexOf('ponerZonaCarga();\n    if (!cola.length)') > 0 || /ponerZonaCarga\(\);\r?\n\s+if \(!cola\.length\)/.test(a));
+  assert.match(leer('estilos.css'), /\.prod-arriba\[hidden\] \{ display: none; \}/);
+});

@@ -2990,6 +2990,7 @@
     $("prodColaCaja").hidden = cola.length === 0;
     $("prodColaN").textContent = cola.length ? "(" + cola.length + ")" : "";
     $("prodAprobarTodos").hidden = cola.length < 2;
+    ponerZonaCarga();
     if (!cola.length) { $("prodCola").replaceChildren(); return; }
     await firmarFotos(cola.flatMap((c) => c.producto?.fotos || []));
     $("prodCola").replaceChildren(...cola.map((c) => tarjetaFicha(c.producto || {nombre: "", fotos: []}, c.id, !!c.producto)));
@@ -3072,7 +3073,31 @@
     vacio.textContent = prodDatos.length === 0 && !q
       ? "Todavía no tienes productos. Sube una foto y cuéntame qué es: en un minuto tienes el primero."
       : "No hay productos que coincidan con lo que elegiste.";
+    ponerZonaCarga();
   }
+
+  // La zona del asistente de carga (chat y vista previa) se pliega cuando ya hay productos y no queda
+  // nada a medias ni por aprobar: lo que se mira entonces es la tabla. La persona la abre y la cierra
+  // con la barra de arriba, y lo que elija se respeta hasta que recargue la página.
+  let cargaAbierta = null; // null: la decide la pantalla
+  function ponerZonaCarga() {
+    const hayProductos = prodDatos.length > 0;
+    const enCurso = (prodBorrador?.cola || []).length > 0 || !$("prodProgreso").hidden;
+    const abierta = !hayProductos || (cargaAbierta ?? enCurso);
+    $("prodArriba").hidden = !abierta;
+    $("prodCargaBarra").hidden = !hayProductos;
+    const boton = $("prodCargaToggle");
+    boton.setAttribute("aria-expanded", String(abierta));
+    boton.replaceChildren(
+      document.createTextNode(abierta ? "Ocultar el asistente de carga " : "Cargar más productos con el asistente "),
+      nodo("span", "", abierta ? "▴" : "▾"),
+    );
+    boton.lastChild.setAttribute("aria-hidden", "true");
+  }
+  $("prodCargaToggle").addEventListener("click", () => {
+    cargaAbierta = $("prodArriba").hidden;
+    ponerZonaCarga();
+  });
 
   async function cargarProductos() {
     try {
