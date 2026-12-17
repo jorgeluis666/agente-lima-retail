@@ -45,7 +45,7 @@ test('agente de WhatsApp: da solo los datos cargados, no confirma pagos y no mar
   assert.match(f, /Sigue sin confirmar pagos/);
   assert.match(ts, /textoCobro\(ctx\.config\.datos_cobro\)\)/, 'el control de precios conoce el abono');
   const datos = leer('supabase/functions/_shared/datos.ts');
-  assert.match(datos, /datos_cobro: limpiarCobro\(fila\.datos_cobro\)/);
+  assert.match(datos, /datos_cobro: limpiarCobro\(fila\.datos_cobro\) as Record<string, string>/);
 });
 
 test('asistente de carga: guarda cómo cobra el negocio, no el producto, y avisa si falta la columna', () => {

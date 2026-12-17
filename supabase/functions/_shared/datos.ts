@@ -172,7 +172,7 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     modelo_conversacion: fila.modelo_conversacion || "claude-haiku-5-5",
     modelo_validacion: fila.modelo_validacion || "claude-haiku-5-5",
     catalogo_limite: Math.min(10, Math.max(1, Number(fila.catalogo_limite ?? 5))),
-    datos_cobro: limpiarCobro(fila.datos_cobro),
+    datos_cobro: limpiarCobro(fila.datos_cobro) as Record<string, string>,
   };
 }
 
