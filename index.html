@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=60">
+<link rel="stylesheet" href="estilos.css?v=61">
 </head>
 <body>
 
@@ -620,6 +620,7 @@
           <div class="paso-nav-titulo">Configuración</div>
           <button type="button" class="paso activo" data-ir-paso="identidad">Identidad</button>
           <button type="button" class="paso" data-ir-paso="instrucciones">Instrucciones</button>
+          <button type="button" class="paso" data-ir-paso="cobro" id="pasoCobroBoton" hidden>Cómo cobras</button>
           <button type="button" class="paso" data-ir-paso="horario">Horario</button>
           <button type="button" class="paso" data-ir-paso="criterio">Afinación de criterio</button>
           <button type="button" class="paso" data-ir-paso="whatsapp">WhatsApp</button>
@@ -727,6 +728,31 @@
                 placeholder="Una situación por línea: reclamos, urgencias…"></textarea>
               <small class="suave">Una por línea. La conversación te llega marcada y el agente se
                 calla.</small>
+            </label>
+          </div>
+        </section>
+
+        <section class="config-bloque" data-paso="cobro">
+          <h2>Cómo cobras</h2>
+          <p class="suave pequeno">Escribe tus datos tal como se los dirías a un cliente por teléfono. Cuando alguien quiera
+            comprar o pregunte cómo pagar, el agente le da <strong>solo esto</strong>, sin inventar otros medios.
+            El agente no confirma pagos: tú revisas la captura y confirmas el pedido.</p>
+          <div class="campos">
+            <label>Yape
+              <input type="text" id="cfgCobroYape" maxlength="120" placeholder="999 123 456 · a nombre de Ana Pérez">
+            </label>
+            <label>Plin
+              <input type="text" id="cfgCobroPlin" maxlength="120" placeholder="999 123 456">
+            </label>
+            <label class="campo-ancho">Cuenta bancaria
+              <input type="text" id="cfgCobroBanco" maxlength="240"
+                placeholder="BCP ahorros 191-1234567-0-12 · CCI 002-191-001234567012-34 · Ana Pérez">
+            </label>
+            <label class="campo-ancho">Abono para separar el pedido
+              <input type="text" id="cfgCobroAbono" maxlength="200" placeholder="S/ 50 por Yape para separar tu pedido">
+            </label>
+            <label class="campo-ancho">Otras indicaciones
+              <input type="text" id="cfgCobroOtros" maxlength="300" placeholder="Envía la captura del pago a este mismo chat.">
             </label>
           </div>
         </section>
@@ -1366,6 +1392,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 </body>
 </html>
