@@ -359,7 +359,10 @@ a { color: var(--azul); }
 }
 
 /* ── Bandeja: lista a la izquierda, hilo a la derecha ───────────────────── */
-.bandeja { display: grid; grid-template-columns: 340px 1fr; flex: 1; min-height: 0; }
+/* 360px y no 340: con el relleno de los chips, «Todos», «Listos para cerrar» e «Interesados» caben en
+   una fila y los filtros ocupan dos, no tres. El alto mínimo evita que los pasos de activación de arriba
+   aplasten la bandeja hasta dejarla de un par de cientos de píxeles: se baja la página, no se encoge el chat. */
+.bandeja { display: grid; grid-template-columns: 360px 1fr; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: max(520px, calc(100vh - 150px)); }
 
 .lista { border-right: 1px solid var(--borde); background: #fff; display: flex; flex-direction: column; min-height: 0; }
 .lista-filtros { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
@@ -394,6 +397,8 @@ a { color: var(--azul); }
 .etiqueta.atencion { background: #fff7ed; color: var(--ambar); border-color: #fed7aa; }
 
 .hilo { display: flex; flex-direction: column; min-height: 0; }
+/* El contenido del chat llena el hilo, y solo los mensajes se desplazan: la cabecera se queda arriba. */
+#hiloContenido:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .hilo-vacio { display: grid; place-items: center; flex: 1; padding: 40px; text-align: center; }
 .hilo-superior {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
