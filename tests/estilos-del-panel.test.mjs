@@ -17,11 +17,11 @@ test("las medidas están en :root y no sueltas por el archivo", () => {
 });
 
 test("ningún campo donde se escribe baja de 16 px", () => {
-  // No es estética: por debajo de 16, iOS hace zoom solo al tocar el campo. Vale para todos los
-  // campos del panel; los dos de Resultados de Venta están en 18 por la misma razón.
+  // No es estética: por debajo de 16, iOS hace zoom solo al tocar el campo. Vale para todo lo que
+  // se escribe, la puerta de entrada incluida —es la primera pantalla y la más fácil de olvidar—.
+  // Los dos campos de Resultados de Venta están en 18 por la misma razón.
   assert.match(raiz, /--campo-texto: 16px;/);
   const campos = [...css.matchAll(/([^{}]*(?:input|textarea|select)[^{}]*)\{([^}]*)\}/g)]
-    .filter(([, sel]) => !sel.includes("gate-"))
     .map(([, sel, cuerpo]) => [sel.replace(/\s+/g, " ").trim(), (cuerpo.match(/font-size:\s*(\d+(?:\.\d+)?)px/) || [])[1]])
     .filter(([, px]) => px !== undefined && Number(px) < 16);
   assert.deepEqual(campos, [], "campos por debajo de 16 px, van a hacer zoom en iPhone:\n" +
@@ -30,7 +30,6 @@ test("ningún campo donde se escribe baja de 16 px", () => {
   // Y los que no dicen nada: con `font: inherit` y sin tamaño, el campo se queda con el del padre.
   // Así se me escaparon los dos chats y el buscador, que heredaban 15 px y zumbaban igual.
   const callados = [...css.matchAll(/([^{}]*(?:input|textarea|select)[^{}]*)\{([^}]*)\}/g)]
-    .filter(([, sel]) => !sel.includes("gate-"))
     .filter(([, , cuerpo]) => /font(-family)?:/.test(cuerpo) && !/font-size:/.test(cuerpo))
     .map(([, sel]) => sel.replace(/\s+/g, " ").trim());
   assert.deepEqual(callados, [], "estos campos heredan el tamaño del padre; dilo con var(--campo-texto):\n  " +
@@ -98,7 +97,6 @@ const CON_TAMANO_PROPIO = [
   ".gate-aviso.bueno:not(:empty)",
   ".gate-ayuda",
   ".gate-form button",
-  ".gate-form input",
   ".gate-legal",
   ".gate-marca",
   ".gate-pie",

@@ -187,7 +187,7 @@ a { color: var(--azul); }
 .gate-form input {
   width: 100%; padding: 12px 16px;
   border: 1.5px solid var(--gate-linea); border-radius: 8px; outline: none;
-  background: #e8f0fe; color: var(--gate-tinta); font-size: 14px;
+  background: #e8f0fe; color: var(--gate-tinta); font-size: var(--campo-texto);
   transition: border-color .15s;
 }
 .gate-form input::placeholder { color: var(--gate-suave); }
