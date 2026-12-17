@@ -12,8 +12,20 @@ const raiz = css.slice(css.indexOf(":root {"), css.indexOf("* { box-sizing"));
 test("las medidas están en :root y no sueltas por el archivo", () => {
   for (const token of [
     "--titulo", "--subtitulo", "--texto", "--texto-pequeno", "--texto-alto",
-    "--boton-alto", "--boton-texto", "--ancho-contenido", "--pad-contenido",
+    "--boton-alto", "--boton-texto", "--ancho-contenido", "--pad-contenido", "--campo-texto",
   ]) assert.ok(raiz.includes(token + ":"), "falta " + token + " en :root");
+});
+
+test("ningún campo donde se escribe baja de 16 px", () => {
+  // No es estética: por debajo de 16, iOS hace zoom solo al tocar el campo. Vale para todos los
+  // campos del panel; los dos de Resultados de Venta están en 18 por la misma razón.
+  assert.match(raiz, /--campo-texto: 16px;/);
+  const campos = [...css.matchAll(/([^{}]*(?:input|textarea|select)[^{}]*)\{([^}]*)\}/g)]
+    .filter(([, sel]) => !sel.includes("gate-"))
+    .map(([, sel, cuerpo]) => [sel.replace(/\s+/g, " ").trim(), (cuerpo.match(/font-size:\s*(\d+(?:\.\d+)?)px/) || [])[1]])
+    .filter(([, px]) => px !== undefined && Number(px) < 16);
+  assert.deepEqual(campos, [], "campos por debajo de 16 px, van a hacer zoom en iPhone:\n" +
+    campos.map(([s, px]) => "  " + s + " → " + px + "px").join("\n"));
 });
 
 test("título, subtítulo, botón y ancho se reparten desde esas medidas", () => {
@@ -107,7 +119,6 @@ const CON_TAMANO_PROPIO = [
   ".act-numero",
   ".act-pasos-txt b",
   ".act-pasos-txt small",
-  ".admin-conectar input",
   ".admin-conectar label",
   ".admin-cupon-form label",
   ".admin-insignia",
@@ -115,27 +126,22 @@ const CON_TAMANO_PROPIO = [
   ".admin-kpi-pie",
   ".admin-sub",
   ".anu-veredicto",
-  '.asist input:not([type="checkbox"]):not([type="radio"]), .asist textarea, .asist select',
   ".asist-etiqueta",
   ".asist-pantalla label",
   ".asist-resumen",
   ".aviso",
   ".chip",
   ".ciclos .chip",
-  '.config input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), .admin-barra input[type="search"]',
-  '.config input[type="text"], .config input[type="number"], .config input[type="date"], .config textarea, .config select',
   ".config label",
   ".config label small",
   ".conversacion-nombre",
   ".conversacion-resumen",
   ".criterio label",
-  ".cupon input, .admin-cupon-form input, .admin-cupon-form select",
   ".cupon label",
   ".enlace",
   ".estado-wa",
   ".etiqueta",
   ".franja-aviso",
-  '.horario-dia input[type="time"]',
   ".horario-sep",
   ".interruptor",
   ".mensaje",
