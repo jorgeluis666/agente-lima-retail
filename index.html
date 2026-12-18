@@ -897,6 +897,22 @@
           </div>
         </section>
 
+        <section class="config-bloque" data-paso="momentos">
+          <h2>Ver lo que el agente lee ahora</h2>
+          <p class="suave pequeno">Es el texto con el que tu agente se prepara antes de contestar, armado para un
+            mensaje de ejemplo. Sirve para comprobar que tus reglas y tus temas están ahí. Solo se lee: no se
+            manda nada a ningún cliente. No incluye el material de apoyo de la agencia ni los productos que busca
+            en tu catálogo al contestar.</p>
+          <div class="campos">
+            <label class="campo-ancho">Mensaje de ejemplo del cliente
+              <input type="text" id="vpMensaje" maxlength="300" placeholder="Ej.: Hola, ¿tienen zapatillas en talla 40? ¿Cómo puedo pagar?">
+            </label>
+          </div>
+          <button type="button" class="boton" id="botonVistaPrevia">Ver lo que el agente lee ahora</button>
+          <p class="pequeno suave" id="vpResumen" aria-live="polite"></p>
+          <pre class="vista-prompt" id="vpTexto" hidden tabindex="0"></pre>
+        </section>
+
         <section class="config-bloque" data-paso="criterio">
           <h2>Criterios</h2>
           <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres

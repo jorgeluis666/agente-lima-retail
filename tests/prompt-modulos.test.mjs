@@ -67,7 +67,9 @@ test('el link de pago solo viaja con el módulo de cobro cargado', () => {
 
 test('red de seguridad: si el borrador habla de pagar sin el cobro, se repite una vez y sin herramientas', () => {
   const r = ts.slice(ts.indexOf('export async function redactar'));
-  assert.match(r, /ctx\.modulos \?\?= elegirModulos\(/);
+  // La decisión vive en decidirModulos (la comparte la vista previa del panel) y redactar la llama.
+  assert.match(ts, /export function decidirModulos[\s\S]*ctx\.modulos \?\?= elegirModulos\(/);
+  assert.match(r, /decidirModulos\(ctx, mensajes\);/);
   assert.match(r, /!usoHerramientas/);
   assert.match(r, /mencionaPago\(texto\(respuesta\)\)/);
   assert.match(r, /if \(repetida\.stop_reason !== "tool_use" && texto\(repetida\)\) respuesta = repetida/);
