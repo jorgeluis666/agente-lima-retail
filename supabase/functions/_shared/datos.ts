@@ -60,6 +60,8 @@ export type Config = {
   // Prompt por módulos (ver _compartido/modulos.js): el módulo de cobro solo va cuando el cliente habla de pagar.
   // Apagado por defecto; se enciende por negocio.
   prompt_por_modulos?: boolean;
+  // Qué módulos tiene encendidos el negocio. «cobro» apagado: el agente no lo carga ni ofrece el link de pago.
+  modulos_activos?: string[];
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
   accion_si_foto: "fotos" | "botones" | "preguntar";
   // Cómo cobra el negocio (Yape, Plin, cuenta, abono). Ver _compartido/cobro.js. `{}` si no cargó nada.
@@ -91,6 +93,11 @@ export type Conocimiento = {
 
 // Un ejemplo de la Afinación de criterio. La respuesta cruda no viaja: al prompt va la buena y la
 // regla que la explica, nunca la que estuvo mal.
+// Las reglas «siempre» y «nunca» que el dueño escribió para un módulo del prompt (ver
+// _compartido/modulos.js). Salen de lr_agente_modulos_reglas, a lo sumo 10 por módulo.
+export type ReglasDeModulo = { siempre: string[]; nunca: string[] };
+export type ReglasPorModulo = Record<string, ReglasDeModulo>;
+
 export type Criterio = {
   pregunta: string;
   respuesta_pulida: string;
@@ -191,6 +198,9 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     umbral_lista: Math.min(10, Math.max(2, Math.trunc(Number(fila.umbral_lista ?? 4)) || 4)),
     boton_ver_ambos: fila.boton_ver_ambos !== false,
     prompt_por_modulos: fila.prompt_por_modulos === true,
+    modulos_activos: Array.isArray(fila.modulos_activos)
+      ? fila.modulos_activos.map(String)
+      : ["catalogo", "cobro", "pedido", "humano"],
     ventana_historial: Math.min(12, Math.max(4, Math.trunc(Number(fila.ventana_historial ?? 6)) || 6)),
     accion_si_foto: fila.accion_si_foto === "botones" || fila.accion_si_foto === "preguntar" ? fila.accion_si_foto : "fotos",
     datos_cobro: limpiarCobro(fila.datos_cobro) as Record<string, string>,
@@ -264,6 +274,31 @@ export async function leerConocimiento(cliente: Cliente): Promise<Conocimiento[]
 // Se topa en 12: cada ejemplo son tres párrafos dentro del prompt de cada mensaje, y una lista
 // que crece sin freno encarecería todas las conversaciones por una corrección de hace meses. Si
 // hay más, los primeros doce son los que el equipo dejó arriba.
+// Las reglas por módulo del negocio. Igual que los criterios, esto no tumba la conversación: si la
+// tabla no existe todavía (SQL 320) o falla, el agente contesta como antes de tenerlas.
+export async function leerReglasModulos(cliente: Cliente): Promise<ReglasPorModulo> {
+  const { data, error } = await db()
+    .from("lr_agente_modulos_reglas")
+    .select("modulo, tipo, texto")
+    .eq("tenant_id", cliente.tenantId)
+    .order("orden", { ascending: true })
+    .order("creado_at", { ascending: true })
+    .limit(80);
+  if (error) {
+    await anotar("error", "datos", "no se pudieron leer las reglas por módulo", {
+      error: error.message,
+    }, null, cliente.tenantId);
+    return {};
+  }
+  const salida: ReglasPorModulo = {};
+  for (const f of (data ?? []) as { modulo: string; tipo: string; texto: string }[]) {
+    const texto = String(f.texto ?? "").trim();
+    if (!texto || (f.tipo !== "siempre" && f.tipo !== "nunca")) continue;
+    (salida[f.modulo] ??= { siempre: [], nunca: [] })[f.tipo].push(texto);
+  }
+  return salida;
+}
+
 export async function leerCriterios(cliente: Cliente): Promise<Criterio[]> {
   const { data, error } = await db()
     .from("lr_suite_agenda_criterio")

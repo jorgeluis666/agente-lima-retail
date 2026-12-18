@@ -18,6 +18,7 @@ import {
   type Criterio,
   type Estandares,
   type Mensaje,
+  type ReglasPorModulo,
 } from "./datos.ts";
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
@@ -116,6 +117,8 @@ export type Contexto = {
   conocimiento: Conocimiento[];
   // Afinación de criterio: respuestas pulidas por el equipo, con la regla que las explica.
   criterios?: Criterio[];
+  // Reglas «siempre» y «nunca» que el dueño escribió por módulo del prompt (catálogo, cobro…).
+  reglasModulos?: ReglasPorModulo;
   // Cuántas respuestas lleva dadas el asistente en esta conversación, contando la que está a
   // punto de escribir. Con ella sabe en qué momento está: informando, o ya cerrando.
   respuestasDadas?: number;
@@ -431,8 +434,22 @@ export function promptSistema(ctx: Contexto): string {
 // para cargar solo las que tocan según lo que pide el cliente. Los módulos de pedido y de atención
 // humana todavía no existen en el comercio: llegan con el router.
 function promptComercio(ctx: Contexto): string {
-  return nucleoComercio(ctx) + moduloCatalogo() + moduloCobro(ctx) + cierreComercio(ctx);
+  return nucleoComercio(ctx) + moduloCatalogo() + reglasDeModulo(ctx, "catalogo") + moduloCobro(ctx) +
+    cierreComercio(ctx);
 }
+
+// Las reglas que el dueño escribió para un módulo. Sin ninguna, no hay bloque y el prompt es el de siempre.
+function reglasDeModulo(ctx: Contexto, modulo: string): string {
+  const r = ctx.reglasModulos?.[modulo];
+  if (!r || (!r.siempre.length && !r.nunca.length)) return "";
+  const lista = (titulo: string, items: string[]) =>
+    items.length ? `${titulo}:\n${items.map((x) => `- ${x}`).join("\n")}\n` : "";
+  return `Reglas del negocio para esto (se cumplen, no se sugieren):\n${lista("Siempre", r.siempre)}${lista("Nunca", r.nunca)}\n`;
+}
+
+// ¿El negocio tiene este módulo encendido? Sin la lista (columna sin crear) todos lo están.
+const moduloActivo = (ctx: Contexto, modulo: string) =>
+  (ctx.config.modulos_activos ?? ["catalogo", "cobro", "pedido", "humano"]).includes(modulo);
 
 // El prompt en dos partes. `fijo` es lo estable (núcleo, catálogo, cierre) y se guarda en caché;
 // `variable` es lo que cambia según lo que pide el cliente (hoy, el módulo de cobro) y va aparte,
@@ -444,13 +461,14 @@ export function promptPartes(ctx: Contexto): { fijo: string; variable: string } 
   return {
     fijo: nucleoComercio(ctx) + "Reglas que siempre se cumplen:\n" + REGLAS_SEGURAS +
       "Cómo atiendes con los productos:\n" + REGLAS_DE_PRODUCTO + FLUJO_DE_VENTA + SIN_DAR_VUELTAS +
-      cierreComercio(ctx),
+      reglasDeModulo(ctx, "catalogo") + cierreComercio(ctx),
     variable: modulos.includes("cobro") ? moduloCobro(ctx) : "",
   };
 }
 
 // ¿Este mensaje lleva el módulo de cobro? Siempre sí cuando el negocio no usa módulos.
-const cobroCargado = (ctx: Contexto) => !ctx.config.prompt_por_modulos || (ctx.modulos ?? ["cobro"]).includes("cobro");
+const cobroCargado = (ctx: Contexto) =>
+  moduloActivo(ctx, "cobro") && (!ctx.config.prompt_por_modulos || (ctx.modulos ?? ["cobro"]).includes("cobro"));
 
 // Quién es y qué no hace. Va siempre.
 function nucleoComercio(ctx: Contexto): string {
@@ -537,7 +555,8 @@ const SIN_DAR_VUELTAS = `Reglas para no dar vueltas (obligatorias):
 // Cómo se cobra: el link de Mercado Pago y los datos que escribió el dueño. Cada bloque devuelve
 // vacío si el negocio no los cargó.
 function moduloCobro(ctx: Contexto): string {
-  return `${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}`;
+  if (!moduloActivo(ctx, "cobro")) return "";
+  return `${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}${reglasDeModulo(ctx, "cobro")}`;
 }
 
 // Lo propio del negocio: cómo abre, ejemplos, criterios, conocimiento y estándares. Va siempre.
@@ -1464,7 +1483,11 @@ export async function redactar(
   // Con «prompt por módulos» cada mensaje decide qué módulos lleva, mirando lo que el cliente escribió
   // en sus últimos mensajes y el estado. Se decide una vez por mensaje, no en cada vuelta del modelo.
   if (esComercio(ctx) && ctx.config.prompt_por_modulos && !ctx.seguimiento) {
-    ctx.modulos ??= elegirModulos({ textos: textosDelCliente(mensajes), estado: ctx.estadoIA });
+    ctx.modulos ??= elegirModulos({
+      textos: textosDelCliente(mensajes),
+      estado: ctx.estadoIA,
+      activos: ctx.config.modulos_activos,
+    });
   }
 
   let respuesta = await pedir(ctx, mensajes);
@@ -1510,7 +1533,7 @@ export async function redactar(
   // pedir UNA vez con el cobro cargado. Solo si en este turno no se usó ninguna herramienta, porque
   // repetir enviaría otra vez las fotos o anotaría otra vez el interés.
   if (
-    ctx.modulos && !ctx.modulos.includes("cobro") && !usoHerramientas && !ctx.transferido &&
+    ctx.modulos && !ctx.modulos.includes("cobro") && moduloActivo(ctx, "cobro") && !usoHerramientas && !ctx.transferido &&
     respuesta.stop_reason !== "tool_use" && mencionaPago(texto(respuesta))
   ) {
     ctx.modulos = [...ctx.modulos, "cobro"];

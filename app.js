@@ -1068,6 +1068,7 @@
 
       criteriosOriginales = (cri.data || []).map((f) => f.id);
       pintarCriterios(cri.data || []);
+      await cargarReglasModulos();
 
       configCargada = true;
       notaConfig(configFila ? "" : "Esta cuenta todavía no tenía configuración: al guardar se crea.");
@@ -1397,6 +1398,8 @@
       throw new Error("Te faltan completar estos espacios: " + sinLlenar.join(", ") +
         ". Escribe tus datos en su lugar, o bórralos, y vuelve a guardar.");
     }
+    // Las reglas por tema se validan antes de escribir nada.
+    const reglasNuevas = reglasDisponible ? leerReglasModulos() : null;
     const campos = {
       bot_activo: $("cfgBotActivo").checked,
       seguimiento_activo: $("cfgSeguimientoActivo").checked,
@@ -1418,6 +1421,12 @@
     if (velocidadDisponible()) Object.assign(campos, leerVelocidad());
     // Solo si lo está viendo quien administra: el que no lo ve no lo cambia por accidente.
     if (!$("bloqueModulosAdmin").hidden) campos.prompt_por_modulos = $("cfgPromptModulos").checked;
+    // El cobro se enciende o se apaga; los demás módulos se dejan como estaban.
+    if (!$("momCobroActivoCaja").hidden && modulosDisponible2()) {
+      const otros = (Array.isArray(configFila.modulos_activos) ? configFila.modulos_activos : ["catalogo", "cobro", "pedido", "humano"])
+        .filter((x) => x !== "cobro");
+      campos.modulos_activos = $("cfgModuloCobro").checked ? [...otros, "cobro"] : otros;
+    }
 
     // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
     // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
@@ -1459,6 +1468,7 @@
     }
 
     await guardarCriterios();
+    if (reglasNuevas) await guardarReglasModulos(reglasNuevas);
   }
 
   $("formConfig").addEventListener("submit", async (ev) => {
@@ -1481,6 +1491,97 @@
   // se quitaron de la pantalla se borran, las que ya existían se actualizan y las nuevas se
   // insertan. Lo que no se puede es borrar todo y volver a insertar: si fallara a mitad, el cliente
   // se quedaría sin sus respuestas y el agente empezaría a improvisarlas.
+  // ── Reglas por tema ─────────────────────────────────────────────────────
+  // «Siempre» y «nunca» por momento del agente (SQL 320). Solo los momentos que el agente carga hoy:
+  // venta y cobro. Sin la tabla (SQL sin correr) el paso se esconde y no se guarda nada.
+  const MOMENTOS = [
+    {clave: "catalogo", pref: "momCatalogo", nombre: "Productos y venta"},
+    {clave: "cobro", pref: "momCobro", nombre: "Cobro y pago"},
+  ];
+  const TOPE_REGLAS = 10;
+  let reglasDisponible = false;
+  let reglasFilas = [];
+
+  const modulosDisponible2 = () => !!configFila && Object.hasOwn(configFila, "modulos_activos");
+
+  async function cargarReglasModulos() {
+    const r = await db.from("lr_agente_modulos_reglas").select("id, modulo, tipo, texto, orden")
+      .order("orden").order("creado_at");
+    reglasDisponible = !r.error;
+    reglasFilas = r.error ? [] : (r.data || []);
+    for (const m of MOMENTOS) {
+      for (const tipo of ["siempre", "nunca"]) {
+        $(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca")).value =
+          reglasFilas.filter((f) => f.modulo === m.clave && f.tipo === tipo).map((f) => f.texto).join("\n");
+      }
+    }
+    const activos = modulosDisponible2() && Array.isArray(configFila.modulos_activos) ? configFila.modulos_activos : null;
+    $("momCobroActivoCaja").hidden = !(activos && reglasDisponible);
+    $("cfgModuloCobro").checked = !activos || activos.includes("cobro");
+    ponerCuentaMomentos();
+    $("pasoMomentosBoton").hidden = !(modoActual() === "ecommerce" && reglasDisponible);
+    if ($("pasoMomentosBoton").hidden && $("pasoMomentosBoton").classList.contains("activo")) verPasoConfig("identidad");
+  }
+
+  function ponerCuentaMomentos() {
+    $("momCobroAviso").hidden = $("momCobroActivoCaja").hidden || $("cfgModuloCobro").checked;
+    for (const m of MOMENTOS) {
+      const usadas = lineas($(m.pref + "Siempre").value).length + lineas($(m.pref + "Nunca").value).length;
+      const c = $(m.pref + "Cuenta");
+      c.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
+      c.classList.toggle("malo", usadas > TOPE_REGLAS);
+    }
+  }
+  for (const m of MOMENTOS) {
+    for (const sufijo of ["Siempre", "Nunca"]) $(m.pref + sufijo).addEventListener("input", ponerCuentaMomentos);
+  }
+  $("cfgModuloCobro").addEventListener("change", ponerCuentaMomentos);
+
+  // Lee y valida lo escrito, sin guardar nada: así un error se ve antes de tocar la base.
+  function leerReglasModulos() {
+    const salida = [];
+    for (const m of MOMENTOS) {
+      let total = 0;
+      for (const tipo of ["siempre", "nunca"]) {
+        const vistas = new Set();
+        lineas($(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca")).value).forEach((texto) => {
+          if (texto.length < 3 || texto.length > 300) {
+            throw new Error("En «" + m.nombre + "», cada regla debe tener entre 3 y 300 letras.");
+          }
+          if (vistas.has(texto)) return;
+          vistas.add(texto);
+          total += 1;
+          salida.push({modulo: m.clave, tipo, texto, orden: vistas.size - 1});
+        });
+      }
+      if (total > TOPE_REGLAS) {
+        throw new Error("En «" + m.nombre + "» tienes " + total + " reglas y el máximo son " + TOPE_REGLAS + ".");
+      }
+    }
+    return salida;
+  }
+
+  // Solo toca lo que cambió: borra las reglas que ya no están e inserta las nuevas. Las de otros momentos
+  // (pedido, atención humana) no se miran.
+  async function guardarReglasModulos(deseadas) {
+    const clave = (x) => x.modulo + "|" + x.tipo + "|" + x.texto;
+    const mios = new Set(MOMENTOS.map((m) => m.clave));
+    const quedan = new Set(deseadas.map(clave));
+    const hay = new Set(reglasFilas.map(clave));
+    const borrar = reglasFilas.filter((f) => mios.has(f.modulo) && !quedan.has(clave(f))).map((f) => f.id);
+    const nuevas = deseadas.filter((d) => !hay.has(clave(d)))
+      .map((d) => ({...d, tenant_id: cuenta.tenant_id}));
+    if (borrar.length) {
+      const r = await db.from("lr_agente_modulos_reglas").delete().in("id", borrar);
+      if (r.error) throw r.error;
+    }
+    if (nuevas.length) {
+      const r = await db.from("lr_agente_modulos_reglas").insert(nuevas);
+      if (r.error) throw r.error;
+    }
+    await cargarReglasModulos();
+  }
+
   async function guardarCriterios() {
     const filas = [...$("cfgCriterios").querySelectorAll(".criterio")];
     const vivos = [];
@@ -2023,6 +2124,7 @@
   const PASOS_CONFIG = {
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
     instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
+    momentos: ["Reglas por tema", "Lo que quieres que el agente haga siempre y nunca en cada momento: venta y cobro."],
     velocidad: ["Velocidad y botones", "Botones y listas de WhatsApp, cuánto recuerda el agente y qué hace ante un «sí» sin nombre."],
     diagnostico: ["Diagnóstico", "Cuánto tarda cada respuesta y dónde se va el tiempo. Marca las repetidas y las lentas."],
     cobro: ["Cómo cobras", "Tu Yape, Plin o cuenta, y el abono para separar: es lo que el agente le dice a quien quiere pagar."],
