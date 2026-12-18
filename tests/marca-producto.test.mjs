@@ -91,3 +91,9 @@ test('escala compacta: medidas globales, campos a 16 px y envío acortado en la 
   assert.match(css, /\.prod-envio, \.prod-atributos div \{[^}]*-webkit-line-clamp: 3/);
   assert.match(leer('app.js'), /function envioEnCelda\(p\)/);
 });
+
+test('las casillas de la configuración alinean casilla y frase en una fila', () => {
+  const css = leer('estilos.css');
+  assert.match(css, /\.config label\.interruptor, \.config-bloque label\.interruptor \{ display: flex; align-items: center; gap: 10px;/);
+  assert.match(css, /\.interruptor input \{ width: 18px; height: 18px; margin: 0;/);
+});
