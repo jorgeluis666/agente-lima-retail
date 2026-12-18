@@ -419,11 +419,26 @@ export function promptSistema(ctx: Contexto): string {
 // Negocio que vende productos. En esta entrega el catálogo todavía no llega al asistente (viene
 // con la búsqueda de productos): por eso NO promete precios, tallas ni disponibilidad, y lo que no
 // sabe lo deja para una persona. La agenda no existe aquí: no se ofrecen citas.
+// El prompt del comercio se arma con piezas, en este orden: un núcleo, el módulo de catálogo y venta,
+// el módulo de cobro y el cierre (saludo, ejemplos, criterios, conocimiento y estándares del negocio).
+// Hoy se cargan SIEMPRE todas y el texto resultante es el mismo de antes; separarlas es el paso previo
+// para cargar solo las que tocan según lo que pide el cliente. Los módulos de pedido y de atención
+// humana todavía no existen en el comercio: llegan con el router.
 function promptComercio(ctx: Contexto): string {
+  return nucleoComercio(ctx) + moduloCatalogo() + moduloCobro(ctx) + cierreComercio(ctx);
+}
+
+// Quién es y qué no hace. Va siempre.
+function nucleoComercio(ctx: Contexto): string {
   return `Eres parte del equipo de ${negocioDe(ctx)} y atiendes su WhatsApp. El negocio vende productos:
 no agendas citas ni reuniones y no ofreces horarios, aunque la conversación anterior hable de ello.
 
-Cómo atiendes:
+`;
+}
+
+// Productos, tallas, fotos y el camino de la venta. Sin datos del cliente: es texto fijo.
+function moduloCatalogo(): string {
+  return `Cómo atiendes:
 - Español de Perú, breve, claro y amable. Mensajes cortos; sin markdown (nada de # ni **).
 - Para decir un precio, una talla, un color o si hay un producto, usa SIEMPRE buscar_productos antes.
   Nunca los digas de memoria ni de la conversación: pueden haber cambiado.
@@ -482,7 +497,18 @@ Reglas para no dar vueltas (obligatorias):
   varios, manda las fotos de todos (hasta 3).
 - Respuestas breves: mantén cada respuesta concisa y orientada a avanzar al siguiente paso de la venta.
 
-${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}${ctx.estandares.saludo ? `# Cómo abres una conversación nueva
+`;
+}
+
+// Cómo se cobra: el link de Mercado Pago y los datos que escribió el dueño. Cada bloque devuelve
+// vacío si el negocio no los cargó.
+function moduloCobro(ctx: Contexto): string {
+  return `${bloqueLinkMP(ctx)}${bloqueCobro(ctx)}`;
+}
+
+// Lo propio del negocio: cómo abre, ejemplos, criterios, conocimiento y estándares. Va siempre.
+function cierreComercio(ctx: Contexto): string {
+  return `${ctx.estandares.saludo ? `# Cómo abres una conversación nueva
 Si es el primer mensaje que te escriben, abre así —con tus palabras, no copiado letra por letra—:
 ${ctx.estandares.saludo}
 

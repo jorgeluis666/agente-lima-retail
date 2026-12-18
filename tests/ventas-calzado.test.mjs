@@ -63,7 +63,8 @@ test('agente de productos: flujo de venta, estándares del negocio y fotos solo 
   assert.match(prompt, /ctx\.estandares\.ejemplos/);
   assert.match(prompt, /bloqueCriterio\(ctx\.criterios\)/);
   assert.match(prompt, /Estándares del negocio/);
-  const flujo = prompt.slice(prompt.indexOf('Cómo vendes (en orden'), prompt.indexOf('${bloqueCobro(ctx)}'));
+  const inicioFlujo = prompt.indexOf('Cómo vendes (en orden');
+  const flujo = prompt.slice(inicioFlujo, prompt.indexOf('`;', inicioFlujo));
   assert.ok(flujo.length > 500 && !flujo.includes('`'), 'sin comillas invertidas en el flujo de venta (rompe deno check)');
   const com = readFileSync(new URL('../supabase/functions/_shared/comercio.ts', import.meta.url), 'utf8');
   assert.match(com, /buscarDetallado\(catalogo, consulta/);
