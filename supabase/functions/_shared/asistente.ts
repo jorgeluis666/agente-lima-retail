@@ -1438,6 +1438,43 @@ function textosDelCliente(mensajes: Anthropic.MessageParam[]): string[] {
   return salida;
 }
 
+// Qué temas y qué módulos lleva ESTE mensaje. Se decide una vez por mensaje, no en cada vuelta del
+// modelo. Es una función aparte para que la vista previa del panel use exactamente la misma decisión
+// que un mensaje real, en vez de una copia que se desvíe.
+export function decidirModulos(ctx: Contexto, mensajes: Anthropic.MessageParam[]): void {
+  // Los temas del dueño se miran siempre, con o sin «prompt por módulos».
+  if (esComercio(ctx) && ctx.temas?.length && !ctx.seguimiento) {
+    ctx.temasActivos ??= temasActivados(textosDelCliente(mensajes), ctx.temas);
+  }
+
+  // Con «prompt por módulos» cada mensaje decide qué módulos lleva, mirando lo que el cliente escribió
+  // en sus últimos mensajes y el estado.
+  if (esComercio(ctx) && ctx.config.prompt_por_modulos && !ctx.seguimiento) {
+    ctx.modulos ??= elegirModulos({
+      textos: textosDelCliente(mensajes),
+      estado: ctx.estadoIA,
+      activos: ctx.config.modulos_activos,
+    });
+  }
+}
+
+// La vista previa del panel: el prompt que se armaría para este mensaje del cliente. Solo lee: no
+// llama al modelo ni guarda nada. Sin el material de apoyo de la agencia (contextoWa) ni la búsqueda
+// de productos, que no son del negocio.
+export function promptParaVistaPrevia(
+  ctx: Contexto,
+  texto: string,
+): { fijo: string; variable: string; modulos: string[] | null; temas: string[] } {
+  decidirModulos(ctx, [{ role: "user", content: texto }]);
+  const partes = promptPartes(ctx);
+  return {
+    fijo: partes.fijo,
+    variable: partes.variable,
+    modulos: ctx.modulos ?? null,
+    temas: (ctx.temasActivos ?? []).map((t) => t.nombre),
+  };
+}
+
 export async function redactar(
   ctx: Contexto,
   previos: Mensaje[],
@@ -1503,20 +1540,7 @@ export async function redactar(
     });
   }
 
-  // Los temas del dueño se miran siempre, con o sin «prompt por módulos»: una vez por mensaje.
-  if (esComercio(ctx) && ctx.temas?.length && !ctx.seguimiento) {
-    ctx.temasActivos ??= temasActivados(textosDelCliente(mensajes), ctx.temas);
-  }
-
-  // Con «prompt por módulos» cada mensaje decide qué módulos lleva, mirando lo que el cliente escribió
-  // en sus últimos mensajes y el estado. Se decide una vez por mensaje, no en cada vuelta del modelo.
-  if (esComercio(ctx) && ctx.config.prompt_por_modulos && !ctx.seguimiento) {
-    ctx.modulos ??= elegirModulos({
-      textos: textosDelCliente(mensajes),
-      estado: ctx.estadoIA,
-      activos: ctx.config.modulos_activos,
-    });
-  }
+  decidirModulos(ctx, mensajes);
 
   let respuesta = await pedir(ctx, mensajes);
   let usoHerramientas = false;

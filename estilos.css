@@ -478,6 +478,8 @@ a { color: var(--azul); }
   padding: 18px 20px; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
 }
 .config-bloque h2 { margin: 0 0 4px; }
+/* El prompt armado: texto largo de solo lectura. Hereda el tamaño de la página, sin font-size nuevo. */
+.vista-prompt { max-height: 480px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; padding: 14px 16px; background: #f8fafc; border: 1px solid #dbe3ee; border-radius: 8px; line-height: 1.5; }
 .config-bloque > p { margin: 0 0 14px; }
 
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

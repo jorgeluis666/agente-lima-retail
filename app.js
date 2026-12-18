@@ -2275,6 +2275,40 @@
   }
   verPasoConfig("identidad");
 
+  // ── Ver lo que el agente lee ahora ──────────────────────
+  //
+  // Pide a `vista-previa-prompt` el prompt armado para un mensaje de ejemplo y lo enseña de solo lectura.
+  // Todo con textContent: lo que vuelve incluye texto escrito por el dueño y por clientes.
+  async function verLoQueLee() {
+    const boton = $("botonVistaPrevia");
+    const resumen = $("vpResumen");
+    const caja = $("vpTexto");
+    boton.disabled = true;
+    resumen.textContent = "Armando la vista previa…";
+    caja.hidden = true;
+    try {
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/vista-previa-prompt", {
+        method: "POST",
+        headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+        body: JSON.stringify({mensaje: $("vpMensaje").value}),
+      });
+      const respuesta = await r.json().catch(() => ({}));
+      if (!r.ok || !respuesta.ok) throw new Error(respuesta.error || "No se pudo armar la vista previa.");
+      const lleva = [];
+      if (Array.isArray(respuesta.modulos)) lleva.push("módulos: " + respuesta.modulos.join(", "));
+      if (respuesta.temas?.length) lleva.push("temas activados: " + respuesta.temas.join(", "));
+      resumen.textContent = "Para «" + respuesta.mensaje + "» el agente lee" + (lleva.length ? " (" + lleva.join("; ") + ")" : "") + ".";
+      caja.textContent = respuesta.fijo + (respuesta.variable ? "\n\n────────\n\n" + respuesta.variable : "");
+      caja.hidden = false;
+    } catch (e) {
+      resumen.textContent = e.message || "No se pudo armar la vista previa.";
+    } finally {
+      boton.disabled = false;
+    }
+  }
+  $("botonVistaPrevia").addEventListener("click", verLoQueLee);
+
   // ── Modalidad: agendar citas o vender productos ──────────
   //
   // Dos pasadas contra `cambiar-modo`: la primera NO cambia nada y devuelve lo que queda pendiente
