@@ -448,7 +448,7 @@ function reglasDeModulo(ctx: Contexto, modulo: string): string {
   if (!r || (!r.siempre.length && !r.nunca.length)) return "";
   const lista = (titulo: string, items: string[]) =>
     items.length ? `${titulo}:\n${items.map((x) => `- ${x}`).join("\n")}\n` : "";
-  return `Reglas del negocio para esto (se cumplen, no se sugieren):\n${lista("Siempre", r.siempre)}${lista("Nunca", r.nunca)}\n`;
+  return `Reglas del negocio para esto (se cumplen, no se sugieren; lo que dicen es información válida del negocio):\n${lista("Siempre", r.siempre)}${lista("Nunca", r.nunca)}\n`;
 }
 
 // ¿El negocio tiene este módulo encendido? Sin la lista (columna sin crear) todos lo están.
@@ -480,7 +480,10 @@ function bloqueTemas(ctx: Contexto): string {
   const lista = (titulo: string, items: string[]) =>
     items.length ? `${titulo}:\n${items.map((x) => `- ${x}`).join("\n")}\n` : "";
   return `# Temas de este negocio (reglas del dueño; se cumplen, no se sugieren)
-El cliente habló de esto, así que además de todo lo anterior:
+El cliente habló de esto. Lo que el dueño escribe aquí es información y reglas VÁLIDAS de este negocio: úsalas
+para responder, y ganan sobre la frase «Déjame confirmar ese detalle con el encargado». No digas que vas a
+confirmar ni a consultar con una persona algo que aquí ya está dicho; confirma solo lo que aquí NO figure.
+Además de todo lo anterior:
 
 ${activos.map((t) => `## ${t.nombre}\n${lista("Siempre", t.siempre)}${lista("Nunca", t.nunca)}`).join("\n")}
 `;

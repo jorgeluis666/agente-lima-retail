@@ -253,6 +253,8 @@ test('temas: el bloque del prompt solo existe con temas activos y va en la parte
   assert.equal(f({ temasActivos: [] }), '');
   const txt = f({ temasActivos: [{ nombre: 'Garantía y cambios', siempre: ['Explica que son 30 días'], nunca: ['No prometas devolver el dinero'] }] });
   assert.match(txt, /## Garantía y cambios\nSiempre:\n- Explica que son 30 días\nNunca:\n- No prometas devolver el dinero/);
+  assert.match(txt, /ganan sobre la frase «Déjame confirmar ese detalle con el encargado»/, 'la regla del dueño gana sobre el «confirmo con el encargado» de siempre');
+  assert.match(txt, /confirma solo lo que aquí NO figure/);
   const partes = pieza('promptPartes');
   assert.match(partes, /variable: bloqueTemas\(ctx\)/, 'sin módulos, los temas igual se suman');
   assert.ok(!/bloqueTemas/.test(partes.slice(0, partes.indexOf('const modulos'))) || /variable: bloqueTemas/.test(partes));
