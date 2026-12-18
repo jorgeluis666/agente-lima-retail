@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=72">
+<link rel="stylesheet" href="estilos.css?v=73">
 </head>
 <body>
 
@@ -1080,31 +1080,35 @@
     <div id="vistaResultados" class="vista vista-scroll" hidden>
       <div class="config res">
         <section class="config-bloque">
-          <h2>Resultados de Venta</h2>
-          <p class="suave">Qué productos preguntan tus clientes y cuánto vendes. Una venta cuenta cuando tú la confirmas.</p>
-          <div class="res-filtros" role="group" aria-label="Periodo">
-            <button type="button" class="boton res-filtro activo" data-periodo="hoy" aria-pressed="true">Hoy</button>
-            <button type="button" class="boton res-filtro" data-periodo="7d" aria-pressed="false">Últimos 7 días</button>
-            <button type="button" class="boton res-filtro" data-periodo="mes" aria-pressed="false">Este mes</button>
+          <div class="res-cab">
+            <div>
+              <h2>Resultados de Venta</h2>
+              <p class="suave">Qué productos preguntan tus clientes y cuánto vendes. Una venta cuenta cuando tú la confirmas.</p>
+            </div>
+            <div class="res-filtros" role="group" aria-label="Periodo">
+              <button type="button" class="boton pequeno res-filtro activo" data-periodo="hoy" aria-pressed="true">Hoy</button>
+              <button type="button" class="boton pequeno res-filtro" data-periodo="7d" aria-pressed="false">Últimos 7 días</button>
+              <button type="button" class="boton pequeno res-filtro" data-periodo="mes" aria-pressed="false">Este mes</button>
+            </div>
           </div>
           <p class="pequeno suave" id="resAviso" role="status"></p>
           <div class="res-tarjetas">
-            <div class="res-tarjeta">
+            <div class="res-tarjeta" title="Productos distintos por los que preguntaron">
               <span class="res-etiqueta">Productos consultados</span>
               <strong class="res-cifra" id="resConsultados">—</strong>
               <span class="res-nota">Productos distintos por los que preguntaron</span>
             </div>
-            <div class="res-tarjeta">
+            <div class="res-tarjeta" title="Dijeron con claridad que lo quieren">
               <span class="res-etiqueta">Clientes listos para comprar</span>
               <strong class="res-cifra" id="resListos">—</strong>
               <span class="res-nota">Dijeron con claridad que lo quieren</span>
             </div>
-            <div class="res-tarjeta">
+            <div class="res-tarjeta" title="Ventas que tú confirmaste">
               <span class="res-etiqueta">Pedidos confirmados</span>
               <strong class="res-cifra" id="resConfirmados">—</strong>
               <span class="res-nota">Ventas que tú confirmaste</span>
             </div>
-            <div class="res-tarjeta">
+            <div class="res-tarjeta" title="Suma de los pedidos confirmados">
               <span class="res-etiqueta">Ventas estimadas</span>
               <strong class="res-cifra" id="resVentas">—</strong>
               <span class="res-nota">Suma de los pedidos confirmados</span>
@@ -1113,9 +1117,11 @@
         </section>
 
         <section class="config-bloque">
-          <h2>Pedidos por atender <span class="res-n" id="resPendientesN"></span></h2>
-          <p class="suave pequeno">El agente anota aquí lo que el cliente quiere comprar. Revisa el pedido, comprueba el pago y confírmalo: el agente nunca confirma una venta.</p>
-          <div class="config-pie">
+          <div class="res-cab">
+            <div>
+              <h2>Pedidos por atender <span class="res-n" id="resPendientesN"></span></h2>
+              <p class="suave pequeno">El agente anota aquí lo que el cliente quiere comprar. Revisa el pedido, comprueba el pago y confírmalo: el agente nunca confirma una venta.</p>
+            </div>
             <button class="boton primario" type="button" id="resMarcarVenta">Marcar venta</button>
           </div>
           <p class="suave" id="resPendientesVacio" hidden>No hay pedidos esperando.</p>
@@ -1236,8 +1242,8 @@
           <div id="anuPanel" hidden>
             <p class="anu-cuenta" id="anuCuenta"></p>
             <div class="res-filtros" role="group" aria-label="Periodo">
-              <button type="button" class="boton res-filtro activo" data-dias="7" aria-pressed="true">Últimos 7 días</button>
-              <button type="button" class="boton res-filtro" data-dias="30" aria-pressed="false">Últimos 30 días</button>
+              <button type="button" class="boton pequeno res-filtro activo" data-dias="7" aria-pressed="true">Últimos 7 días</button>
+              <button type="button" class="boton pequeno res-filtro" data-dias="30" aria-pressed="false">Últimos 30 días</button>
               <button type="button" class="boton" id="anuActualizar">Actualizar</button>
               <button type="button" class="boton" id="anuDesconectar">Desconectar</button>
             </div>
@@ -1467,6 +1473,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=72"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>
