@@ -494,7 +494,11 @@ a { color: var(--azul); }
 .config input:focus, .config textarea:focus { outline: 0; border-color: var(--azul); }
 
 .interruptor { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 550; }
-.interruptor input { width: 18px; height: 18px; accent-color: var(--azul); }
+.interruptor input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--azul); }
+/* `.config label` (display: block) pesa más que `.interruptor` y dejaba la casilla y su frase en dos alturas distintas:
+   dentro de una configuración, la casilla y el texto van en una fila, centrados. */
+.config label.interruptor, .config-bloque label.interruptor { display: flex; align-items: center; gap: 10px; line-height: 1.3; }
+.interruptor span { min-width: 0; }
 
 /* ── Horario ───────────────────────────────────────────────────────────── */
 .horario { display: flex; flex-direction: column; gap: 6px; }
