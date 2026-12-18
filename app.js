@@ -1189,6 +1189,14 @@
     Object.hasOwn(configFila, "umbral_lista");
   const ACCIONES_SI = ["fotos", "botones", "preguntar"];
 
+  // Prompt por módulos (SQL 310): solo se enseña a quien administra y si la base ya tiene la columna.
+  const modulosDisponible = () => !!configFila && Object.hasOwn(configFila, "prompt_por_modulos");
+  function ponerInterruptorModulos() {
+    const ver = soyAdmin && modoActual() === "ecommerce" && modulosDisponible();
+    $("bloqueModulosAdmin").hidden = !ver;
+    if (ver) $("cfgPromptModulos").checked = configFila.prompt_por_modulos === true;
+  }
+
   function ponerVelocidad(c) {
     $("cfgUsarBotones").checked = c.usar_botones !== false;
     $("cfgUmbralLista").value = String(Math.min(6, Math.max(2, Number(c.umbral_lista) || 4)));
@@ -1198,6 +1206,7 @@
     $("cfgVentanaValor").textContent = String(v);
     $("cfgAccionSi").value = ACCIONES_SI.includes(c.accion_si_foto) ? c.accion_si_foto : "fotos";
     ponerEstadoVelocidad();
+    ponerInterruptorModulos();
     const ver = modoActual() === "ecommerce" && velocidadDisponible();
     $("pasoVelocidadBoton").hidden = !ver;
     $("pasoDiagnosticoBoton").hidden = !ver;
@@ -1271,6 +1280,11 @@
           ? "Previo " + tiempo(m.previo) + " · Modelo " + tiempo(m.modelo) + " · Herramientas (catálogo y fotos) " +
             tiempo(m.herramientas) + " · Revisor " + tiempo(m.revisor) + " · Envío " + tiempo(m.envio)
           : "Atajo: sin modelo ni revisor"));
+      if (Array.isArray(f.modulos)) {
+        fila.appendChild(nodo("div", "diag-desglose suave pequeno",
+          "Instrucciones: " + f.modulos.map((x) => x === "cobro" ? "cobro" : "catálogo").join(" + ") +
+          (f.prompt_chars ? " · " + Number(f.prompt_chars).toLocaleString("es-PE") + " caracteres" : "")));
+      }
       caja.appendChild(fila);
     }
   }
@@ -1402,6 +1416,8 @@
     if (cobroDisponible()) campos.datos_cobro = leerCobro();
     // Solo si la base ya tiene las columnas (270 y 280): escribir una que no existe rompería el guardado entero.
     if (velocidadDisponible()) Object.assign(campos, leerVelocidad());
+    // Solo si lo está viendo quien administra: el que no lo ve no lo cambia por accidente.
+    if (!$("bloqueModulosAdmin").hidden) campos.prompt_por_modulos = $("cfgPromptModulos").checked;
 
     // Si la fila existe se escribe por su clave primaria, que es `app_id` y la acabamos de leer.
     // Eso no es un filtro de seguridad —de eso se encarga la política— sino la dirección de la
@@ -4868,6 +4884,7 @@
     // Antes de elegir la vista: si la dirección trae #superadmin, hay que saberlo ya.
     soyAdmin = await averiguarSiSoyAdmin();
     $("moduloSuperAdmin").hidden = !soyAdmin;
+    ponerInterruptorModulos();
     mostrarVista(location.hash.replace(/^#/, ""));
     if (irAClaveNueva) {
       // Vino del correo de «olvidé mi contraseña»: se abre directo el formulario para elegir la nueva.

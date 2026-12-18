@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=74">
+<link rel="stylesheet" href="estilos.css?v=75">
 </head>
 <body>
 
@@ -835,6 +835,14 @@
               <option value="preguntar">Preguntar cuál, con el nombre</option>
             </select>
           </label>
+          <!-- Solo para quien administra: se muestra desde app.js (`ponerInterruptorModulos`). -->
+          <div id="bloqueModulosAdmin" hidden>
+            <label class="interruptor" style="margin-top:14px">
+              <input type="checkbox" id="cfgPromptModulos">
+              <span>El agente lee las instrucciones de cobro solo cuando el cliente habla de pagar</span>
+            </label>
+            <small class="suave">Prueba de instrucciones por tema. Apagado, el agente lee todo siempre, como hasta ahora.</small>
+          </div>
         </section>
 
         <section class="config-bloque" data-paso="criterio">
@@ -1473,6 +1481,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=74"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>
