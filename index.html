@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=76">
+<link rel="stylesheet" href="estilos.css?v=77">
 </head>
 <body>
 
@@ -883,6 +883,18 @@
             </div>
             <small class="suave" id="momCobroCuenta"></small>
           </div>
+
+          <!-- Temas propios (SQL 330). Se muestra desde app.js solo si la tabla existe. -->
+          <div id="zonaTemas" hidden>
+            <h3 class="temas-titulo">Tus temas</h3>
+            <p class="suave pequeno">Crea un tema para algo que te preguntan seguido, como la garantía o el delivery. Escribe
+              las palabras con las que el cliente lo menciona, separadas por comas: cuando las use, tu agente
+              seguirá las reglas de ese tema. Basta la raíz de la palabra: «cambi» sirve para cambio y para
+              cambiar. Hasta 5 temas. Evita palabras que salgan en casi todas las conversaciones, como «precio».</p>
+            <div id="cfgTemas"></div>
+            <button type="button" class="boton" id="botonAnadirTema">Añadir un tema</button>
+            <small class="suave" id="temasNota"></small>
+          </div>
         </section>
 
         <section class="config-bloque" data-paso="criterio">
@@ -1521,6 +1533,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=76"></script>
+<script src="app.js?v=77"></script>
 </body>
 </html>

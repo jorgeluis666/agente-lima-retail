@@ -523,6 +523,10 @@ a { color: var(--azul); }
 .momento h3 { margin: 0 0 2px; font-size: var(--subtitulo-chico); }
 .momento .interruptor { margin: 8px 0; }
 .momento .campos { margin-top: 8px; }
+.momento.tema .campo-ancho { margin-top: 8px; display: block; }
+.momento.tema .tema-cuenta { display: block; margin: 6px 0; }
+.temas-titulo { margin: 22px 0 4px; font-size: var(--subtitulo-chico); }
+#botonAnadirTema { margin-top: 12px; }
 .atencion-texto { color: #9a3412; margin: 4px 0 8px; }
 .criterio {
   display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: start;
