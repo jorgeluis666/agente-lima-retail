@@ -1283,7 +1283,8 @@
           : "Atajo: sin modelo ni revisor"));
       if (Array.isArray(f.modulos)) {
         fila.appendChild(nodo("div", "diag-desglose suave pequeno",
-          "Instrucciones: " + f.modulos.map((x) => x === "cobro" ? "cobro" : "catálogo").join(" + ") +
+          "Instrucciones: " + f.modulos.map((x) => x === "cobro" ? "cobro" : x === "catalogo" ? "catálogo" :
+            String(x).startsWith("tema:") ? "tema «" + String(x).slice(5) + "»" : String(x)).join(" + ") +
           (f.prompt_chars ? " · " + Number(f.prompt_chars).toLocaleString("es-PE") + " caracteres" : "")));
       }
       caja.appendChild(fila);
@@ -1400,6 +1401,7 @@
     }
     // Las reglas por tema se validan antes de escribir nada.
     const reglasNuevas = reglasDisponible ? leerReglasModulos() : null;
+    const temasNuevos = temasDisponible ? leerTemas() : null;
     const campos = {
       bot_activo: $("cfgBotActivo").checked,
       seguimiento_activo: $("cfgSeguimientoActivo").checked,
@@ -1469,6 +1471,7 @@
 
     await guardarCriterios();
     if (reglasNuevas) await guardarReglasModulos(reglasNuevas);
+    if (temasNuevos) await guardarTemas(temasNuevos);
   }
 
   $("formConfig").addEventListener("submit", async (ev) => {
@@ -1504,6 +1507,124 @@
 
   const modulosDisponible2 = () => !!configFila && Object.hasOwn(configFila, "modulos_activos");
 
+  // ── Temas propios (SQL 330) ─────────────────────────────────────────────
+  const TOPE_TEMAS = 5;
+  let temasDisponible = false;
+  let temasOriginales = [];
+
+  function filaTema(t) {
+    const caja = nodo("div", "momento tema");
+    if (t?.id) caja.dataset.id = String(t.id);
+    const campo = (clase, titulo, el) => {
+      const l = nodo("label", "campo-ancho", titulo);
+      el.classList.add(clase);
+      l.appendChild(el);
+      return l;
+    };
+    const nombre = nodo("input");
+    nombre.type = "text";
+    nombre.maxLength = 40;
+    nombre.placeholder = "Ej.: Garantía y cambios";
+    nombre.value = t?.nombre || "";
+    const palabras = nodo("input");
+    palabras.type = "text";
+    palabras.placeholder = "Ej.: garantía, cambio, devolución";
+    palabras.value = (t?.palabras || []).join(", ");
+    const area = (ejemplo, items) => {
+      const a = nodo("textarea");
+      a.rows = 3;
+      a.placeholder = ejemplo;
+      a.value = (items || []).join("\n");
+      a.addEventListener("input", ponerCuentaTemas);
+      return a;
+    };
+    const quitar = nodo("button", "boton pequeno", "Quitar este tema");
+    quitar.type = "button";
+    quitar.addEventListener("click", () => { caja.remove(); ponerCuentaTemas(); });
+    caja.append(
+      campo("tema-nombre", "Nombre del tema", nombre),
+      campo("tema-palabras", "Cuándo se usa: palabras del cliente, separadas por comas", palabras),
+      campo("tema-siempre", "Siempre", area("Ej.: Explica que la garantía es de 30 días.", t?.siempre)),
+      campo("tema-nunca", "Nunca", area("Ej.: No prometas devolver el dinero.", t?.nunca)),
+      nodo("small", "suave tema-cuenta"),
+      quitar);
+    return caja;
+  }
+
+  function ponerCuentaTemas() {
+    const cajas = [...$("cfgTemas").querySelectorAll(".tema")];
+    for (const c of cajas) {
+      const usadas = lineas(c.querySelector(".tema-siempre").value).length +
+        lineas(c.querySelector(".tema-nunca").value).length;
+      const cuenta = c.querySelector(".tema-cuenta");
+      cuenta.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
+      cuenta.classList.toggle("malo", usadas > TOPE_REGLAS);
+    }
+    $("botonAnadirTema").hidden = cajas.length >= TOPE_TEMAS;
+    $("temasNota").textContent = cajas.length ? cajas.length + " de " + TOPE_TEMAS + " temas" : "";
+  }
+
+  $("botonAnadirTema").addEventListener("click", () => {
+    const fila = filaTema(null);
+    $("cfgTemas").appendChild(fila);
+    ponerCuentaTemas();
+    fila.querySelector("input").focus();
+  });
+
+  async function cargarTemas() {
+    const r = await db.from("lr_agente_temas").select("id, nombre, palabras, siempre, nunca, orden")
+      .order("orden").order("creado_at");
+    temasDisponible = !r.error;
+    const filas = r.error ? [] : (r.data || []);
+    temasOriginales = filas.map((f) => f.id);
+    $("cfgTemas").textContent = "";
+    for (const f of filas) $("cfgTemas").appendChild(filaTema(f));
+    $("zonaTemas").hidden = !temasDisponible;
+    ponerCuentaTemas();
+  }
+
+  // Lee y valida lo escrito, sin guardar nada. Un tema totalmente vacío se ignora.
+  function leerTemas() {
+    const salida = [];
+    for (const c of $("cfgTemas").querySelectorAll(".tema")) {
+      const nombre = c.querySelector(".tema-nombre").value.trim();
+      const palabras = [...new Set(c.querySelector(".tema-palabras").value.split(",").map((x) => x.trim()).filter(Boolean))];
+      const siempre = [...new Set(lineas(c.querySelector(".tema-siempre").value))];
+      const nunca = [...new Set(lineas(c.querySelector(".tema-nunca").value))];
+      if (!nombre && !palabras.length && !siempre.length && !nunca.length) continue;
+      const de = nombre ? "«" + nombre + "»" : "un tema sin nombre";
+      if (nombre.length < 3 || nombre.length > 40) throw new Error("El nombre de cada tema debe tener entre 3 y 40 letras (" + de + ").");
+      if (!palabras.length || palabras.length > 10) throw new Error("En " + de + " escribe de 1 a 10 palabras que lo activen, separadas por comas.");
+      if (palabras.some((p) => p.length < 3 || p.length > 30)) throw new Error("En " + de + " cada palabra que lo activa debe tener entre 3 y 30 letras.");
+      if (!siempre.length && !nunca.length) throw new Error("En " + de + " escribe al menos una regla.");
+      if (siempre.length + nunca.length > TOPE_REGLAS) throw new Error("En " + de + " tienes " + (siempre.length + nunca.length) + " reglas y el máximo son " + TOPE_REGLAS + ".");
+      if ([...siempre, ...nunca].some((x) => x.length < 3 || x.length > 300)) throw new Error("En " + de + " cada regla debe tener entre 3 y 300 letras.");
+      salida.push({id: c.dataset.id || null, nombre, palabras, siempre, nunca});
+    }
+    if (salida.length > TOPE_TEMAS) throw new Error("Tienes " + salida.length + " temas y el máximo son " + TOPE_TEMAS + ".");
+    return salida;
+  }
+
+  // Actualiza los que ya existían, inserta los nuevos y borra los que quitaste. Borra primero para no
+  // chocar con el tope de 5 al cambiar unos por otros.
+  async function guardarTemas(temas) {
+    const vivos = temas.filter((t) => t.id).map((t) => t.id);
+    const borrar = temasOriginales.filter((id) => !vivos.includes(id));
+    if (borrar.length) {
+      const r = await db.from("lr_agente_temas").delete().in("id", borrar);
+      if (r.error) throw r.error;
+    }
+    let orden = 0;
+    for (const t of temas) {
+      const datos = {nombre: t.nombre, palabras: t.palabras, siempre: t.siempre, nunca: t.nunca, orden: orden++};
+      const r = t.id
+        ? await db.from("lr_agente_temas").update(datos).eq("id", t.id)
+        : await db.from("lr_agente_temas").insert({...datos, tenant_id: cuenta.tenant_id});
+      if (r.error) throw r.error;
+    }
+    await cargarTemas();
+  }
+
   async function cargarReglasModulos() {
     const r = await db.from("lr_agente_modulos_reglas").select("id, modulo, tipo, texto, orden")
       .order("orden").order("creado_at");
@@ -1519,7 +1640,8 @@
     $("momCobroActivoCaja").hidden = !(activos && reglasDisponible);
     $("cfgModuloCobro").checked = !activos || activos.includes("cobro");
     ponerCuentaMomentos();
-    $("pasoMomentosBoton").hidden = !(modoActual() === "ecommerce" && reglasDisponible);
+    await cargarTemas();
+    $("pasoMomentosBoton").hidden = !(modoActual() === "ecommerce" && (reglasDisponible || temasDisponible));
     if ($("pasoMomentosBoton").hidden && $("pasoMomentosBoton").classList.contains("activo")) verPasoConfig("identidad");
   }
 

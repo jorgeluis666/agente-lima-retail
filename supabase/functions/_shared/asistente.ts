@@ -19,6 +19,7 @@ import {
   type Estandares,
   type Mensaje,
   type ReglasPorModulo,
+  type Tema,
 } from "./datos.ts";
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
@@ -28,7 +29,7 @@ import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
-import { elegirModulos, mencionaPago } from "../_compartido/modulos.js";
+import { elegirModulos, mencionaPago, temasActivados } from "../_compartido/modulos.js";
 
 // Todo lo que anota este archivo es de una conversación concreta y de un cliente concreto. En vez
 // de repetir los dos datos en diez llamadas —y olvidarlos en la undécima—, se atan una vez. Que no
@@ -119,6 +120,9 @@ export type Contexto = {
   criterios?: Criterio[];
   // Reglas «siempre» y «nunca» que el dueño escribió por módulo del prompt (catálogo, cobro…).
   reglasModulos?: ReglasPorModulo;
+  // Temas propios del negocio y los que activó este mensaje (ver temasActivados en _compartido/modulos.js).
+  temas?: Tema[];
+  temasActivos?: Tema[];
   // Cuántas respuestas lleva dadas el asistente en esta conversación, contando la que está a
   // punto de escribir. Con ella sabe en qué momento está: informando, o ya cerrando.
   respuestasDadas?: number;
@@ -456,14 +460,30 @@ const moduloActivo = (ctx: Contexto, modulo: string) =>
 // para que meterlo o sacarlo no tire la caché de lo demás. Sin «prompt por módulos», todo va en `fijo`
 // y es el mismo texto de siempre.
 export function promptPartes(ctx: Contexto): { fijo: string; variable: string } {
-  if (!esComercio(ctx) || !ctx.config.prompt_por_modulos) return { fijo: promptSistema(ctx), variable: "" };
+  if (!esComercio(ctx)) return { fijo: promptSistema(ctx), variable: "" };
+  // Los temas del dueño valen con o sin «prompt por módulos»: van aparte, al final.
+  if (!ctx.config.prompt_por_modulos) return { fijo: promptSistema(ctx), variable: bloqueTemas(ctx) };
   const modulos = ctx.modulos ?? ["catalogo", "cobro"];
   return {
     fijo: nucleoComercio(ctx) + "Reglas que siempre se cumplen:\n" + REGLAS_SEGURAS +
       "Cómo atiendes con los productos:\n" + REGLAS_DE_PRODUCTO + FLUJO_DE_VENTA + SIN_DAR_VUELTAS +
       reglasDeModulo(ctx, "catalogo") + cierreComercio(ctx),
-    variable: modulos.includes("cobro") ? moduloCobro(ctx) : "",
+    variable: (modulos.includes("cobro") ? moduloCobro(ctx) : "") + bloqueTemas(ctx),
   };
+}
+
+// Los temas propios que activó este mensaje, con las reglas que el dueño escribió para cada uno. Sin
+// ninguno activo no hay bloque y el prompt es el de siempre.
+function bloqueTemas(ctx: Contexto): string {
+  const activos = ctx.temasActivos ?? [];
+  if (!activos.length) return "";
+  const lista = (titulo: string, items: string[]) =>
+    items.length ? `${titulo}:\n${items.map((x) => `- ${x}`).join("\n")}\n` : "";
+  return `# Temas de este negocio (reglas del dueño; se cumplen, no se sugieren)
+El cliente habló de esto, así que además de todo lo anterior:
+
+${activos.map((t) => `## ${t.nombre}\n${lista("Siempre", t.siempre)}${lista("Nunca", t.nunca)}`).join("\n")}
+`;
 }
 
 // ¿Este mensaje lleva el módulo de cobro? Siempre sí cuando el negocio no usa módulos.
@@ -1478,6 +1498,11 @@ export async function redactar(
         "filtro ni te disculpes por él. Si en este turno ya se reservó una cita, no la reserves " +
         "otra vez.",
     });
+  }
+
+  // Los temas del dueño se miran siempre, con o sin «prompt por módulos»: una vez por mensaje.
+  if (esComercio(ctx) && ctx.temas?.length && !ctx.seguimiento) {
+    ctx.temasActivos ??= temasActivados(textosDelCliente(mensajes), ctx.temas);
   }
 
   // Con «prompt por módulos» cada mensaje decide qué módulos lleva, mirando lo que el cliente escribió

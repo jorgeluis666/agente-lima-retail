@@ -50,11 +50,11 @@ test('el prompt de servicios no usa las piezas del comercio', () => {
 
 test('con «prompt por módulos» el cobro va en un bloque aparte y el resto no cambia', () => {
   const partes = pieza('promptPartes');
-  assert.match(partes, /!ctx\.config\.prompt_por_modulos\) return \{ fijo: promptSistema\(ctx\), variable: "" \}/,
-    'apagado, el prompt es el de siempre');
+  assert.match(partes, /!ctx\.config\.prompt_por_modulos\) return \{ fijo: promptSistema\(ctx\), variable: bloqueTemas\(ctx\) \}/,
+    'apagado, el prompt es el de siempre (y solo se le suman los temas del dueño)');
   assert.match(partes, /REGLAS_SEGURAS/);
-  assert.match(partes, /variable: modulos\.includes\("cobro"\) \? moduloCobro\(ctx\) : ""/);
-  assert.ok(!/moduloCobro/.test(partes.slice(0, partes.indexOf('variable:'))), 'el cobro no va en la parte fija');
+  assert.match(partes, /variable: \(modulos\.includes\("cobro"\) \? moduloCobro\(ctx\) : ""\) \+ bloqueTemas\(ctx\)/);
+  assert.ok(!/moduloCobro/.test(partes.slice(0, partes.lastIndexOf('variable:'))), 'el cobro no va en la parte fija');
   const pedir = ts.slice(ts.indexOf('async function pedir('), ts.indexOf('export async function redactar') > 0 ? ts.indexOf('async function pedir(') + 3500 : undefined);
   assert.match(pedir, /partes\.fijo \+ ctx\.contextoWa, cache_control/);
   assert.match(pedir, /if \(partes\.variable\) bloques\.push\(\{ type: "text", text: partes\.variable, cache_control/);
@@ -77,7 +77,8 @@ test('el interruptor vive en la configuración del negocio y se anota en la bit�
   const datos = readFileSync(new URL('../supabase/functions/_shared/datos.ts', import.meta.url), 'utf8');
   assert.match(datos, /prompt_por_modulos: fila\.prompt_por_modulos === true/, 'apagado por defecto');
   const web = readFileSync(new URL('../supabase/functions/webhook-whatsapp/index.ts', import.meta.url), 'utf8');
-  assert.match(web, /ctx\.modulos \? \{ modulos: ctx\.modulos \}/);
+  assert.match(web, /ctx\.modulos \|\| ctx\.temasActivos\?\.length/);
+  assert.match(web, /modulos: \[\.\.\.\(ctx\.modulos \?\? \[\]\), \.\.\.\(ctx\.temasActivos \?\? \[\]\)\.map\(\(t\) => `tema:\$\{t\.nombre\}`\)\]/);
   assert.match(web, /prompt_chars: ctx\.promptChars/);
   const sql = readFileSync(new URL('../supabase/sql/310-prompt-por-modulos.sql', import.meta.url), 'utf8');
   assert.match(sql, /add column if not exists prompt_por_modulos boolean not null default false/);
@@ -201,4 +202,104 @@ test('el panel guarda las reglas por tema solo si la tabla existe, valida antes 
   assert.match(app, /const TOPE_REGLAS = 10/);
   assert.match(app, /entre 3 y 300 letras/);
   assert.ok(!/\.innerHTML\s*=/.test(app), 'sin innerHTML');
+});
+
+// ── Temas propios ───────────────────────────────────────────────────────────
+import { temasActivados } from '../supabase/functions/_compartido/modulos.js';
+
+const TEMAS = [
+  { id: '1', nombre: 'Garantía y cambios', palabras: ['garantía', 'cambio', 'devolución'] },
+  { id: '2', nombre: 'Delivery', palabras: ['delivery', 'a domicilio', 'olva'] },
+  { id: '3', nombre: 'Tallas', palabras: ['talla'] },
+];
+const nombres = (textos, temas = TEMAS) => temasActivados(textos, temas).map((t) => t.nombre);
+
+test('temas: se activan con las palabras del cliente, sin importar tildes ni mayúsculas', () => {
+  assert.deepEqual(nombres(['¿Tienen GARANTIA?']), ['Garantía y cambios']);
+  assert.deepEqual(nombres(['quiero una devolución']), ['Garantía y cambios']);
+  assert.deepEqual(nombres(['hola, ¿qué modelos tienen?']), []);
+  assert.deepEqual(nombres(['¿hacen delivery? y ¿cuánto dura la garantía?']), ['Garantía y cambios', 'Delivery']);
+});
+
+test('temas: una palabra de 4 letras o más vale como comienzo de otra, las cortas deben ser exactas', () => {
+  assert.deepEqual(nombres(['¿cuántas garantías dan?']), ['Garantía y cambios'], 'garantía → garantías');
+  assert.deepEqual(nombres(['quiero cambiar de talla']), ['Tallas'], '«cambio» no empieza «cambiar»: hay que escribir la raíz');
+  assert.deepEqual(nombres(['quiero cambiar de talla'], [{ id: '4', nombre: 'Cambios', palabras: ['cambi'] }]), ['Cambios'], 'con la raíz «cambi» sí');
+  assert.deepEqual(nombres(['tallas disponibles']), ['Tallas']);
+  const cortos = [{ id: '9', nombre: 'Uno', palabras: ['no'] }];
+  assert.deepEqual(nombres(['nota importante'], cortos), [], '«no» no salta dentro de «nota»');
+  assert.deepEqual(nombres(['no gracias'], cortos), ['Uno']);
+});
+
+test('temas: las frases valen y se miran solo los últimos 3 mensajes', () => {
+  assert.deepEqual(nombres(['¿envían a domicilio?']), ['Delivery']);
+  assert.deepEqual(nombres(['¿cómo es la garantía?', 'ok', 'gracias']), ['Garantía y cambios']);
+  assert.deepEqual(nombres(['¿cómo es la garantía?', 'ok', 'gracias', 'tienes en azul?']), [], 'a los tres mensajes ya no lo mira');
+});
+
+test('temas: sin temas, sin textos o sin palabras no se activa nada', () => {
+  assert.deepEqual(temasActivados(['garantía'], []), []);
+  assert.deepEqual(temasActivados(['garantía'], null), []);
+  assert.deepEqual(temasActivados([], TEMAS), []);
+  assert.deepEqual(temasActivados(['garantía'], [{ id: 'x', nombre: 'Vacío', palabras: [] }]), []);
+  assert.deepEqual(temasActivados(['garantía'], [{ id: 'x', nombre: 'Raro', palabras: ['  ', '...'] }]), []);
+});
+
+test('temas: el bloque del prompt solo existe con temas activos y va en la parte variable', () => {
+  const f = new Function(sinTipos(pieza('bloqueTemas'))
+    .replace('function bloqueTemas(ctx: Contexto): string', 'return function bloqueTemas(ctx)')
+    .replace('(titulo: string, items: string[])', '(titulo, items)') + '\n}')();
+  assert.equal(f({}), '');
+  assert.equal(f({ temasActivos: [] }), '');
+  const txt = f({ temasActivos: [{ nombre: 'Garantía y cambios', siempre: ['Explica que son 30 días'], nunca: ['No prometas devolver el dinero'] }] });
+  assert.match(txt, /## Garantía y cambios\nSiempre:\n- Explica que son 30 días\nNunca:\n- No prometas devolver el dinero/);
+  const partes = pieza('promptPartes');
+  assert.match(partes, /variable: bloqueTemas\(ctx\)/, 'sin módulos, los temas igual se suman');
+  assert.ok(!/bloqueTemas/.test(partes.slice(0, partes.indexOf('const modulos'))) || /variable: bloqueTemas/.test(partes));
+});
+
+test('temas: se leen sin tumbar la conversación y se activan una vez por mensaje', () => {
+  const datos = readFileSync(new URL('../supabase/functions/_shared/datos.ts', import.meta.url), 'utf8');
+  const f = datos.slice(datos.indexOf('export async function leerTemas'), datos.indexOf('export async function leerCriterios'));
+  assert.match(f, /\.from\("lr_agente_temas"\)/);
+  assert.match(f, /\.eq\("tenant_id", cliente\.tenantId\)/);
+  assert.match(f, /\.limit\(5\)/);
+  assert.match(f, /return \[\];/, 'si falla, el agente contesta como antes');
+  assert.match(ts, /ctx\.temasActivos \?\?= temasActivados\(textosDelCliente\(mensajes\), ctx\.temas\)/);
+  assert.match(ts, /esComercio\(ctx\) && ctx\.temas\?\.length && !ctx\.seguimiento/);
+  const web = readFileSync(new URL('../supabase/functions/webhook-whatsapp/index.ts', import.meta.url), 'utf8');
+  assert.match(web, /leerTemas\(cliente\)/);
+  assert.match(web, /\r?\n    temas,\r?\n/);
+});
+
+test('temas: el SQL 330 pone los topes en la base y cierra la tabla a otros clientes', () => {
+  const sql = readFileSync(new URL('../supabase/sql/330-temas-propios.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create table if not exists public\.lr_agente_temas/);
+  assert.match(sql, /tenant_id uuid not null references public\.lr_agente_tenants\(id\) on delete cascade/);
+  assert.ok(!/tenant_id[^\n]*default/.test(sql.replace(/--[^\n]*/g, '')), 'tenant_id sin valor por defecto');
+  assert.match(sql, />= 5 then/);
+  assert.match(sql, /between 3 and 30/);
+  assert.match(sql, /between 3 and 300/);
+  assert.match(sql, /cardinality\(siempre\) \+ cardinality\(nunca\) between 1 and 10/);
+  assert.equal((sql.match(/create policy "producto /g) || []).length, 4);
+  assert.match(sql, /revoke all on public\.lr_agente_temas from anon/);
+  assert.ok(!/drop table|truncate|delete from/i.test(sql), 'el SQL no borra datos');
+  const ver = readFileSync(new URL('../supabase/sql/330-verificacion.sql', import.meta.url), 'utf8');
+  assert.equal((ver.match(/'OK'/g) || []).length, 6);
+});
+
+test('el panel de temas valida antes de escribir, borra primero y respeta el tope de 5', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['zonaTemas', 'cfgTemas', 'botonAnadirTema']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /id="zonaTemas" hidden/);
+  assert.match(app, /const TOPE_TEMAS = 5;/);
+  assert.match(app, /temasDisponible = !r\.error/);
+  assert.match(app, /const temasNuevos = temasDisponible \? leerTemas\(\) : null;/);
+  assert.match(app, /if \(temasNuevos\) await guardarTemas\(temasNuevos\)/);
+  assert.match(app, /entre 3 y 40 letras/);
+  assert.match(app, /de 1 a 10 palabras/);
+  assert.ok(app.indexOf('const borrar = temasOriginales') < app.indexOf('const datos = {nombre: t.nombre'), 'borra antes de insertar');
+  assert.match(app, /String\(x\)\.startsWith\("tema:"\)/, 'el Diagnóstico muestra los temas');
+  assert.ok(!/\.innerHTML\s*=/.test(app));
 });

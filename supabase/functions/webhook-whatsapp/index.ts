@@ -50,6 +50,7 @@ import {
   leerCriterios,
   leerEstandares,
   leerReglasModulos,
+  leerTemas,
   leerGoogle,
   leerModo,
   marcarConversacion,
@@ -233,11 +234,12 @@ async function atender(
     return;
   }
 
-  const [estandares, conocimiento, criterios, reglasModulos, google] = await Promise.all([
+  const [estandares, conocimiento, criterios, reglasModulos, temas, google] = await Promise.all([
     leerEstandares(cliente),
     leerConocimiento(cliente),
     leerCriterios(cliente),
     leerReglasModulos(cliente),
+    leerTemas(cliente),
     config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
   ]);
 
@@ -265,6 +267,7 @@ async function atender(
     conocimiento,
     criterios,
     reglasModulos,
+    temas,
     citaCreada: null,
     huecosOfrecidos: [],
     // El id de este mensaje identifica el turno: una reserva propuesta aquí solo puede
@@ -396,7 +399,9 @@ async function atender(
     },
     // Qué módulos del prompt llevó este mensaje y cuántos caracteres tuvo el prompt. Sin «prompt por
     // módulos» no hay lista de módulos y el prompt va completo.
-    ...(ctx.modulos ? { modulos: ctx.modulos } : {}),
+    ...(ctx.modulos || ctx.temasActivos?.length
+      ? { modulos: [...(ctx.modulos ?? []), ...(ctx.temasActivos ?? []).map((t) => `tema:${t.nombre}`)] }
+      : {}),
     ...(ctx.promptChars ? { prompt_chars: ctx.promptChars } : {}),
     // Marcas para el filtro del panel: respuesta lenta (más de 8 s) y repetición del mensaje anterior.
     etiquetas: [

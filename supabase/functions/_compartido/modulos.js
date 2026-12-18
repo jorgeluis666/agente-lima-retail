@@ -68,3 +68,35 @@ const RE_DICE_PAGO = /(^|[^a-z0-9ñ])(yape|plin|link de pago|transferencia|depos
 export function mencionaPago(borrador) {
   return RE_DICE_PAGO.test(sinTildes(borrador));
 }
+
+// ── Temas propios ───────────────────────────────────────────────────────────
+// Un tema lo crea el dueño: un nombre, las palabras del cliente que lo activan y sus reglas. Se activa
+// si alguna de esas palabras aparece en los últimos mensajes del cliente. Una palabra de 4 letras o más
+// vale si alguna palabra del cliente EMPIEZA por ella («garantia» salta con «garantías»); las más cortas
+// tienen que coincidir enteras, para que «no» o «es» no activen nada por accidente.
+
+/** Mínimo de letras para que una palabra valga como comienzo de otra. */
+export const LARGO_MIN_PREFIJO = 4;
+
+const palabrasDeTexto = (t) => sinTildes(t).replace(/[^a-z0-9ñ]+/g, " ").trim().split(" ").filter(Boolean);
+
+/**
+ * Los temas del negocio que activa lo que escribió el cliente.
+ * @param {string[]} textos textos del cliente, del más viejo al más nuevo
+ * @param {{nombre: string, palabras: string[]}[]} temas
+ * @returns {object[]} los temas activados, en el orden en que vienen
+ */
+export function temasActivados(textos, temas) {
+  if (!Array.isArray(temas) || !temas.length) return [];
+  const ultimos = (Array.isArray(textos) ? textos : []).slice(-MENSAJES_QUE_SE_MIRAN);
+  const ps = ultimos.flatMap(palabrasDeTexto);
+  if (!ps.length) return [];
+  const junto = " " + ps.join(" ") + " ";
+  const coincide = (palabra) => {
+    const q = palabrasDeTexto(palabra).join(" ");
+    if (!q) return false;
+    if (q.includes(" ")) return junto.includes(" " + q);
+    return q.length >= LARGO_MIN_PREFIJO ? ps.some((w) => w.startsWith(q)) : ps.includes(q);
+  };
+  return temas.filter((t) => Array.isArray(t.palabras) && t.palabras.some(coincide));
+}
