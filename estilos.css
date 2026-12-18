@@ -1112,13 +1112,20 @@ a { color: var(--azul); }
 .modulo-contador[hidden] { display: none; }
 .disposicion.lateral-colapsado .modulo-contador { display: none; }
 .modulo-contador { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--azul); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
-.res-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+/* Título a la izquierda y lo que se aplica a la tarjeta (periodo, «Marcar venta») a la derecha: ocupa una sola franja. */
+.res-cab { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.res-cab > div:first-child { flex: 1 1 320px; min-width: 0; }
+.res-cab .boton { flex: 0 0 auto; }
+.res .config-bloque { padding: 14px 16px; }
+.res .config-bloque > p, .res-cab p { margin: 0 0 8px; }
+.res.config { gap: 10px; }
+.res-filtros { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; }
 .res-filtro.activo { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
-.res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
-.res-tarjeta { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; }
-.res-etiqueta { font-weight: 600; }
+.res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+.res-tarjeta { display: flex; flex-direction: column; gap: 0; padding: 8px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; min-width: 0; }
+.res-etiqueta { font-weight: 600; font-size: var(--texto-pequeno); }
 .res-cifra { line-height: 1.1; }
-.res-nota { color: var(--suave); font-size: var(--texto-pequeno); }
+.res-nota { color: var(--suave); font-size: var(--texto-pequeno); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .res-n { color: var(--suave); font-weight: 500; }
 .res-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .res-pedido { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; }
@@ -1303,7 +1310,7 @@ a { color: var(--azul); }
    `.pequeno` es la única excepción, y está para las filas de tabla donde un botón de 44 px rompe
    la fila. */
 .boton { min-height: var(--boton-alto); padding: 0 16px; font-size: var(--boton-texto); }
-.boton.pequeno { min-height: 36px; padding: 0 12px; font-size: var(--texto-pequeno); }
+.boton.pequeno { min-height: 30px; padding: 0 10px; font-size: var(--texto-pequeno); }
 .boton.ancho { width: 100%; }
 
 /* El ancho del contenido, que es lo que más se nota. Antes había tres: 880 px en Resultados,
@@ -1354,6 +1361,7 @@ a { color: var(--azul); }
 /* La cifra grande de una tarjeta de métrica: la de «Pedidos confirmados» y la de los KPI del Super
    Admin eran 32 y 24 px. Es el mismo elemento en dos pantallas, así que es una sola medida. */
 .res-cifra, .admin-kpi-cifra { font-size: var(--cifra); }
+.res-cifra { font-size: var(--subtitulo); }
 
 /* El botón mide 40 px donde se apunta con un ratón y 44 donde se apunta con el dedo: 44 es el
    mínimo que se acierta, y 40 es lo que no desentona al lado de una barra lateral de 14 px.
