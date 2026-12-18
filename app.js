@@ -2530,6 +2530,13 @@
     return caja;
   }
 
+  // El envío se corta en tres líneas en la tabla; el texto completo sale al pasar el cursor.
+  function envioEnCelda(p) {
+    const t = nodo("span", p.condiciones_entrega ? "prod-envio" : "suave", p.condiciones_entrega || (p.pendiente ? "Pendiente" : "Sin definir"));
+    if (p.condiciones_entrega) t.title = p.condiciones_entrega;
+    return t;
+  }
+
   // Las celdas de una fila de la tabla. `p.pendiente` marca el borrador: lo que falta se lee «Por definir» / «Pendiente».
   function celdasDeProducto(p, estado) {
     const oferta = p.precio_oferta_pen != null && p.precio_oferta_pen !== "" && Number(p.precio_oferta_pen) < Number(p.precio_pen);
@@ -2552,7 +2559,7 @@
         : nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin marca")),
       celdaTabla("Precio", precio),
       celdaTabla("Atributos", atributos),
-      celdaTabla("Envío", nodo("span", p.condiciones_entrega ? null : "suave", p.condiciones_entrega || (p.pendiente ? "Pendiente" : "Sin definir"))),
+      celdaTabla("Envío", envioEnCelda(p)),
       // El estado va en palabras: no depende del color.
       celdaTabla("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
     ];

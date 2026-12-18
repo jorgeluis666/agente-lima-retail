@@ -81,3 +81,13 @@ test('menú con contador en cuatro columnas y etiqueta de estado igual a la de A
   assert.match(css, /\.prod-estado \{[^}]*white-space: nowrap; padding: 2px 7px[^}]*border: 1px solid var\(--borde\)/);
   assert.match(css, /\.etiqueta \{\s*display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px;/);
 });
+
+test('escala compacta: medidas globales, campos a 16 px y envío acortado en la tabla', () => {
+  const css = leer('estilos.css');
+  for (const [v, n] of [['titulo', '22px'], ['subtitulo', '16px'], ['texto', '14px'], ['texto-pequeno', '12px'], ['boton-alto', '36px'], ['pad-contenido', '20px']]) {
+    assert.match(css, new RegExp(`--${v}: ${n};`));
+  }
+  assert.match(css, /\.res-cant \{[^}]*min-height: 40px[^}]*font-size: var\(--campo-texto\)/);
+  assert.match(css, /\.prod-envio, \.prod-atributos div \{[^}]*-webkit-line-clamp: 3/);
+  assert.match(leer('app.js'), /function envioEnCelda\(p\)/);
+});

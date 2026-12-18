@@ -33,15 +33,15 @@
   /* La escala del contenido va atada a la de la barra lateral, que trabaja en 14 px el nombre del
      módulo y 11,5 la línea de debajo. Con el contenido un punto por encima, el lado derecho pesaba
      más que el izquierdo y la pantalla se veía descompensada. */
-  --titulo: 26px;          /* los H1 de cabecera: «Resultados de Venta», «Anuncios», «Bandeja…» */
-  --subtitulo: 18px;       /* los H2 dentro de las tarjetas */
-  --texto: 15px;           /* el párrafo normal */
-  --texto-pequeno: 13px;   /* la letra chica: notas al pie, avisos, ayudas de campo */
+  --titulo: 22px;          /* los H1 de cabecera: «Resultados de Venta», «Anuncios», «Bandeja…» */
+  --subtitulo: 16px;       /* los H2 dentro de las tarjetas */
+  --texto: 14px;           /* el párrafo normal */
+  --texto-pequeno: 12px;   /* la letra chica: notas al pie, avisos, ayudas de campo */
   --texto-alto: 1.55;      /* el interlineado de los dos */
-  --cifra: 26px;           /* el número grande de una tarjeta de métrica */
-  --boton-alto: 40px;      /* en el escritorio se apunta con el ratón; con el dedo, más abajo */
+  --cifra: 22px;           /* el número grande de una tarjeta de métrica */
+  --boton-alto: 36px;      /* en el escritorio se apunta con el ratón; con el dedo, más abajo */
   --boton-texto: 14px;
-  --subtitulo-chico: 16px;   /* los H3: los apartados dentro de una tarjeta */
+  --subtitulo-chico: 14px;   /* los H3: los apartados dentro de una tarjeta */
   /* Los campos donde se escribe no bajan de 16 px, y no es una decisión de diseño: por debajo de
      16, iOS hace zoom solo en cuanto tocas el campo y te saca de la pantalla a media faena. Es más
      grande que el párrafo a propósito. Los dos campos de Resultados de Venta se quedan en 18 por lo
@@ -49,7 +49,7 @@
   --campo-texto: 16px;
   --ancho-contenido: 1280px; /* el tope del área de contenido, igual en todos los módulos */
   --ancho-lectura: 820px;    /* la excepción escrita: una columna de chat a 1280 px no se lee */
-  --pad-contenido: 24px;     /* el mismo margen interior que la cabecera, para que las dos cuadren */
+  --pad-contenido: 20px;     /* el mismo margen interior que la cabecera, para que las dos cuadren */
 }
 
 * { box-sizing: border-box; }
@@ -1018,7 +1018,7 @@ a { color: var(--azul); }
 .prod-filtro { min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--borde); border-radius: 999px; cursor: pointer; }
 .prod-filtro.activo { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
 .prod-chat { width: 100%; }
-.prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 20px; }
+.prod-chat, .prod-lista { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 14px; }
 .prod-hilo { min-height: 260px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 4px; }
 .prod-sugerencias { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .prod-sugerencias .boton { border-radius: 999px; }
@@ -1042,9 +1042,11 @@ a { color: var(--azul); }
 .prod-barra { height: 10px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
 .prod-barra span { display: block; height: 100%; width: 0; background: var(--azul, #2563eb); transition: width .3s ease; }
 .prod-tabla-caja { margin-top: 12px; overflow-x: auto; }
-.prod-tabla { width: 100%; border-collapse: collapse; font-size: 1rem; }
-.prod-tabla th { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eef0f4; white-space: nowrap; font-size: .8125rem; font-weight: 600; color: #64748b; }
-.prod-tabla td { padding: 14px 12px; border-bottom: 1px solid #f1f2f6; vertical-align: middle; font-size: .9375rem; }
+.prod-tabla { width: 100%; border-collapse: collapse; font-size: var(--texto); }
+.prod-tabla th { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eef0f4; white-space: nowrap; font-size: var(--texto-pequeno); font-weight: 600; color: #64748b; }
+.prod-tabla td { padding: 9px 12px; border-bottom: 1px solid #f1f2f6; vertical-align: middle; font-size: var(--texto); }
+/* Lo largo (envío, atributos) se corta en tres líneas: el texto completo sale al pasar el cursor. */
+.prod-envio, .prod-atributos div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .prod-tabla tr.agotado .prod-foto-tabla { opacity: .55; }
 .prod-tabla tr.prod-borrador-fila { background: #fbfcff; }
 .prod-tabla p { margin: 4px 0 0; }
@@ -1083,11 +1085,11 @@ a { color: var(--azul); }
 .anu-cuenta { margin: 0 0 6px; font-weight: 600; }
 .anu-cuentas { display: grid; gap: 10px; }
 .anu-cuentas .boton { text-align: left; }
-.anu-lista { display: grid; gap: 12px; }
-.anu-fila { border: 1px solid var(--borde); border-radius: 14px; padding: 16px; background: #fff; }
+.anu-lista { display: grid; gap: 8px; }
+.anu-fila { border: 1px solid var(--borde); border-radius: 10px; padding: 12px; background: #fff; }
 .anu-fila h4 { margin: 0 0 2px; font-size: var(--subtitulo-chico); }
 .anu-campana { margin: 0 0 10px; color: var(--suave); }
-.anu-veredicto { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 2px solid; font-weight: 700; font-size: 1rem; margin-bottom: 10px; }
+.anu-veredicto { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 1px solid; font-weight: 700; font-size: var(--texto-pequeno); margin-bottom: 8px; }
 .anu-veredicto.ventas { color: #166534; border-color: #166534; background: #f0fdf4; }
 .anu-veredicto.mensajes { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
 .anu-veredicto.nada { color: #92400e; border-color: #92400e; background: #fffbeb; }
@@ -1112,33 +1114,31 @@ a { color: var(--azul); }
 .modulo-contador { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--azul); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
 .res-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
 .res-filtro.activo { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
-.res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
-.res-tarjeta { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
+.res-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.res-tarjeta { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; }
 .res-etiqueta { font-weight: 600; }
 .res-cifra { line-height: 1.1; }
 .res-nota { color: var(--suave); font-size: var(--texto-pequeno); }
 .res-n { color: var(--suave); font-weight: 500; }
-.res-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-.res-pedido { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
+.res-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.res-pedido { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; }
 .res-datos { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.res-lineas { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
-.res-linea { display: grid; grid-template-columns: 1fr auto 96px auto auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; }
+.res-lineas { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.res-linea { display: grid; grid-template-columns: 1fr auto 96px auto auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; }
 .res-linea-nombre { min-width: 0; overflow-wrap: anywhere; }
 .res-linea-total { font-weight: 600; min-width: 90px; text-align: right; }
-/* Estos dos campos se quedan en 18 px y 48 de alto a propósito, aunque el resto del panel trabaje en
-   15. Aquí se anota una venta desde el celular, y por debajo de 16 px iOS hace zoom solo en cuanto
-   tocas el campo: te saca de la pantalla a mitad de la anotación. Decisión de Jorge Luis, 17-dic.
-   Si algún día se unifican, que sea subiendo los demás a 16, no bajando estos. */
-.res-cant { width: 96px; min-height: 48px; font: inherit; font-size: 18px; padding: 6px 10px; border: 2px solid var(--borde); border-radius: 10px; box-sizing: border-box; }
+/* Estos campos bajaron a 40 px de alto (18-dic, escala compacta), pero la letra no baja de 16 px: por debajo,
+   iOS hace zoom solo en cuanto tocas el campo y te saca de la pantalla a mitad de la anotación. */
+.res-cant { width: 96px; min-height: 40px; font: inherit; font-size: var(--campo-texto); padding: 4px 10px; border: 1px solid var(--borde); border-radius: 8px; box-sizing: border-box; }
 .res-agregar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 10px 0; }
-.res-agregar select, .res select, .res input[type="text"], .res input[type="number"] { min-height: 48px; font: inherit; font-size: 18px; padding: 6px 10px; border: 2px solid var(--borde); border-radius: 10px; box-sizing: border-box; max-width: 100%; }
-.res-totales { margin: 12px 0; display: flex; flex-direction: column; gap: 6px; }
+.res-agregar select, .res select, .res input[type="text"], .res input[type="number"] { min-height: 40px; font: inherit; font-size: var(--campo-texto); padding: 4px 10px; border: 1px solid var(--borde); border-radius: 8px; box-sizing: border-box; max-width: 100%; }
+.res-totales { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
 .res-total { font-size: var(--subtitulo); }
 .res-acciones { flex-wrap: wrap; gap: 12px; }
-.res-ranking { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.res-fila { display: grid; grid-template-columns: 32px 72px 1fr; align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
+.res-ranking { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.res-fila { display: grid; grid-template-columns: 28px 48px 1fr; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; }
 .res-puesto { font-weight: 700; font-size: var(--subtitulo); text-align: center; }
-.res-foto { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--borde); }
+.res-foto { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; border: 1px solid var(--borde); }
 .res-sin-foto { display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--suave); background: var(--fondo); }
 @media (max-width: 900px) {
   .res-tarjetas { grid-template-columns: repeat(2, 1fr); }
@@ -1258,7 +1258,7 @@ a { color: var(--azul); }
 .prod-foto-tabla { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #f3f4f6; }
 .prod-tabla td strong { font-weight: 600; }
 .prod-atributos { display: grid; gap: 2px; }
-.prod-tabla .pequeno { font-size: .8125rem; }
+.prod-tabla .pequeno { font-size: var(--texto-pequeno); }
 .prod-tabla td .prod-acciones { flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }
 .prod-tabla th:last-child { text-align: right; }
 .prod-icono-btn { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: 10px; color: #64748b; cursor: pointer; }
@@ -1327,7 +1327,7 @@ a { color: var(--azul); }
 .vista.negocio { max-width: var(--ancho-lectura); margin-inline: auto; }
 
 @media (max-width: 860px) {
-  :root { --titulo: 24px; --subtitulo: 18px; --pad-contenido: 16px; }
+  :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }
   /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en
      el archivo, pero el bloque «Al formato de LR Suite» volvía a fijar las dos columnas de 288 px
      sin condición de ancho y, al ir después, ganaba: el panel salía con la barra de 288 px y el
