@@ -49,6 +49,7 @@ import {
   leerConocimiento,
   leerCriterios,
   leerEstandares,
+  leerReglasModulos,
   leerGoogle,
   leerModo,
   marcarConversacion,
@@ -232,10 +233,11 @@ async function atender(
     return;
   }
 
-  const [estandares, conocimiento, criterios, google] = await Promise.all([
+  const [estandares, conocimiento, criterios, reglasModulos, google] = await Promise.all([
     leerEstandares(cliente),
     leerConocimiento(cliente),
     leerCriterios(cliente),
+    leerReglasModulos(cliente),
     config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
   ]);
 
@@ -262,6 +264,7 @@ async function atender(
     estandares,
     conocimiento,
     criterios,
+    reglasModulos,
     citaCreada: null,
     huecosOfrecidos: [],
     // El id de este mensaje identifica el turno: una reserva propuesta aquí solo puede

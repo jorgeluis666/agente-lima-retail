@@ -39,7 +39,7 @@ test('agente de WhatsApp: da solo los datos cargados, no confirma pagos y no mar
   const ts = leer('supabase/functions/_shared/asistente.ts');
   assert.match(ts, /function bloqueCobro\(ctx: Contexto\)/);
   assert.match(ts, /function moduloCobro\(ctx: Contexto\)[^}]*\$\{bloqueLinkMP\(ctx\)\}\$\{bloqueCobro\(ctx\)\}/, 'el cobro es un módulo del prompt');
-  assert.match(ts, /moduloCobro\(ctx\) \+ cierreComercio\(ctx\)/, 'el módulo de cobro va antes del saludo');
+  assert.match(ts, /moduloCobro\(ctx\) \+\s+cierreComercio\(ctx\)/, 'el módulo de cobro va antes del saludo');
   const f = ts.slice(ts.indexOf('function bloqueCobro'), ts.indexOf('function promptServicios'));
   assert.match(f, /if \(!texto\) return ""/, 'sin datos, el agente se comporta como siempre');
   assert.match(f, /No inventes/);

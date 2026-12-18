@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=75">
+<link rel="stylesheet" href="estilos.css?v=76">
 </head>
 <body>
 
@@ -621,6 +621,7 @@
           <button type="button" class="paso activo" data-ir-paso="identidad">Identidad</button>
           <button type="button" class="paso" data-ir-paso="instrucciones">Instrucciones</button>
           <button type="button" class="paso" data-ir-paso="cobro" id="pasoCobroBoton" hidden>Cómo cobras</button>
+          <button type="button" class="paso" data-ir-paso="momentos" id="pasoMomentosBoton" hidden>Reglas por tema</button>
           <button type="button" class="paso" data-ir-paso="velocidad" id="pasoVelocidadBoton" hidden>Velocidad y botones</button>
           <button type="button" class="paso" data-ir-paso="diagnostico" id="pasoDiagnosticoBoton" hidden>Diagnóstico</button>
           <button type="button" class="paso" data-ir-paso="horario">Horario</button>
@@ -842,6 +843,45 @@
               <span>El agente lee las instrucciones de cobro solo cuando el cliente habla de pagar</span>
             </label>
             <small class="suave">Prueba de instrucciones por tema. Apagado, el agente lee todo siempre, como hasta ahora.</small>
+          </div>
+        </section>
+
+        <section class="config-bloque" data-paso="momentos">
+          <h2>Qué hace tu agente en cada momento</h2>
+          <p class="suave pequeno">Tu agente atiende por momentos. Aquí escribes, para cada uno, lo que quieres
+            que haga siempre y lo que nunca debe hacer. Una regla por línea, hasta 10 por momento.</p>
+
+          <div class="momento">
+            <h3>Productos y venta</h3>
+            <p class="suave pequeno">Cuando el cliente pregunta por modelos, tallas, colores o fotos. Siempre está encendido.</p>
+            <div class="campos">
+              <label class="campo-ancho">Siempre
+                <textarea id="momCatalogoSiempre" rows="3" placeholder="Ej.: Ofrece primero lo que tenemos en stock."></textarea>
+              </label>
+              <label class="campo-ancho">Nunca
+                <textarea id="momCatalogoNunca" rows="3" placeholder="Ej.: No prometas fecha de reposición."></textarea>
+              </label>
+            </div>
+            <small class="suave" id="momCatalogoCuenta"></small>
+          </div>
+
+          <div class="momento">
+            <h3>Cobro y pago</h3>
+            <p class="suave pequeno">Cuando el cliente ya eligió y pregunta cómo pagar, o habla de envío.</p>
+            <label class="interruptor" id="momCobroActivoCaja" hidden>
+              <input type="checkbox" id="cfgModuloCobro" checked>
+              <span>El agente atiende el cobro por chat</span>
+            </label>
+            <p class="pequeno atencion-texto" id="momCobroAviso" hidden>Con esto apagado, a quien pregunte cómo pagar el agente no le dará tus datos de pago ni el link: pasará la consulta a una persona.</p>
+            <div class="campos">
+              <label class="campo-ancho">Siempre
+                <textarea id="momCobroSiempre" rows="3" placeholder="Ej.: Recuerda que el pedido se separa con el abono."></textarea>
+              </label>
+              <label class="campo-ancho">Nunca
+                <textarea id="momCobroNunca" rows="3" placeholder="Ej.: No ofrezcas descuentos por pagar en efectivo."></textarea>
+              </label>
+            </div>
+            <small class="suave" id="momCobroCuenta"></small>
           </div>
         </section>
 
@@ -1481,6 +1521,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 </body>
 </html>

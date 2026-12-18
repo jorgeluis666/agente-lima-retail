@@ -21,7 +21,7 @@ const texto = (nombre) => {
 
 test('promptComercio arma núcleo, catálogo, cobro y cierre, en ese orden', () => {
   assert.match(pieza('promptComercio'),
-    /nucleoComercio\(ctx\) \+ moduloCatalogo\(\) \+ moduloCobro\(ctx\) \+ cierreComercio\(ctx\)/);
+    /nucleoComercio\(ctx\) \+ moduloCatalogo\(\) \+ reglasDeModulo\(ctx, "catalogo"\) \+ moduloCobro\(ctx\) \+\s+cierreComercio\(ctx\)/);
 });
 
 test('cada pieza tiene lo suyo y nada de lo ajeno', () => {
@@ -62,7 +62,7 @@ test('con «prompt por módulos» el cobro va en un bloque aparte y el resto no 
 
 test('el link de pago solo viaja con el módulo de cobro cargado', () => {
   assert.match(ts, /\.filter\(\(h\) => h\.name !== "crear_link_de_pago" \|\| cobroCargado\(ctx\)\)/);
-  assert.match(ts, /const cobroCargado = \(ctx: Contexto\) => !ctx\.config\.prompt_por_modulos/);
+  assert.match(ts, /const cobroCargado = \(ctx: Contexto\) =>\s+moduloActivo\(ctx, "cobro"\) && \(!ctx\.config\.prompt_por_modulos/);
 });
 
 test('red de seguridad: si el borrador habla de pagar sin el cobro, se repite una vez y sin herramientas', () => {
@@ -135,4 +135,70 @@ test('router: la red de seguridad detecta cuando el borrador habla de pagar', ()
   assert.equal(mencionaPago('Te paso el link de pago'), true);
   assert.equal(mencionaPago('Tenemos el Clifton 10 en talla 38 a S/ 480'), false);
   assert.equal(mencionaPago(''), false);
+});
+
+// ── Etapa 3: reglas por módulo ──────────────────────────────────────────────
+const sinTipos = (f) => f
+  .replace('ctx: Contexto, modulo: string): string', 'ctx, modulo)')
+  .replace('(titulo: string, items: string[])', '(titulo, items)')
+  .replace(/\(x\) =>/g, '(x) =>');
+
+test('las reglas de un módulo se escriben solo en ese módulo y sin reglas no hay bloque', () => {
+  const f = new Function(sinTipos(pieza('reglasDeModulo')).replace('function reglasDeModulo', 'return function reglasDeModulo') + '\n}')();
+  const ctx = { reglasModulos: { cobro: { siempre: ['Recuerda el abono'], nunca: ['No ofrezcas descuentos'] }, catalogo: { siempre: [], nunca: [] } } };
+  const cobro = f(ctx, 'cobro');
+  assert.match(cobro, /Siempre:\n- Recuerda el abono/);
+  assert.match(cobro, /Nunca:\n- No ofrezcas descuentos/);
+  assert.equal(f(ctx, 'catalogo'), '', 'un módulo sin reglas no añade nada');
+  assert.equal(f({}, 'cobro'), '');
+  assert.equal(f(ctx, 'humano'), '');
+});
+
+test('las reglas del cobro viajan con el cobro y las del catálogo con la parte fija', () => {
+  assert.match(pieza('moduloCobro'), /reglasDeModulo\(ctx, "cobro"\)/);
+  assert.match(pieza('moduloCobro'), /if \(!moduloActivo\(ctx, "cobro"\)\) return ""/, 'cobro apagado no se carga');
+  const partes = pieza('promptPartes');
+  assert.match(partes, /reglasDeModulo\(ctx, "catalogo"\) \+ cierreComercio\(ctx\)/);
+  assert.ok(!/reglasDeModulo\(ctx, "cobro"\)/.test(partes.slice(0, partes.indexOf('variable:'))), 'las reglas del cobro no van en la parte fija');
+});
+
+test('con el cobro apagado no hay módulo, ni link de pago, ni red de seguridad', () => {
+  assert.match(ts, /const moduloActivo = \(ctx: Contexto, modulo: string\) =>/);
+  assert.match(ts, /activos: ctx\.config\.modulos_activos/);
+  assert.match(ts, /!ctx\.modulos\.includes\("cobro"\) && moduloActivo\(ctx, "cobro"\)/);
+});
+
+test('el router no añade el cobro si el negocio lo apagó', () => {
+  const activos = ['catalogo', 'pedido', 'humano'];
+  assert.deepEqual(elegirModulos({ textos: ['me llevo el Clifton, ¿cómo pago?'], activos }), ['catalogo']);
+  assert.deepEqual(elegirModulos({ textos: ['¿cómo pago?'], activos: ['catalogo', 'cobro'] }), ['catalogo', 'cobro']);
+  assert.deepEqual(elegirModulos({ textos: ['¿cómo pago?'], activos: null }), ['catalogo', 'cobro']);
+});
+
+test('las reglas se leen sin tumbar la conversación y se cargan en cada mensaje', () => {
+  const datos = readFileSync(new URL('../supabase/functions/_shared/datos.ts', import.meta.url), 'utf8');
+  const f = datos.slice(datos.indexOf('export async function leerReglasModulos'), datos.indexOf('export async function leerCriterios'));
+  assert.match(f, /\.from\("lr_agente_modulos_reglas"\)/);
+  assert.match(f, /\.eq\("tenant_id", cliente\.tenantId\)/);
+  assert.match(f, /return \{\};/, 'si falla, el agente contesta como antes');
+  assert.match(datos, /modulos_activos: Array\.isArray\(fila\.modulos_activos\)/);
+  const web = readFileSync(new URL('../supabase/functions/webhook-whatsapp/index.ts', import.meta.url), 'utf8');
+  assert.match(web, /leerReglasModulos\(cliente\)/);
+  assert.match(web, /\r?\n    reglasModulos,\r?\n/);
+});
+
+test('el panel guarda las reglas por tema solo si la tabla existe, valida antes de escribir y no toca otros momentos', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['momCatalogoSiempre', 'momCatalogoNunca', 'momCobroSiempre', 'momCobroNunca', 'cfgModuloCobro', 'pasoMomentosBoton']) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  assert.match(html, /data-paso="momentos"/);
+  assert.match(app, /reglasDisponible = !r\.error/);
+  assert.match(app, /const reglasNuevas = reglasDisponible \? leerReglasModulos\(\) : null;/);
+  assert.match(app, /if \(reglasNuevas\) await guardarReglasModulos\(reglasNuevas\)/);
+  assert.match(app, /mios\.has\(f\.modulo\) && !quedan\.has\(clave\(f\)\)/, 'solo borra reglas de los momentos que muestra');
+  assert.match(app, /const TOPE_REGLAS = 10/);
+  assert.match(app, /entre 3 y 300 letras/);
+  assert.ok(!/\.innerHTML\s*=/.test(app), 'sin innerHTML');
 });

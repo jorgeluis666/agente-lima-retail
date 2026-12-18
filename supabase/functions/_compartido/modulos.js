@@ -46,11 +46,13 @@ function estadoDeCierre(estado) {
  * Los módulos de este mensaje. «catalogo» va siempre; «cobro» se añade si el cliente habló de pagar
  * en alguno de sus últimos mensajes, si el estado dice que está cerrando, o si responde con un «sí»
  * corto cuando ya hay talla (ahí no se sabe a qué dijo que sí, y es mejor tener el cobro a mano).
- * @param {{textos?: string[], estado?: object | null}} entrada textos del cliente, del más viejo al más nuevo
+ * El negocio puede apagar el cobro (`activos` sin «cobro»): entonces nunca se añade. El catálogo no se apaga.
+ * @param {{textos?: string[], estado?: object | null, activos?: string[] | null}} entrada textos del cliente, del más viejo al más nuevo
  * @returns {string[]}
  */
-export function elegirModulos({ textos = [], estado = null } = {}) {
+export function elegirModulos({ textos = [], estado = null, activos = null } = {}) {
   const modulos = ["catalogo"];
+  if (Array.isArray(activos) && !activos.includes("cobro")) return modulos;
   const ultimos = (Array.isArray(textos) ? textos : []).slice(-MENSAJES_QUE_SE_MIRAN);
   const ultimo = ultimos[ultimos.length - 1] ?? "";
   const hayTalla = !!(estado && typeof estado === "object" && estado.talla);
