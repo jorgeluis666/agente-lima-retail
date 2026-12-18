@@ -57,6 +57,9 @@ export type Config = {
   boton_ver_ambos: boolean;
   // Cuántos mensajes recientes ve el modelo (4 a 12). Menos historial = respuestas más rápidas.
   ventana_historial: number;
+  // Prompt por módulos (ver _compartido/modulos.js): el módulo de cobro solo va cuando el cliente habla de pagar.
+  // Apagado por defecto; se enciende por negocio.
+  prompt_por_modulos?: boolean;
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
   accion_si_foto: "fotos" | "botones" | "preguntar";
   // Cómo cobra el negocio (Yape, Plin, cuenta, abono). Ver _compartido/cobro.js. `{}` si no cargó nada.
@@ -187,6 +190,7 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     usar_botones: fila.usar_botones !== false,
     umbral_lista: Math.min(10, Math.max(2, Math.trunc(Number(fila.umbral_lista ?? 4)) || 4)),
     boton_ver_ambos: fila.boton_ver_ambos !== false,
+    prompt_por_modulos: fila.prompt_por_modulos === true,
     ventana_historial: Math.min(12, Math.max(4, Math.trunc(Number(fila.ventana_historial ?? 6)) || 6)),
     accion_si_foto: fila.accion_si_foto === "botones" || fila.accion_si_foto === "preguntar" ? fila.accion_si_foto : "fotos",
     datos_cobro: limpiarCobro(fila.datos_cobro) as Record<string, string>,

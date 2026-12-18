@@ -391,6 +391,10 @@ async function atender(
       envio: msEnvio,
       total: Date.now() - inicio,
     },
+    // Qué módulos del prompt llevó este mensaje y cuántos caracteres tuvo el prompt. Sin «prompt por
+    // módulos» no hay lista de módulos y el prompt va completo.
+    ...(ctx.modulos ? { modulos: ctx.modulos } : {}),
+    ...(ctx.promptChars ? { prompt_chars: ctx.promptChars } : {}),
     // Marcas para el filtro del panel: respuesta lenta (más de 8 s) y repetición del mensaje anterior.
     etiquetas: [
       ...(Date.now() - inicio > 8000 ? ["lenta"] : []),
