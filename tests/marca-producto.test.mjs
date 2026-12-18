@@ -73,3 +73,11 @@ test('el color se pasa a español si llega en inglés y no toca lo que ya está 
   assert.equal(leerAtributos('color: Black').color, 'negro');
   assert.match(leer('supabase/functions/asistente-catalogo/index.ts'), /SIEMPRE en español/);
 });
+
+test('menú con contador en cuatro columnas y etiqueta de estado igual a la de Agenda', () => {
+  const css = leer('estilos.css');
+  assert.match(css, /\.modulo:has\(\.modulo-contador:not\(\[hidden\]\)\) \{ grid-template-columns: 40px minmax\(0, 1fr\) auto 14px; \}/);
+  assert.match(css, /\.modulo-contador\[hidden\] \{ display: none; \}/);
+  assert.match(css, /\.prod-estado \{[^}]*white-space: nowrap; padding: 2px 7px[^}]*border: 1px solid var\(--borde\)/);
+  assert.match(css, /\.etiqueta \{\s*display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px;/);
+});

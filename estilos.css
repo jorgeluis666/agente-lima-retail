@@ -1052,10 +1052,11 @@ a { color: var(--azul); }
 .prod-foto { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #e5e7eb; }
 .prod-datos h3 { margin: 0 0 4px; }
 .prod-precio { font-size: 1rem; font-weight: 600; margin: 0; }
-.prod-estado { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 600; font-size: .8125rem; border: 0; }
-.prod-estado.venta { color: #166534; background: #dcfce7; }
-.prod-estado.agotado { color: #b42318; background: #fee4e2; }
-.prod-estado.incompleto { color: #92400e; background: #fef3c7; }
+/* Misma etiqueta que en Agenda (.etiqueta): píldora de 11 px con borde fino y el color de cada estado. */
+.prod-estado { display: inline-block; white-space: nowrap; padding: 2px 7px; border-radius: 999px; font-weight: 600; font-size: 11px; border: 1px solid var(--borde); }
+.prod-estado.venta { color: var(--verde); background: #f0fdf4; border-color: #bbf7d0; }
+.prod-estado.agotado { color: var(--rojo); background: #fef2f2; border-color: #fecaca; }
+.prod-estado.incompleto { color: var(--ambar); background: #fff7ed; border-color: #fed7aa; }
 .prod-confirma { margin-top: 10px; padding: 12px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
 .prod-confirma .boton { margin-right: 8px; }
 @media (max-width: 900px) {
@@ -1103,6 +1104,11 @@ a { color: var(--azul); }
 
 /* ── Resultados de Venta ──────────────────────────────────────────────────────
    Para quien no es de tecnología: letra de 18 px, botones de 48 px, el estado siempre con texto. */
+/* Con el contador (Resultados de Venta) el módulo lleva cuatro columnas: icono, texto, contador y flecha.
+   Sin esto la flecha bajaba a una segunda fila y la tarjeta quedaba más alta que las demás. */
+.modulo:has(.modulo-contador:not([hidden])) { grid-template-columns: 40px minmax(0, 1fr) auto 14px; }
+.modulo-contador[hidden] { display: none; }
+.disposicion.lateral-colapsado .modulo-contador { display: none; }
 .modulo-contador { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--azul); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
 .res-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
 .res-filtro.activo { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
