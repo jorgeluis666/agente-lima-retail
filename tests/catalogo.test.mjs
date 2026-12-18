@@ -561,8 +561,8 @@ test('la tabla del catálogo es limpia: atributos en líneas, estado en píldora
   assert.match(app, /aria-haspopup", "menu"/);
   assert.match(app, /"Marcar agotado" : "Volver a vender"/);                         // dentro del menú ⋮
   assert.match(app, /ev\.key === "Escape"\) cerrarMenus/);
-  assert.match(css, /\.prod-estado\.incompleto \{ color: #92400e; background: #fef3c7/);
-  assert.match(css, /\.prod-estado\.venta \{ color: #166534; background: #dcfce7/);
+  assert.match(css, /\.prod-estado\.incompleto \{ color: var\(--ambar\); background: #fff7ed/);
+  assert.match(css, /\.prod-estado\.venta \{ color: var\(--verde\); background: #f0fdf4/);
   assert.match(css, /\.prod-icono-btn \{[^}]*min-width: 44px; min-height: 44px/);
   assert.match(css, /\.prod-foto-tabla \{ width: 44px; height: 44px/);
   assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\.innerHTML\s*\+?=/);
