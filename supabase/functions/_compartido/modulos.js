@@ -82,9 +82,10 @@ const palabrasDeTexto = (t) => sinTildes(t).replace(/[^a-z0-9ñ]+/g, " ").trim()
 
 /**
  * Los temas del negocio que activa lo que escribió el cliente.
+ * @template {{nombre: string, palabras: string[]}} T
  * @param {string[]} textos textos del cliente, del más viejo al más nuevo
- * @param {{nombre: string, palabras: string[]}[]} temas
- * @returns {object[]} los temas activados, en el orden en que vienen
+ * @param {T[] | null | undefined} temas
+ * @returns {T[]} los temas activados, en el orden en que vienen
  */
 export function temasActivados(textos, temas) {
   if (!Array.isArray(temas) || !temas.length) return [];

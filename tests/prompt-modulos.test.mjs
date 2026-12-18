@@ -303,3 +303,10 @@ test('el panel de temas valida antes de escribir, borra primero y respeta el top
   assert.match(app, /String\(x\)\.startsWith\("tema:"\)/, 'el Diagnóstico muestra los temas');
   assert.ok(!/\.innerHTML\s*=/.test(app));
 });
+
+test('temasActivados devuelve el mismo tipo de tema que recibe (si no, deno check falla en el CI)', () => {
+  const js = readFileSync(new URL('../supabase/functions/_compartido/modulos.js', import.meta.url), 'utf8');
+  assert.match(js, /@template \{\{nombre: string, palabras: string\[\]\}\} T/);
+  assert.match(js, /@returns \{T\[\]\} los temas activados/);
+  assert.ok(!/@returns \{object\[\]\}/.test(js));
+});
