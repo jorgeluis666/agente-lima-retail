@@ -24,13 +24,14 @@ import {
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
-import { buscarProductos, enviarFotoProducto, registrarInteres } from "./comercio.ts";
+import { buscarProductos, calcularTotal, enviarFotoProducto, registrarInteres } from "./comercio.ts";
 import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
 import { elegirModulos, mencionaPago, temasActivados } from "../_compartido/modulos.js";
 import { limpiarNombre } from "../_compartido/nombre.js";
+import { comboActivo, textoOferta } from "../_compartido/combo.js";
 
 // Todo lo que anota este archivo es de una conversación concreta y de un cliente concreto. En vez
 // de repetir los dos datos en diez llamadas —y olvidarlos en la undécima—, se atan una vez. Que no
@@ -175,6 +176,9 @@ export type Contexto = {
   preciosTurno?: Set<string>;
   fotosEnviadas?: number;
   productosVistos?: Record<string, unknown>[];
+  // El total con descuento por varios modelos que calculó el sistema en este turno (calcular_total o
+  // registrar_interes). El revisor acepta un descuento solo si viene de aquí.
+  comboTurno?: { subtotal: number; descuento: number; total: number };
   // Módulos del prompt de este mensaje cuando el negocio usa «prompt por módulos» (ver
   // _compartido/modulos.js). Sin valor, el prompt va completo como siempre.
   modulos?: string[];
@@ -780,13 +784,14 @@ function herramientas(ctx: Contexto): Anthropic.Tool[] {
   if (!esComercio(ctx)) return base;
   const deComercio = HERRAMIENTAS_DE_COMERCIO
     .filter((h) => h.name !== "guardar_nombre" || (ctx.config.pedir_nombre === true && !ctx.nombreCliente))
+    .filter((h) => h.name !== "calcular_total" || comboActivo(ctx.config, ctx.cobroMP))
     .filter((h) => h.name !== "crear_link_de_pago" || ctx.cobroMP)
     .filter((h) => h.name !== "crear_link_de_pago" || cobroCargado(ctx));
   return [...deComercio, ...base];
 }
 
 // Lo que solo existe en un negocio que vende. En uno que agenda ni se ofrece ni se ejecuta.
-const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes", "crear_link_de_pago", "guardar_nombre"];
+const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes", "crear_link_de_pago", "guardar_nombre", "calcular_total"];
 const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
   {
     name: "buscar_productos",
@@ -836,6 +841,28 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
         },
       },
       required: ["tipo", "items"],
+    },
+  },
+  {
+    name: "calcular_total",
+    description:
+      "Calcula cuánto cuesta lo que el cliente quiere llevar. Este negocio da un descuento por llevar varios modelos " +
+      "distintos: úsala APENAS el cliente diga que le gustan dos o más modelos, o pregunte cuánto es por varios. " +
+      "Devuelve la suma, el descuento y el total reales: dilos tal cual, nunca hagas la cuenta tú ni inventes otro " +
+      "monto. Solo con producto_id que te devolvió buscar_productos.",
+    input_schema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { producto_id: { type: "string" }, cantidad: { type: "integer", description: "1 si no la dijo" } },
+            required: ["producto_id"],
+          },
+        },
+      },
+      required: ["items"],
     },
   },
   {
@@ -1360,6 +1387,10 @@ async function correrHerramienta(ctx: Contexto, nombre: string, entrada: Record<
     // Al revés: el catálogo no existe para un negocio que agenda.
     if (!esComercio(ctx)) return { ok: false, motivo: "no_disponible_en_este_negocio" };
     if (nombre === "buscar_productos") return await buscarProductos(ctx, entrada);
+    if (nombre === "calcular_total") {
+      if (!comboActivo(ctx.config, ctx.cobroMP)) return { ok: false, motivo: "no_disponible_en_este_negocio" };
+      return await calcularTotal(ctx, entrada);
+    }
     if (nombre === "guardar_nombre") {
       const limpio = limpiarNombre(entrada.nombre);
       if (!limpio) return { ok: false, nota: "Eso no parece un nombre. No insistas: sigue atendiendo con normalidad." };
@@ -1757,8 +1788,14 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   const gratisEnDatos = /gratis/.test(base + " " + datosDeProductos);
   const prometeAlgo = /descuento|dscto|rebaja|promocion|promoción/i.test(borrador) ||
     (/gratis/i.test(borrador) && !gratisEnDatos);
-  if (prometeAlgo && !descuentoMax) {
-    observaciones.push("Ofrece descuento, promoción o algo gratis, y los estándares no lo permiten.");
+  // La oferta por llevar varios modelos vale solo con los totales que calculó el sistema en este mensaje.
+  const comboValido = comboActivo(ctx.config, ctx.cobroMP) && (ctx.comboTurno?.descuento ?? 0) > 0;
+  if (prometeAlgo && !descuentoMax && !comboValido) {
+    observaciones.push(
+      comboActivo(ctx.config, ctx.cobroMP)
+        ? "Habla de descuento sin haber calculado el total con calcular_total en este mensaje."
+        : "Ofrece descuento, promoción o algo gratis, y los estándares no lo permiten.",
+    );
   }
   if (/garantiz|resultados? asegurad|100\s?%\s?(seguro|exito|éxito)/i.test(plano)) {
     observaciones.push("Promete resultados garantizados.");
@@ -1831,6 +1868,13 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `# Productos que devolvió el catálogo en este turno\n${vistos.length ? JSON.stringify(vistos) : "(ninguno: no se buscó nada)"}\n` +
     `Los precios de arriba son los vigentes y verdaderos. Si el mensaje repite un precio que dijo antes y no aparece aquí, ` +
     `no lo rechaces por eso: el filtro de precios ya lo comprobó contra el catálogo.\n\n` +
+    (comboActivo(ctx.config, ctx.cobroMP)
+      ? `# Oferta vigente del negocio\n${textoOferta(ctx.config)}. Un descuento de ese monto es válido` +
+        (ctx.comboTurno
+          ? `, y estos totales los calculó el sistema en este turno: suma S/ ${ctx.comboTurno.subtotal.toFixed(2)}, ` +
+            `descuento S/ ${ctx.comboTurno.descuento.toFixed(2)}, total S/ ${ctx.comboTurno.total.toFixed(2)}.\n\n`
+          : `, pero solo con totales calculados por el sistema (en este turno no hay ninguno).\n\n`)
+      : "") +
     `# Estándares\nTono: ${estandares.tono || "(sin definir)"}\nIdioma: ${estandares.idioma}\n` +
     `Siempre:\n${estandares.siempre.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n` +
     `Nunca:\n${estandares.nunca.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n\n` +

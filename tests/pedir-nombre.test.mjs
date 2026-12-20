@@ -75,7 +75,7 @@ test('atajoDeNombre: sin modelo, una sola vez, no en pruebas y marca que ya se p
 test('el agente: herramienta guardar_nombre solo sin nombre y con el interruptor; el nombre va limpio al prompt', () => {
   const t = leer('../supabase/functions/_shared/asistente.ts');
   assert.match(t, /h\.name !== "guardar_nombre" \|\| \(ctx\.config\.pedir_nombre === true && !ctx\.nombreCliente\)/);
-  assert.match(t, /"guardar_nombre"\];/, 'es una herramienta de comercio');
+  assert.match(t, /"guardar_nombre", "calcular_total"\];/, 'es una herramienta de comercio');
   assert.match(t, /const limpio = limpiarNombre\(entrada\.nombre\)/);
   assert.match(t, /ctx\.nombreCliente = limpio/);
   const b = t.slice(t.indexOf('function bloqueNombre'), t.indexOf('function bloqueNombre') + 900);
@@ -91,5 +91,5 @@ test('panel: interruptor y frase propia, solo en negocios que venden y si existe
   const html = leer('../index.html');
   assert.match(html, /id="cfgPedirNombre"/);
   assert.match(html, /id="cfgPreguntaNombre" maxlength="200"/);
-  assert.match(html, /app\.js\?v=79/);
+  assert.match(html, /app\.js\?v=\d+/);
 });

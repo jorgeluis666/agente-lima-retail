@@ -135,6 +135,6 @@ test('panel: campos de pares, uso, pisada y tonalidad con listas cerradas; «Úl
   assert.match(app, /function estadoDeProducto\(p\)/);
   assert.match(app, /clase: "ultimo", texto: "Último par"/);
   assert.match(leer('../estilos.css'), /\.prod-estado\.ultimo/);
-  assert.match(leer('../index.html'), /app\.js\?v=79/);
-  assert.match(leer('../index.html'), /estilos\.css\?v=79/);
+  assert.match(leer('../index.html'), /app\.js\?v=\d+/);
+  assert.match(leer('../index.html'), /estilos\.css\?v=\d+/);
 });

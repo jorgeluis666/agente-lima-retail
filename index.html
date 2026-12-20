@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=79">
+<link rel="stylesheet" href="estilos.css?v=80">
 </head>
 <body>
 
@@ -769,6 +769,30 @@
             <label class="campo-ancho">Otras indicaciones
               <input type="text" id="cfgCobroOtros" maxlength="300" placeholder="Envía la captura del pago a este mismo chat.">
             </label>
+          </div>
+          <!-- Se muestra desde app.js (`ponerCombo`) solo en negocios que venden y si la base ya tiene el SQL 360. -->
+          <div id="bloqueCombo" hidden>
+            <h3>Oferta por llevar varios modelos</h3>
+            <p class="suave pequeno">Un descuento fijo sobre el total cuando el cliente se lleva dos o más modelos distintos.
+              El agente dice solo las cifras que calcula el sistema; con un solo modelo no hay descuento. Quien confirma
+              el pedido lo ve ya puesto en «Resultados de Venta».</p>
+            <label class="interruptor">
+              <input type="checkbox" id="cfgComboActivo">
+              <span>Dar un descuento por llevar varios modelos</span>
+            </label>
+            <div class="campos" id="cfgComboCampos">
+              <label>Descuento sobre el total (S/)
+                <input type="text" id="cfgComboMonto" inputmode="decimal" maxlength="8" placeholder="20">
+              </label>
+              <label>Desde cuántos modelos distintos
+                <select id="cfgComboMin">
+                  <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </label>
+            </div>
+            <p class="aviso suave pequeno" id="cfgComboAviso" hidden>Cobras con link de Mercado Pago: por ahora el agente no ofrece
+              esta oferta, porque el link todavía no incluye el descuento.</p>
           </div>
         </section>
 
@@ -1560,6 +1584,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=79"></script>
+<script src="app.js?v=80"></script>
 </body>
 </html>
