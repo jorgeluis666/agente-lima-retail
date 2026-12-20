@@ -312,3 +312,13 @@ test('temasActivados devuelve el mismo tipo de tema que recibe (si no, deno chec
   assert.match(js, /@returns \{T\[\]\} los temas activados/);
   assert.ok(!/@returns \{object\[\]\}/.test(js));
 });
+
+test('los precios que el dueño escribe en temas y reglas no se toman por inventados', () => {
+  const ts = readFileSync(new URL('../supabase/functions/_shared/asistente.ts', import.meta.url), 'utf8');
+  const i = ts.indexOf('const textoDelDueno');
+  assert.ok(i > 0, 'falta leer los números de temas y reglas');
+  const trozo = ts.slice(i, i + 500);
+  assert.match(trozo, /ctx\.temasActivos/);
+  assert.match(trozo, /ctx\.reglasModulos/);
+  assert.match(trozo, /permitidos\.add\(enteroDe\(n\)\)/);
+});
