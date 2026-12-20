@@ -30,7 +30,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=78">
+<link rel="stylesheet" href="estilos.css?v=79">
 </head>
 <body>
 
@@ -836,6 +836,17 @@
               <option value="preguntar">Preguntar cuál, con el nombre</option>
             </select>
           </label>
+          <!-- Se muestra desde app.js (`ponerNombre`) solo en negocios que venden y si la base ya tiene el SQL 350. -->
+          <div id="bloqueNombre" hidden>
+            <label class="interruptor" style="margin-top:14px">
+              <input type="checkbox" id="cfgPedirNombre">
+              <span>Pedir el nombre del cliente antes de enseñarle los modelos</span>
+            </label>
+            <small class="suave">La primera respuesta es solo esa pregunta; después se le llama por su nombre. Si no lo dice, la venta sigue. Apagado, el agente atiende como siempre.</small>
+            <label id="cfgPreguntaNombreCaja" style="margin-top:10px">Cómo lo preguntas (opcional)
+              <input type="text" id="cfgPreguntaNombre" maxlength="200" placeholder="¡Hola! ¿Cómo estás? ¿Cuál es tu nombre para ayudarte mejor?">
+            </label>
+          </div>
           <!-- Solo para quien administra: se muestra desde app.js (`ponerInterruptorModulos`). -->
           <div id="bloqueModulosAdmin" hidden>
             <label class="interruptor" style="margin-top:14px">
@@ -1549,6 +1560,6 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 </body>
 </html>

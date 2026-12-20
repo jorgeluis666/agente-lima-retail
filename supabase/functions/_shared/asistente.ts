@@ -30,6 +30,7 @@ import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
 import { elegirModulos, mencionaPago, temasActivados } from "../_compartido/modulos.js";
+import { limpiarNombre } from "../_compartido/nombre.js";
 
 // Todo lo que anota este archivo es de una conversación concreta y de un cliente concreto. En vez
 // de repetir los dos datos en diez llamadas —y olvidarlos en la undécima—, se atan una vez. Que no
@@ -161,6 +162,8 @@ export type Contexto = {
   // Lo que se ofreció y mostró en el turno anterior (ver _compartido/estadoconv.js). Va al modelo
   // como un bloque aparte, fuera de lo que se cachea.
   estadoIA?: Record<string, any>;
+  // El nombre que dio el cliente (ya limpio: solo letras) cuando el negocio pide el nombre primero.
+  nombreCliente?: string;
   // El contexto de «Agentes IA», leído una vez por mensaje y no en cada vuelta del modelo.
   contextoWa?: string;
   // Cuánto tardó cada parte de este mensaje, en milisegundos: lo que se anota en la bitácora para
@@ -462,14 +465,29 @@ const moduloActivo = (ctx: Contexto, modulo: string) =>
 export function promptPartes(ctx: Contexto): { fijo: string; variable: string } {
   if (!esComercio(ctx)) return { fijo: promptSistema(ctx), variable: "" };
   // Los temas del dueño valen con o sin «prompt por módulos»: van aparte, al final.
-  if (!ctx.config.prompt_por_modulos) return { fijo: promptSistema(ctx), variable: bloqueTemas(ctx) };
+  if (!ctx.config.prompt_por_modulos) return { fijo: promptSistema(ctx), variable: bloqueNombre(ctx) + bloqueTemas(ctx) };
   const modulos = ctx.modulos ?? ["catalogo", "cobro"];
   return {
     fijo: nucleoComercio(ctx) + "Reglas que siempre se cumplen:\n" + REGLAS_SEGURAS +
       "Cómo atiendes con los productos:\n" + REGLAS_DE_PRODUCTO + FLUJO_DE_VENTA + SIN_DAR_VUELTAS +
       reglasDeModulo(ctx, "catalogo") + cierreComercio(ctx),
-    variable: (modulos.includes("cobro") ? moduloCobro(ctx) : "") + bloqueTemas(ctx),
+    variable: (modulos.includes("cobro") ? moduloCobro(ctx) : "") + bloqueNombre(ctx) + bloqueTemas(ctx),
   };
+}
+
+// «Pedir el nombre primero»: ya se le preguntó en el primer mensaje. Con el nombre guardado se le llama así;
+// sin él, el agente lo anota si el cliente lo dice y no insiste si no. Sin el interruptor no hay bloque.
+function bloqueNombre(ctx: Contexto): string {
+  if (!ctx.config.pedir_nombre) return "";
+  if (ctx.nombreCliente) {
+    return `# Nombre del cliente
+Se llama ${ctx.nombreCliente}. Llámalo por su nombre de forma natural, sin repetirlo en cada mensaje.
+`;
+  }
+  return `# Nombre del cliente
+Ya le preguntaste cómo se llama. Si en su mensaje lo dice, llama a guardar_nombre con solo su nombre (sin emojis)
+y desde ese momento llámalo así. Si no lo dijo, no insistas ni se lo vuelvas a preguntar: sigue atendiéndolo.
+`;
 }
 
 // Los temas propios que activó este mensaje, con las reglas que el dueño escribió para cada uno. Sin
@@ -761,13 +779,14 @@ function herramientas(ctx: Contexto): Anthropic.Tool[] {
   );
   if (!esComercio(ctx)) return base;
   const deComercio = HERRAMIENTAS_DE_COMERCIO
+    .filter((h) => h.name !== "guardar_nombre" || (ctx.config.pedir_nombre === true && !ctx.nombreCliente))
     .filter((h) => h.name !== "crear_link_de_pago" || ctx.cobroMP)
     .filter((h) => h.name !== "crear_link_de_pago" || cobroCargado(ctx));
   return [...deComercio, ...base];
 }
 
 // Lo que solo existe en un negocio que vende. En uno que agenda ni se ofrece ni se ejecuta.
-const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes", "crear_link_de_pago"];
+const NOMBRES_DE_COMERCIO = ["buscar_productos", "enviar_foto", "registrar_interes", "crear_link_de_pago", "guardar_nombre"];
 const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
   {
     name: "buscar_productos",
@@ -817,6 +836,17 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
         },
       },
       required: ["tipo", "items"],
+    },
+  },
+  {
+    name: "guardar_nombre",
+    description:
+      "Anota cómo se llama el cliente, cuando respondió a tu pregunta «¿cuál es tu nombre?». Pasa solo el nombre " +
+      "(«Juan», «María José»), sin «soy», sin emojis y sin nada más. No la uses si no lo dijo.",
+    input_schema: {
+      type: "object",
+      properties: { nombre: { type: "string", description: "solo el nombre de pila que dijo el cliente" } },
+      required: ["nombre"],
     },
   },
   {
@@ -1330,6 +1360,12 @@ async function correrHerramienta(ctx: Contexto, nombre: string, entrada: Record<
     // Al revés: el catálogo no existe para un negocio que agenda.
     if (!esComercio(ctx)) return { ok: false, motivo: "no_disponible_en_este_negocio" };
     if (nombre === "buscar_productos") return await buscarProductos(ctx, entrada);
+    if (nombre === "guardar_nombre") {
+      const limpio = limpiarNombre(entrada.nombre);
+      if (!limpio) return { ok: false, nota: "Eso no parece un nombre. No insistas: sigue atendiendo con normalidad." };
+      ctx.nombreCliente = limpio;
+      return { ok: true, nombre: limpio, nota: "Anotado. Llámalo así desde ahora." };
+    }
     if (nombre === "enviar_foto") return await enviarFotoProducto(ctx, entrada);
     if (nombre === "crear_link_de_pago") {
       // Segunda llave: sin cuenta de Mercado Pago no se crea nada aunque el modelo lo pida.

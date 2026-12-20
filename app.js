@@ -1198,6 +1198,18 @@
     if (ver) $("cfgPromptModulos").checked = configFila.prompt_por_modulos === true;
   }
 
+  // «Pedir el nombre primero» (SQL 350): solo en negocios que venden y si la base ya tiene la columna.
+  const nombreDisponible = () => !!configFila && Object.hasOwn(configFila, "pedir_nombre");
+  function ponerNombre() {
+    const ver = modoActual() === "ecommerce" && nombreDisponible();
+    $("bloqueNombre").hidden = !ver;
+    if (!ver) return;
+    $("cfgPedirNombre").checked = configFila.pedir_nombre === true;
+    $("cfgPreguntaNombre").value = configFila.pregunta_nombre || "";
+    $("cfgPreguntaNombreCaja").hidden = !$("cfgPedirNombre").checked;
+  }
+  $("cfgPedirNombre").addEventListener("change", () => { $("cfgPreguntaNombreCaja").hidden = !$("cfgPedirNombre").checked; });
+
   function ponerVelocidad(c) {
     $("cfgUsarBotones").checked = c.usar_botones !== false;
     $("cfgUmbralLista").value = String(Math.min(6, Math.max(2, Number(c.umbral_lista) || 4)));
@@ -1208,6 +1220,7 @@
     $("cfgAccionSi").value = ACCIONES_SI.includes(c.accion_si_foto) ? c.accion_si_foto : "fotos";
     ponerEstadoVelocidad();
     ponerInterruptorModulos();
+    ponerNombre();
     const ver = modoActual() === "ecommerce" && velocidadDisponible();
     $("pasoVelocidadBoton").hidden = !ver;
     $("pasoDiagnosticoBoton").hidden = !ver;
@@ -1423,6 +1436,10 @@
     if (velocidadDisponible()) Object.assign(campos, leerVelocidad());
     // Solo si lo está viendo quien administra: el que no lo ve no lo cambia por accidente.
     if (!$("bloqueModulosAdmin").hidden) campos.prompt_por_modulos = $("cfgPromptModulos").checked;
+    if (!$("bloqueNombre").hidden) {
+      campos.pedir_nombre = $("cfgPedirNombre").checked;
+      campos.pregunta_nombre = $("cfgPreguntaNombre").value.trim() || null;
+    }
     // El cobro se enciende o se apaga; los demás módulos se dejan como estaban.
     if (!$("momCobroActivoCaja").hidden && modulosDisponible2()) {
       const otros = (Array.isArray(configFila.modulos_activos) ? configFila.modulos_activos : ["catalogo", "cobro", "pedido", "humano"])
