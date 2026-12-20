@@ -106,7 +106,15 @@ export type ReglasDeModulo = { siempre: string[]; nunca: string[] };
 export type ReglasPorModulo = Record<string, ReglasDeModulo>;
 
 // Un tema propio del negocio (SQL 330): un nombre, las palabras del cliente que lo activan y sus reglas.
-export type Tema = { id: string; nombre: string; palabras: string[]; siempre: string[]; nunca: string[] };
+export type Tema = {
+  id: string;
+  nombre: string;
+  palabras: string[];
+  siempre: string[];
+  nunca: string[];
+  // Nota de voz del tema (SQL 370): ruta dentro del bucket «audios-agente». Sin ella, el tema no lleva audio.
+  audio_ruta?: string | null;
+};
 
 export type Criterio = {
   pregunta: string;
@@ -316,13 +324,12 @@ export async function leerReglasModulos(cliente: Cliente): Promise<ReglasPorModu
 // Los temas propios del negocio. Igual que las reglas por módulo, esto no tumba la conversación: si la
 // tabla no existe todavía (SQL 330) o falla, el agente contesta como antes de tenerlos.
 export async function leerTemas(cliente: Cliente): Promise<Tema[]> {
-  const { data, error } = await db()
-    .from("lr_agente_temas")
-    .select("id, nombre, palabras, siempre, nunca")
-    .eq("tenant_id", cliente.tenantId)
-    .order("orden", { ascending: true })
-    .order("creado_at", { ascending: true })
-    .limit(5);
+  const pedir = (columnas: string) =>
+    db().from("lr_agente_temas").select(columnas).eq("tenant_id", cliente.tenantId)
+      .order("orden", { ascending: true }).order("creado_at", { ascending: true }).limit(5);
+  let { data, error } = await pedir("id, nombre, palabras, siempre, nunca, audio_ruta");
+  // Sin el SQL 370 no existe la columna de audio: los temas se leen igual, sin nota de voz.
+  if (error) ({ data, error } = await pedir("id, nombre, palabras, siempre, nunca"));
   if (error) {
     await anotar("error", "datos", "no se pudieron leer los temas propios", {
       error: error.message,
@@ -330,12 +337,13 @@ export async function leerTemas(cliente: Cliente): Promise<Tema[]> {
     return [];
   }
   const limpia = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").trim()).filter(Boolean);
-  return ((data ?? []) as Record<string, unknown>[]).map((f) => ({
+  return ((data ?? []) as unknown as Record<string, unknown>[]).map((f) => ({
     id: String(f.id),
     nombre: String(f.nombre ?? "").trim(),
     palabras: limpia(f.palabras),
     siempre: limpia(f.siempre),
     nunca: limpia(f.nunca),
+    audio_ruta: typeof f.audio_ruta === "string" && f.audio_ruta ? f.audio_ruta : null,
   })).filter((t) => t.nombre && t.palabras.length && (t.siempre.length || t.nunca.length));
 }
 

@@ -1,5 +1,6 @@
 // El prompt del comercio se arma con piezas (núcleo, catálogo, cobro, cierre). Hoy se cargan todas y
 // el texto es el de siempre; estas pruebas fijan la estructura para poder cargar solo las que toquen.
+import { notaDeAudiosParaElModelo } from '../supabase/functions/_compartido/audio.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -248,9 +249,9 @@ test('temas: sin temas, sin textos o sin palabras no se activa nada', () => {
 });
 
 test('temas: el bloque del prompt solo existe con temas activos y va en la parte variable', () => {
-  const f = new Function(sinTipos(pieza('bloqueTemas'))
+  const f = new Function('notaDeAudiosParaElModelo', sinTipos(pieza('bloqueTemas'))
     .replace('function bloqueTemas(ctx: Contexto): string', 'return function bloqueTemas(ctx)')
-    .replace('(titulo: string, items: string[])', '(titulo, items)') + '\n}')();
+    .replace('(titulo: string, items: string[])', '(titulo, items)') + '\n}')(notaDeAudiosParaElModelo);
   assert.equal(f({}), '');
   assert.equal(f({ temasActivos: [] }), '');
   const txt = f({ temasActivos: [{ nombre: 'Garantía y cambios', siempre: ['Explica que son 30 días'], nunca: ['No prometas devolver el dinero'] }] });

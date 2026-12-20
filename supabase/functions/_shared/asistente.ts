@@ -30,6 +30,7 @@ import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
 import { elegirModulos, mencionaPago, temasActivados } from "../_compartido/modulos.js";
+import { notaDeAudiosParaElModelo } from "../_compartido/audio.js";
 import { limpiarNombre } from "../_compartido/nombre.js";
 import { comboActivo, textoOferta } from "../_compartido/combo.js";
 
@@ -125,6 +126,8 @@ export type Contexto = {
   // Temas propios del negocio y los que activó este mensaje (ver temasActivados en _compartido/modulos.js).
   temas?: Tema[];
   temasActivos?: Tema[];
+  // Notas de voz de este mensaje: las que salieron y las que no se pudieron enviar (por nombre de tema).
+  audiosTurno?: { enviados: string[]; fallidos: string[] };
   // Cuántas respuestas lleva dadas el asistente en esta conversación, contando la que está a
   // punto de escribir. Con ella sabe en qué momento está: informando, o ya cerrando.
   respuestasDadas?: number;
@@ -508,6 +511,7 @@ confirmar ni a consultar con una persona algo que aquí ya está dicho; confirma
 Además de todo lo anterior:
 
 ${activos.map((t) => `## ${t.nombre}\n${lista("Siempre", t.siempre)}${lista("Nunca", t.nunca)}`).join("\n")}
+${notaDeAudiosParaElModelo(ctx.audiosTurno?.enviados, ctx.audiosTurno?.fallidos)}
 `;
 }
 
