@@ -1682,6 +1682,13 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
     ).join(" "));
     for (const n of datosDeProductos.match(/\d[\d.,]*/g) ?? []) permitidos.add(enteroDe(n));
   }
+  // Lo que el dueño escribió en sus reglas y temas también es suyo y verdadero: si dice «en Malva cuesta
+  // S/ 1,300», citarlo no es inventar un precio. Solo cuentan los temas activados en este mensaje.
+  const textoDelDueno = SIN_TILDES([
+    ...(ctx.temasActivos ?? []).flatMap((t: Tema) => [...t.siempre, ...t.nunca]),
+    ...Object.values(ctx.reglasModulos ?? {}).flatMap((r: any) => [...(r?.siempre ?? []), ...(r?.nunca ?? [])]),
+  ].join(" "));
+  for (const n of textoDelDueno.match(/\d[\d.,]*/g) ?? []) permitidos.add(enteroDe(n));
   const montos = borrador.match(/(?:s\/\.?|us\$|\$)\s?\d[\d.,]*|\d[\d.,]*\s?(?:soles|dolares|dólares)/gi) ?? [];
   for (const monto of montos) {
     const entero = enteroDe(monto);
