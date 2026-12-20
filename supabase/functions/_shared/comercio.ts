@@ -60,6 +60,9 @@ export type ContextoComercio = {
   linkPago?: string;
   // Lo que el modelo llegó a ver de cada producto: lo usa el revisor.
   productosVistos?: Record<string, unknown>[];
+  // El total con descuento que calculó el sistema en este turno (calcular_total o registrar_interes): el revisor
+  // acepta un descuento solo si viene de aquí.
+  comboTurno?: { subtotal: number; descuento: number; total: number };
 };
 
 const anotarDe = (ctx: ContextoComercio) =>
@@ -116,6 +119,54 @@ function recordar(ctx: ContextoComercio, lista: Record<string, any>[]) {
       if (p[campo]) ctx.preciosTurno.add(enteroDe(p[campo]));
     }
   }
+}
+
+// ── calcular_total ───────────────────────────────────────────────
+// Solo lectura. Las cifras las pone la base (precio vigente, descuento por varios modelos): el modelo no suma.
+export async function calcularTotal(ctx: ContextoComercio, entrada: Record<string, any>) {
+  const items = (Array.isArray(entrada.items) ? entrada.items : []).slice(0, 10)
+    .map((i: any) => ({
+      producto_id: String(i?.producto_id ?? ""),
+      cantidad: Math.min(Math.max(Math.trunc(Number(i?.cantidad) || 1), 1), 99),
+    }))
+    .filter((i: any) => /^[0-9a-f-]{36}$/i.test(i.producto_id));
+  if (!items.length) return { ok: false, motivo: "sin_productos", nota: "Pasa los producto_id que te devolvió buscar_productos." };
+  const { data, error } = await db().rpc("lr_agente_calcular_total", { p_tenant: ctx.cliente.tenantId, p_items: items });
+  if (error) {
+    await anotarDe(ctx)("error", "no se pudo calcular el total", { error: error.message });
+    return { ok: false, motivo: "no_se_pudo_calcular", nota: "No inventes el total: dile que una persona se lo confirma." };
+  }
+  const d = (data ?? {}) as Record<string, any>;
+  const lineas = (d.lineas ?? []) as { nombre: string; cantidad: number; precio_unitario_pen: number }[];
+  if (!lineas.length) {
+    return { ok: false, motivo: "no_disponible", nota: "Ninguno de esos productos está disponible. Ofrece otro parecido." };
+  }
+  const subtotal = Number(d.subtotal) || 0;
+  const descuento = Number(d.descuento_pen) || 0;
+  const total = Number(d.total) || 0;
+  ctx.preciosTurno ??= new Set();
+  for (const n of [subtotal, total, ...(descuento > 0 ? [descuento] : []), ...lineas.map((l) => Number(l.precio_unitario_pen))]) {
+    ctx.preciosTurno.add(enteroDe(n.toFixed(2)));
+  }
+  if (descuento > 0) ctx.comboTurno = { subtotal, descuento, total };
+  const faltan = Number(d.faltan) || 0;
+  const nota = descuento > 0
+    ? "Hay descuento por llevar varios modelos. Di estas cifras tal cual (suma, descuento y total) y ninguna otra. " +
+      "Si decide llevar solo uno, se mantiene el precio normal. No digas que la venta está confirmada."
+    : d.oferta_activa && faltan > 0
+    ? `Con ${faltan} modelo(s) más distinto(s) aplica un descuento de ${soles(d.monto_oferta)} en el total. Hoy el total es ${soles(total)}. ` +
+      "Puedes decirlo sin inventar otro monto."
+    : "No hay descuento para esta compra. No menciones descuentos ni ofertas por llevar varios.";
+  return {
+    ok: true,
+    aplica_descuento: descuento > 0,
+    productos: lineas.map((l) => ({ nombre: l.nombre, cantidad: l.cantidad, precio_unitario: soles(l.precio_unitario_pen) })),
+    suma: soles(subtotal),
+    ...(descuento > 0 ? { descuento: soles(descuento) } : {}),
+    total: soles(total),
+    ...((d.omitidos ?? []).length ? { no_disponibles: (d.omitidos as unknown[]).length } : {}),
+    nota,
+  };
 }
 
 // ── buscar_productos ─────────────────────────────────────────────
@@ -237,14 +288,25 @@ export async function registrarInteres(ctx: ContextoComercio, entrada: Record<st
   const lineas = (data?.lineas ?? []) as { producto_id: string; nombre: string; cantidad: number; precio_unitario_pen: number }[];
   for (const l of lineas) await anotarEvento(ctx, l.producto_id, "intencion");
   const subtotal = lineas.reduce((s, l) => s + l.cantidad * Number(l.precio_unitario_pen), 0);
+  // Lo calculó la base sobre todas las líneas del pedido (no solo las de este mensaje).
+  const descuento = Math.max(0, Number((data as any)?.descuento_pen) || 0);
+  const totalPedido = Number((data as any)?.total);
   ctx.preciosTurno ??= new Set();
   for (const l of lineas) ctx.preciosTurno.add(enteroDe(Number(l.precio_unitario_pen).toFixed(2)));
   if (lineas.length) ctx.preciosTurno.add(enteroDe(subtotal.toFixed(2)));
+  if (descuento > 0 && Number.isFinite(totalPedido)) {
+    ctx.preciosTurno.add(enteroDe(descuento.toFixed(2)));
+    ctx.preciosTurno.add(enteroDe(totalPedido.toFixed(2)));
+    ctx.comboTurno = { subtotal: Number((data as any)?.subtotal) || subtotal, descuento, total: totalPedido };
+  }
 
   const salida = {
     ok: lineas.length > 0,
     pedido_pendiente: lineas.map((l) => ({ nombre: l.nombre, cantidad: l.cantidad, precio_unitario: soles(l.precio_unitario_pen) })),
     subtotal_estimado: soles(subtotal),
+    ...(descuento > 0 && Number.isFinite(totalPedido)
+      ? { descuento_por_varios_modelos: soles(descuento), total_estimado_con_descuento: soles(totalPedido) }
+      : {}),
     no_disponibles: (data?.omitidos ?? []).length,
     nota: "El pedido queda PENDIENTE: lo confirma una persona del negocio. NO digas que la venta está confirmada ni " +
       "que el pago se recibió. Dile que el equipo le confirma y le indica cómo pagar.",

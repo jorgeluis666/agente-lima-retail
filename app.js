@@ -1049,6 +1049,7 @@
       $("cfgCitaNombre").value = c.cita_nombre || "";
       $("cfgMotivoReunion").value = c.motivo_reunion || "";
       ponerCobro(c.datos_cobro);
+      ponerCombo();
       ponerPasoCobro();
       ponerVelocidad(c);
 
@@ -1115,6 +1116,22 @@
     return datos;
   }
 
+  // «Oferta por llevar varios modelos» (SQL 360): solo en negocios que venden y si la base ya tiene la columna.
+  const comboDisponible = () => !!configFila && Object.hasOwn(configFila, "descuento_combo_pen");
+  let cobroPorLink = false;   // la oferta no se ofrece mientras el link de Mercado Pago no la incluya
+  function ponerCombo() {
+    const ver = modoActual() === "ecommerce" && comboDisponible();
+    $("bloqueCombo").hidden = !ver;
+    if (!ver) return;
+    const monto = Number(configFila.descuento_combo_pen) || 0;
+    $("cfgComboActivo").checked = monto > 0;
+    $("cfgComboMonto").value = monto > 0 ? String(monto) : "";
+    $("cfgComboMin").value = String(Math.min(5, Math.max(2, Number(configFila.descuento_combo_min) || 2)));
+    $("cfgComboCampos").hidden = !$("cfgComboActivo").checked;
+    $("cfgComboAviso").hidden = !cobroPorLink;
+  }
+  $("cfgComboActivo").addEventListener("change", () => { $("cfgComboCampos").hidden = !$("cfgComboActivo").checked; });
+
   async function pintarCobroMp() {
     const caja = $("cobroMp");
     if (modoActual() !== "ecommerce") { caja.hidden = true; return; }
@@ -1126,6 +1143,8 @@
     caja.hidden = false;
     const modo = estado?.modo || null;
     const activo = estado?.activo === true;
+    cobroPorLink = activo;
+    ponerCombo();
     $("cobroMpConectar").hidden = modo === "propia" && activo;
     $("cobroMpDesconectar").hidden = !(modo === "propia" && activo);
     $("cobroMpConectar").textContent = modo === "propia" ? "Volver a conectar mi Mercado Pago" : "Conectar mi Mercado Pago";
@@ -1436,6 +1455,13 @@
     if (velocidadDisponible()) Object.assign(campos, leerVelocidad());
     // Solo si lo está viendo quien administra: el que no lo ve no lo cambia por accidente.
     if (!$("bloqueModulosAdmin").hidden) campos.prompt_por_modulos = $("cfgPromptModulos").checked;
+    if (!$("bloqueCombo").hidden) {
+      const quiere = $("cfgComboActivo").checked;
+      const monto = quiere ? Number($("cfgComboMonto").value.trim().replace(",", ".")) : 0;
+      if (quiere && !(monto > 0 && monto <= 99999)) throw new Error("Escribe cuántos soles se descuentan por llevar varios modelos.");
+      campos.descuento_combo_pen = Math.round(monto * 100) / 100;
+      campos.descuento_combo_min = Number($("cfgComboMin").value) || 2;
+    }
     if (!$("bloqueNombre").hidden) {
       campos.pedir_nombre = $("cfgPedirNombre").checked;
       campos.pregunta_nombre = $("cfgPreguntaNombre").value.trim() || null;
