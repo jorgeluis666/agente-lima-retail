@@ -93,7 +93,46 @@ export function colorEnEspanol(valor) {
 const esClaveColor = (k) => /^(color|colour|colores)$/i.test(String(k).trim());
 
 /** «Marca», «MARCA» y «marca» son la misma clave. */
-const claveDeAtributo = (k) => (String(k).trim().toLowerCase() === "marca" ? "marca" : k);
+const CLAVES_FIJAS = ["marca", "uso", "pisada", "tonalidad"];
+const claveDeAtributo = (k) => {
+  const bajas = String(k).trim().toLowerCase();
+  return CLAVES_FIJAS.includes(bajas) ? bajas : k;
+};
+
+// ── Uso, pisada y tonalidad, y pares disponibles ──────────────────────────
+// Viajan en los atributos con claves fijas y valores fijos (el agente de WhatsApp filtra por ellos) y el stock
+// es un entero. Lo que no es un valor conocido no se guarda: así el catálogo no se llena de variantes sueltas.
+export const USOS = ["deportiva", "vestir", "mixta"];
+export const PISADAS = ["neutra", "pronador", "supinador"];
+export const TONALIDADES = ["oscura", "clara"];
+const SINONIMOS = {
+  uso: {deportiva: "deportiva", deportivo: "deportiva", deporte: "deportiva", running: "deportiva",
+    vestir: "vestir", vestido: "vestir", urbana: "vestir", urbano: "vestir", casual: "vestir", mixta: "mixta", mixto: "mixta"},
+  pisada: {neutra: "neutra", neutro: "neutra", normal: "neutra", "neutra/normal": "neutra",
+    pronador: "pronador", pronadora: "pronador", pronacion: "pronador", supinador: "supinador", supinadora: "supinador"},
+  tonalidad: {oscura: "oscura", oscuro: "oscura", oscuras: "oscura", oscuros: "oscura",
+    clara: "clara", claro: "clara", claras: "clara", claros: "clara"},
+};
+/** El valor fijo que corresponde a lo que se escribió, o null si no es ninguno. */
+export function valorFijo(clave, valor) {
+  return SINONIMOS[clave]?.[sinTildesCat(valor).trim()] ?? null;
+}
+/** Pares disponibles: «» o null = no se controla; entero de 0 a 99999. → {ok, valor} | {ok:false, error}. */
+export function leerStock(v) {
+  if (v === null || v === undefined || String(v).trim() === "") return {ok: true, valor: null};
+  const n = Number(String(v).trim());
+  if (!Number.isInteger(n) || n < 0 || n > 99999) return {ok: false, error: "Los pares disponibles son un número entero, de 0 en adelante."};
+  return {ok: true, valor: n};
+}
+/** Deja uso, pisada y tonalidad con su valor fijo; lo que no se reconoce se quita. */
+function fijarClasificacion(atributos) {
+  for (const clave of ["uso", "pisada", "tonalidad"]) {
+    if (!(clave in atributos)) continue;
+    const v = valorFijo(clave, atributos[clave]);
+    if (v) atributos[clave] = v; else delete atributos[clave];
+  }
+  return atributos;
+}
 
 /**
  * Valida lo que propuso el modelo. Devuelve `{ok:true, producto}` o `{ok:false, falta, error}`.
@@ -131,6 +170,9 @@ export function validarProducto(entrada, rutasPermitidas = []) {
     const valor = Array.isArray(v) ? v.map((x) => texto(x, 30)).filter(Boolean).join(", ") : texto(v, 80);
     if (clave && valor) atributos[clave] = esClaveColor(clave) ? colorEnEspanol(valor) : valor;
   }
+  fijarClasificacion(atributos);
+  const stock = entrada?.stock === undefined ? undefined : leerStock(entrada.stock);
+  if (stock && !stock.ok) return {ok: false, error: stock.error};
   // Sin marca escrita, la que dice el nombre («Hoka Mach 6»).
   if (!atributos.marca) {
     const dicha = inferirMarca(nombre);
@@ -150,6 +192,8 @@ export function validarProducto(entrada, rutasPermitidas = []) {
       entrega: texto(entrada?.entrega, 300) || null,
       // true = en venta; false = agotado. Si el dueño no lo dijo, queda «en venta» (null = no tocar).
       disponible: typeof entrada?.disponible === "boolean" ? entrada.disponible : null,
+      // Pares disponibles: ausente = no tocar; null = no lo controla; número = los que hay.
+      ...(stock ? {stock: stock.valor} : {}),
     },
   };
 }
@@ -200,7 +244,8 @@ export function resumenProducto(p) {
       : formatoSoles(p.precio),
   );
   if (p.entrega) partes.push(p.entrega);
-  if (p.disponible === false) partes.push("Agotado");
+  if (p.disponible === false || p.stock === 0) partes.push("Agotado");
+  else if (p.stock === 1) partes.push("Último par");
   return partes.join(" · ");
 }
 
@@ -289,6 +334,19 @@ export function aplicarCampos(propuesta, c, rutasPermitidas = []) {
     if (m) p.atributos.marca = m; else delete p.atributos.marca;
   }
   if (typeof cambio.disponible === "boolean") p.disponible = cambio.disponible;
+  if (cambio.stock !== undefined) {
+    const s = leerStock(cambio.stock);
+    if (!s.ok) return {ok: false, error: s.error};
+    p.stock = s.valor;
+  }
+  for (const clave of ["uso", "pisada", "tonalidad"]) {
+    if (cambio[clave] === undefined) continue;
+    p.atributos = {...(p.atributos || {})};
+    if (cambio[clave] === null || cambio[clave] === "") { delete p.atributos[clave]; continue; }
+    const v = valorFijo(clave, cambio[clave]);
+    if (!v) return {ok: false, error: `«${texto(cambio[clave], 30)}» no es un valor válido para ${clave}.`};
+    p.atributos[clave] = v;
+  }
   let fotos = Array.isArray(p.fotos) ? [...p.fotos] : [];
   if (Array.isArray(cambio.fotos_quitar)) {
     const fuera = new Set(cambio.fotos_quitar.map(String));
@@ -379,6 +437,7 @@ export function productosDeLote(lista, permitidas = [], cupo = 10, existentes = 
       descripcion: crudo?.descripcion, atributos: crudo?.atributos, fotos,
       entrega: crudo?.entrega,
       disponible: typeof crudo?.disponible === "boolean" ? crudo.disponible : undefined,
+      stock: crudo?.stock,
       sin: crudo?.oferta == null ? ["oferta"] : [],
     };
     const v = validarProducto(propuesta, permitidas);

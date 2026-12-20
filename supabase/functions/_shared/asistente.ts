@@ -517,8 +517,9 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
 - Si hay varios productos que encajan, pregunta cuál quiere. No sueltes el catálogo entero.
 - Un producto con disponible=false está agotado: dilo y no lo ofrezcas. Si no encuentras nada, no inventes: pregunta
   qué busca, o usa dejar_solicitud para que lo vea una persona.
-- Tallas y colores: di solo lo que aparece en datos_registrados. No prometas unidades por talla ni stock:
-  si preguntan «¿tienen en M?» y M está registrada, responde que figura en M y que el equipo confirma las unidades.
+- Tallas y colores: di solo lo que aparece en datos_registrados. Nunca digas cuántos pares o unidades hay: solo si el
+  producto trae ultimo_par=true di que es el «último par»; si no trae esa marca, no menciones cantidades.
+  Si preguntan «¿tienen en M?» y M está registrada, responde que figura en M.
 - No inventes composición, garantía, envío, tiempos, medidas ni formas de pago que no estén en lo que sabes del negocio.
 - Envío y entrega de un producto: di solo lo que trae condiciones_entrega. Si el cliente pregunta por un dato que no figura
   en lo que devolvió buscar_productos (envío, medida, material, color…), responde
@@ -776,7 +777,12 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
       "no los digas de memoria. Pasa solo las palabras del producto, no la frase entera.",
     input_schema: {
       type: "object",
-      properties: { consulta: { type: "string", description: "palabras del producto, p. ej. «polo azul»" } },
+      properties: {
+        consulta: { type: "string", description: "palabras del producto, p. ej. «polo azul»; vacío si solo filtras por uso, pisada o tonalidad" },
+        uso: { type: "string", enum: ["deportiva", "vestir"], description: "solo calzado: si busca deportivas o de vestir" },
+        pisada: { type: "string", enum: ["neutra", "pronador", "supinador"], description: "solo si el cliente dijo su tipo de pisada" },
+        tonalidad: { type: "string", enum: ["oscura", "clara"], description: "p. ej. «oscura» si pide negras o descarta las blancas y no hay en su talla" },
+      },
       required: ["consulta"],
     },
   },
@@ -1694,6 +1700,17 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
     const entero = enteroDe(monto);
     if (entero && !permitidos.has(entero)) {
       observaciones.push(`Dice el precio ${monto.trim()} y no está en el conocimiento cargado.`);
+    }
+  }
+
+  // Pares: «último par» solo si algún producto mostrado en este mensaje lo trae; y nunca se dice cuántos quedan.
+  if (esComercio(ctx) && (ctx.productosVistos ?? []).length) {
+    const dicho = SIN_TILDES(borrador);
+    if (/ultimo par/.test(dicho) && !(ctx.productosVistos ?? []).some((p: any) => p.ultimo_par === true)) {
+      observaciones.push("Dice «último par» y ningún producto mostrado lo marca así (ultimo_par).");
+    }
+    if (/\b(?:quedan|queda|solo (?:hay|tenemos|quedan)|tenemos|hay)\s+(?:\d+|dos|tres|cuatro|cinco|seis)\s+pares?\b/.test(dicho)) {
+      observaciones.push("Dice cuántos pares quedan: no se dice la cantidad, solo «último par» cuando corresponde.");
     }
   }
 

@@ -1075,6 +1075,7 @@ a { color: var(--azul); }
 .prod-estado { display: inline-block; white-space: nowrap; padding: 2px 7px; border-radius: 999px; font-weight: 600; font-size: 11px; border: 1px solid var(--borde); }
 .prod-estado.venta { color: var(--verde); background: #f0fdf4; border-color: #bbf7d0; }
 .prod-estado.agotado { color: var(--rojo); background: #fef2f2; border-color: #fecaca; }
+.prod-estado.ultimo { color: var(--ambar); background: #fff7ed; border-color: #fed7aa; }
 .prod-estado.incompleto { color: var(--ambar); background: #fff7ed; border-color: #fed7aa; }
 .prod-confirma { margin-top: 10px; padding: 12px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
 .prod-confirma .boton { margin-right: 8px; }

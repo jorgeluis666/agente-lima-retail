@@ -128,6 +128,7 @@ function vista(b: Borrador, existentes: string[] = []) {
       atributos: b.propuesta.atributos && typeof b.propuesta.atributos === "object" ? b.propuesta.atributos : {},
       entrega: String(b.propuesta.entrega ?? "").slice(0, 300) || null,
       disponible: typeof b.propuesta.disponible === "boolean" ? b.propuesta.disponible : null,
+      stock: typeof b.propuesta.stock === "number" ? b.propuesta.stock : null,
       fotos: Array.isArray(b.propuesta.fotos) ? b.propuesta.fotos.slice(0, 8) : [],
     },
     progreso: progresoFicha(b.propuesta),
@@ -192,6 +193,7 @@ const HERRAMIENTA: Anthropic.Tool = {
       fotos: { type: "array", items: { type: "string" }, description: "rutas de las fotos de ESTE producto, tal como aparecen en la lista" },
       entrega: { type: "string", description: "cómo se entrega o envía (costo, zonas, recojo), solo lo que el dueño dijo" },
       disponible: { type: "boolean", description: "true si hay para vender hoy; false si está agotado" },
+      stock: { type: ["integer", "null"], description: "pares o unidades que quedan, solo si el dueño dio el número; null si ya no lo controla" },
       sin: {
         type: "array",
         items: { type: "string", enum: ["oferta", "variantes", "entrega"] },
@@ -206,10 +208,11 @@ const CAMPOS_PRODUCTO = {
   precio: { type: "number", description: "precio de venta en soles (el que paga el cliente)" },
   oferta: { type: ["number", "null"], description: "solo si la foto o el dueño dicen que hay oferta; si no, null" },
   descripcion: { type: "string", description: "NO la uses al cargar varios: déjala fuera (ahorra tiempo); el precio de referencia va en atributos" },
-  atributos: { type: "object", description: "marca, talla, color, stock… tal como se leen en la ficha, en texto corto. La marca va en la clave «marca» (Hoka, Brooks, Saucony…)" },
+  atributos: { type: "object", description: "marca, talla, color… tal como se leen en la ficha, en texto corto. La marca va en la clave «marca» (Hoka, Brooks, Saucony…). Calzado: «uso» (deportiva, vestir o mixta), «pisada» (neutra, pronador o supinador) y «tonalidad» (oscura o clara), solo si el dueño los dijo" },
   fotos: { type: "array", items: { type: "string" }, description: "la ruta de la foto de ESTE producto, tal como aparece en la lista" },
   entrega: { type: "string", description: "solo si la ficha o el dueño lo dicen" },
-  disponible: { type: "boolean", description: "true si hay para vender hoy (stock, «último par»); false si está agotado" },
+  disponible: { type: "boolean", description: "true si hay para vender hoy; false si está agotado" },
+  stock: { type: ["integer", "null"], description: "pares o unidades que quedan, solo si la ficha o el dueño dan el número" },
 };
 
 const HERRAMIENTA_LOTE: Anthropic.Tool = {
@@ -296,7 +299,7 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
 - De cada ficha toma solo lo que se lee: nombre, precio de venta, talla, color, stock. Si la ficha trae dos precios (uno
   tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en atributos
   como «Precio en tiendas». No escribas descripción: es opcional y alarga la espera. Si dice que hay stock o «último
-  par», disponible = true. Atributos cortos: talla, color, stock.
+  par», disponible = true. Atributos cortos: talla, color. Los pares que quedan van en el campo stock (un número).
   MARCA: pon siempre la marca en el atributo «marca» (Hoka, Brooks, Saucony, On, Autry…), tal como se lee en el flyer o
   en el nombre, y deja el nombre como el modelo completo («Hoka Mach 6»). Si no se lee ninguna marca, no la inventes.
   COLOR: el color se identifica MIRANDO LA FOTO del producto y se escribe SIEMPRE en español, en palabras que entienda un
@@ -624,7 +627,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     db.rpc("lr_agente_reservar_tokens", { p_tenant: tenant, p_monto: RESERVA_CATALOGO }),
     // Lo que ya existe, para poder editar por id verificado.
     db.from("lr_agente_productos")
-      .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, activo, fotos")
+      .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, activo, fotos, stock_cantidad")
       .eq("tenant_id", tenant).is("archivado_at", null)
       .order("nombre").limit(50),
   ]);
@@ -830,6 +833,7 @@ function aplicarHerramienta(b: Borrador, entrada: Record<string, any>, ids: Set<
         atributos: p?.atributos && typeof p.atributos === "object" ? p.atributos : {},
         entrega: p?.condiciones_entrega ?? undefined,
         disponible: typeof p?.activo === "boolean" ? p.activo : undefined,
+        stock: typeof p?.stock_cantidad === "number" ? p.stock_cantidad : null,
       };
     }
   }
@@ -841,6 +845,7 @@ function aplicarHerramienta(b: Borrador, entrada: Record<string, any>, ids: Set<
   if (entrada.atributos && typeof entrada.atributos === "object") p.atributos = { ...(p.atributos ?? {}), ...entrada.atributos };
   if (entrada.entrega !== undefined) p.entrega = entrada.entrega;
   if (typeof entrada.disponible === "boolean") p.disponible = entrada.disponible;
+  if (entrada.stock !== undefined) p.stock = entrada.stock;
   if (Array.isArray(entrada.sin)) p.sin = [...new Set([...(p.sin ?? []), ...entrada.sin.filter((x: unknown) => ["oferta", "variantes", "entrega"].includes(String(x)))])];
   if (Array.isArray(entrada.fotos)) {
     const validas = entrada.fotos.map(String).filter((f: string) => b.subidas.includes(f) && rutaDeNegocio(f, tenant));
