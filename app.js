@@ -1545,6 +1545,46 @@
     {clave: "cobro", pref: "momCobro", nombre: "Cobro y pago"},
   ];
   const TOPE_REGLAS = 10;
+
+  // Una casilla por regla, con «Quitar» y «+ Añadir regla»: el dueño ve que puede sumar más y no tiene que
+  // saber que se separan con un salto de línea. Cada lista es un div que emite «input» al cambiar, así
+  // que quien contaba lo escrito en un textarea sigue escuchando lo mismo.
+  function montarReglas(cont, items) {
+    cont.textContent = "";
+    const filas = nodo("div", "reglas-filas");
+    const anadir = nodo("button", "boton pequeno reglas-anadir", "+ Añadir regla");
+    anadir.type = "button";
+    const avisar = () => cont.dispatchEvent(new Event("input", {bubbles: true}));
+    const nueva = (texto) => {
+      const fila = nodo("div", "regla-fila");
+      const campo = nodo("input");
+      campo.type = "text";
+      campo.maxLength = 300;
+      campo.placeholder = cont.dataset.ejemplo || "";
+      campo.value = texto || "";
+      const quitar = nodo("button", "boton pequeno", "Quitar");
+      quitar.type = "button";
+      quitar.setAttribute("aria-label", "Quitar esta regla");
+      quitar.addEventListener("click", () => {
+        fila.remove();
+        if (!filas.children.length) nueva("");
+        avisar();
+      });
+      fila.append(campo, quitar);
+      filas.appendChild(fila);
+      return campo;
+    };
+    anadir.addEventListener("click", () => { const c = nueva(""); avisar(); c.focus(); });
+    cont.append(filas, anadir);
+    for (const t of items || []) nueva(t);
+    if (!filas.children.length) nueva("");
+  }
+  const reglasDe = (cont) => [...cont.querySelectorAll(".regla-fila input")].map((i) => i.value.trim()).filter(Boolean);
+  // Con 10 casillas en el bloque ya no cabe otra: se esconde el «+ Añadir regla» de las dos listas.
+  function toparAnadir(caja) {
+    const lleno = caja.querySelectorAll(".regla-fila").length >= TOPE_REGLAS;
+    for (const b of caja.querySelectorAll(".reglas-anadir")) b.hidden = lleno;
+  }
   let reglasDisponible = false;
   let reglasFilas = [];
 
@@ -1573,13 +1613,14 @@
     palabras.type = "text";
     palabras.placeholder = "Ej.: garantía, cambio, devolución";
     palabras.value = (t?.palabras || []).join(", ");
-    const area = (ejemplo, items) => {
-      const a = nodo("textarea");
-      a.rows = 3;
-      a.placeholder = ejemplo;
-      a.value = (items || []).join("\n");
-      a.addEventListener("input", ponerCuentaTemas);
-      return a;
+    const lista = (clase, titulo, ejemplo, items) => {
+      const g = nodo("div", "campo-ancho regla-grupo");
+      const c = nodo("div", "reglas " + clase);
+      c.dataset.ejemplo = ejemplo;
+      montarReglas(c, items);
+      c.addEventListener("input", ponerCuentaTemas);
+      g.append(nodo("span", "regla-rotulo", titulo), c);
+      return g;
     };
     const quitar = nodo("button", "boton pequeno", "Quitar este tema");
     quitar.type = "button";
@@ -1587,8 +1628,8 @@
     caja.append(
       campo("tema-nombre", "Nombre del tema", nombre),
       campo("tema-palabras", "Cuándo se usa: palabras del cliente, separadas por comas", palabras),
-      campo("tema-siempre", "Siempre", area("Ej.: Explica que la garantía es de 30 días.", t?.siempre)),
-      campo("tema-nunca", "Nunca", area("Ej.: No prometas devolver el dinero.", t?.nunca)),
+      lista("tema-siempre", "Siempre", "Ej.: Explica que la garantía es de 30 días.", t?.siempre),
+      lista("tema-nunca", "Nunca", "Ej.: No prometas devolver el dinero.", t?.nunca),
       nodo("small", "suave tema-cuenta"),
       quitar);
     return caja;
@@ -1597,8 +1638,8 @@
   function ponerCuentaTemas() {
     const cajas = [...$("cfgTemas").querySelectorAll(".tema")];
     for (const c of cajas) {
-      const usadas = lineas(c.querySelector(".tema-siempre").value).length +
-        lineas(c.querySelector(".tema-nunca").value).length;
+      const usadas = reglasDe(c.querySelector(".tema-siempre")).length + reglasDe(c.querySelector(".tema-nunca")).length;
+      toparAnadir(c);
       const cuenta = c.querySelector(".tema-cuenta");
       cuenta.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
       cuenta.classList.toggle("malo", usadas > TOPE_REGLAS);
@@ -1632,8 +1673,8 @@
     for (const c of $("cfgTemas").querySelectorAll(".tema")) {
       const nombre = c.querySelector(".tema-nombre").value.trim();
       const palabras = [...new Set(c.querySelector(".tema-palabras").value.split(",").map((x) => x.trim()).filter(Boolean))];
-      const siempre = [...new Set(lineas(c.querySelector(".tema-siempre").value))];
-      const nunca = [...new Set(lineas(c.querySelector(".tema-nunca").value))];
+      const siempre = [...new Set(reglasDe(c.querySelector(".tema-siempre")))];
+      const nunca = [...new Set(reglasDe(c.querySelector(".tema-nunca")))];
       if (!nombre && !palabras.length && !siempre.length && !nunca.length) continue;
       const de = nombre ? "«" + nombre + "»" : "un tema sin nombre";
       if (nombre.length < 3 || nombre.length > 40) throw new Error("El nombre de cada tema debe tener entre 3 y 40 letras (" + de + ").");
@@ -1675,8 +1716,8 @@
     reglasFilas = r.error ? [] : (r.data || []);
     for (const m of MOMENTOS) {
       for (const tipo of ["siempre", "nunca"]) {
-        $(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca")).value =
-          reglasFilas.filter((f) => f.modulo === m.clave && f.tipo === tipo).map((f) => f.texto).join("\n");
+        montarReglas($(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca")),
+          reglasFilas.filter((f) => f.modulo === m.clave && f.tipo === tipo).map((f) => f.texto));
       }
     }
     const activos = modulosDisponible2() && Array.isArray(configFila.modulos_activos) ? configFila.modulos_activos : null;
@@ -1691,14 +1732,18 @@
   function ponerCuentaMomentos() {
     $("momCobroAviso").hidden = $("momCobroActivoCaja").hidden || $("cfgModuloCobro").checked;
     for (const m of MOMENTOS) {
-      const usadas = lineas($(m.pref + "Siempre").value).length + lineas($(m.pref + "Nunca").value).length;
+      const usadas = reglasDe($(m.pref + "Siempre")).length + reglasDe($(m.pref + "Nunca")).length;
+      toparAnadir($(m.pref + "Siempre").closest(".momento"));
       const c = $(m.pref + "Cuenta");
       c.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
       c.classList.toggle("malo", usadas > TOPE_REGLAS);
     }
   }
   for (const m of MOMENTOS) {
-    for (const sufijo of ["Siempre", "Nunca"]) $(m.pref + sufijo).addEventListener("input", ponerCuentaMomentos);
+    for (const sufijo of ["Siempre", "Nunca"]) {
+      montarReglas($(m.pref + sufijo), []);
+      $(m.pref + sufijo).addEventListener("input", ponerCuentaMomentos);
+    }
   }
   $("cfgModuloCobro").addEventListener("change", ponerCuentaMomentos);
 
@@ -1709,7 +1754,7 @@
       let total = 0;
       for (const tipo of ["siempre", "nunca"]) {
         const vistas = new Set();
-        lineas($(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca")).value).forEach((texto) => {
+        reglasDe($(m.pref + (tipo === "siempre" ? "Siempre" : "Nunca"))).forEach((texto) => {
           if (texto.length < 3 || texto.length > 300) {
             throw new Error("En «" + m.nombre + "», cada regla debe tener entre 3 y 300 letras.");
           }

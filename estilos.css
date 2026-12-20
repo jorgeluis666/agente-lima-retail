@@ -527,7 +527,18 @@ a { color: var(--azul); }
 .momento .campos { margin-top: 8px; }
 .momento.tema .campo-ancho { margin-top: 8px; display: block; }
 .momento.tema .tema-cuenta { display: block; margin: 6px 0; }
-.temas-titulo { margin: 22px 0 4px; font-size: var(--subtitulo-chico); }
+.temas-titulo { margin: 0 0 4px; font-size: var(--subtitulo-chico); }
+/* Cada bloque se distingue del siguiente: más aire entre momentos y una línea antes de «Tus temas». */
+#vistaMejora .momento { margin-top: 28px; }
+#zonaTemas { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--borde); }
+#zonaTemas .momento:first-of-type { margin-top: 14px; }
+/* Una casilla por regla, con «Quitar» al lado y «+ Añadir regla» debajo. */
+.regla-rotulo { display: block; font-size: var(--texto-pequeno); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
+.reglas-filas { display: flex; flex-direction: column; gap: 6px; margin-top: 5px; }
+.regla-fila { display: flex; gap: 8px; align-items: center; }
+.regla-fila input[type="text"] { flex: 1; min-width: 0; margin-top: 0; }
+.reglas-anadir { margin-top: 8px; }
+.momento.tema .regla-grupo { margin-top: 12px; }
 #botonAnadirTema { margin-top: 12px; }
 .atencion-texto { color: #9a3412; margin: 4px 0 8px; }
 .criterio {
