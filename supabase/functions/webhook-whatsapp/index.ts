@@ -59,6 +59,7 @@ import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
+import { enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -285,6 +286,8 @@ async function atender(
   if (ctx.modo === "ecommerce" && await atajoDeNombre(ctx as any, estadoPrevio)) return;
   if (typeof estadoPrevio.nombre_cliente === "string" && estadoPrevio.nombre_cliente) ctx.nombreCliente = estadoPrevio.nombre_cliente;
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
+  // Nota de voz del tema que el cliente acaba de nombrar: sale antes de la respuesta, una vez por conversación.
+  if (ctx.modo === "ecommerce") await enviarAudiosDeTemas(ctx as any, entrante.texto, estadoPrevio);
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
   // estándares los acepta como verdaderos y no frena una respuesta correcta.
@@ -357,6 +360,8 @@ async function atender(
       // El nombre que dio el cliente y si ya se le preguntó: sobreviven a cada turno.
       nombre_cliente: ctx.nombreCliente ?? estadoPrevio.nombre_cliente ?? null,
       nombre_preguntado: estadoPrevio.nombre_preguntado === true,
+      // Las notas de voz que ya salieron en esta conversación (no se repiten).
+      audios_enviados: Array.isArray(estadoPrevio.audios_enviados) ? estadoPrevio.audios_enviados : [],
       at: new Date().toISOString(),
     });
   }
@@ -407,6 +412,9 @@ async function atender(
     // módulos» no hay lista de módulos y el prompt va completo.
     ...(ctx.modulos || ctx.temasActivos?.length
       ? { modulos: [...(ctx.modulos ?? []), ...(ctx.temasActivos ?? []).map((t) => `tema:${t.nombre}`)] }
+      : {}),
+    ...(ctx.audiosTurno && (ctx.audiosTurno.enviados.length || ctx.audiosTurno.fallidos.length)
+      ? { audio: ctx.audiosTurno }
       : {}),
     ...(ctx.promptChars ? { prompt_chars: ctx.promptChars } : {}),
     // Marcas para el filtro del panel: respuesta lenta (más de 8 s) y repetición del mensaje anterior.
