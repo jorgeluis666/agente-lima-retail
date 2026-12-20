@@ -263,7 +263,7 @@ test('la función despliega con sesión obligatoria y comprueba el 401', () => {
   assert.match(wf, /desplegar_negocio\(\) \{ supabase functions deploy mi-negocio --remote="\$REF" --yes; \}/);
   assert.match(wf, /mi-negocio:401\) ;;/);
   assert.match(wf, /mi-negocio:200\) echo/);
-  assert.match(wf, /desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular(; desplegar_pedidosmp; desplegar_conectarmp)? ;;/);
+  assert.match(wf, /desplegar_pedidos; desplegar_negocio; (desplegar_vistaprevia; )?desplegar_anuncios; desplegar_vincular(; desplegar_pedidosmp; desplegar_conectarmp)? ;;/);
   assert.match(wf, /mirar gestionar-pedidos && mirar mi-negocio/);
   const fn = leer('supabase/functions/mi-negocio/index.ts');
   assert.match(fn, /db\.auth\.getUser\(jwt\)/);

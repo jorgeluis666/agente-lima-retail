@@ -140,7 +140,7 @@ test('despliegue: JWT obligatorio, tipos comprobados y respuesta sin sesión rec
   assert.match(flujo, /deno check [^\n]*gestionar-pedidos\/index\.ts/);
   assert.match(flujo, /gestionar-pedidos:401\) ;;/);
   assert.match(flujo, /gestionar-pedidos:200\) echo/);
-  assert.match(flujo, /desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_anuncios; desplegar_vincular(; desplegar_pedidosmp; desplegar_conectarmp)? ;;/);
+  assert.match(flujo, /desplegar_catalogo; desplegar_pedidos; desplegar_negocio; (desplegar_vistaprevia; )?desplegar_anuncios; desplegar_vincular(; desplegar_pedidosmp; desplegar_conectarmp)? ;;/);
 });
 
 test('pantalla: las cuatro tarjetas, los tres periodos y el ranking', () => {

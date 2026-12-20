@@ -2929,9 +2929,18 @@
     return caja;
   }
 
+  // «Sin pares» (stock 0) cuenta como agotado aunque siga marcado «En venta»; con 1 par se avisa.
+  function estadoDeProducto(p) {
+    if (!p.activo || p.stock_cantidad === 0) return {clase: "agotado", texto: "Agotado"};
+    if (p.stock_cantidad === 1) return {clase: "ultimo", texto: "Último par"};
+    const venta = {clase: "venta", texto: "En venta"};
+    if (p.stock_cantidad > 1) venta.texto += " · " + p.stock_cantidad + " pares";
+    return venta;
+  }
+
   function tarjetaProducto(p) {
-    const t = nodo("tr", p.activo ? "" : "agotado");
-    t.append(...celdasDeProducto(p, p.activo ? {clase: "venta", texto: "En venta"} : {clase: "agotado", texto: "Agotado"}));
+    const t = nodo("tr", estadoDeProducto(p).clase === "agotado" ? "agotado" : "");
+    t.append(...celdasDeProducto(p, estadoDeProducto(p)));
     const acciones = nodo("div", "prod-acciones");
     acciones.append(botonIcono(TRAZO_LAPIZ, "Editar «" + p.nombre + "»", () => irAlChat("Quiero cambiar «" + p.nombre + "»: ")), menuProducto(p, t));
     t.append(celdaTabla("Acciones", acciones));
@@ -2990,6 +2999,19 @@
 
   // Los campos que tienen lápiz. `valor` es lo que se ve en el campo de edición; `tag`, la pastilla que se lee.
   const corto = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+  // Uso, pisada y tonalidad: listas cerradas, porque el agente de WhatsApp filtra por estos valores.
+  const CLASIFICACION = [
+    ["uso", "Uso", [["deportiva", "Deportiva"], ["vestir", "De vestir"], ["mixta", "Mixta"]]],
+    ["pisada", "Pisada", [["neutra", "Neutra / normal"], ["pronador", "Pronador"], ["supinador", "Supinador"]]],
+    ["tonalidad", "Tonalidad", [["oscura", "Oscura"], ["clara", "Clara"]]],
+  ];
+  const valorDeAtributo = (a, clave) => {
+    const k = Object.keys(a || {}).find((x) => x.toLowerCase() === clave);
+    return k ? String(a[k]) : "";
+  };
+  const textoDeOpcion = (opciones, v) => (opciones.find(([x]) => x === v) || [])[1] || "";
+  // Estos campos solo salen en fichas con talla (calzado y ropa): no estorban en otros rubros.
+  const esCalzado = (f) => Object.keys(f.atributos || {}).some((k) => /^(talla|uso|pisada|tonalidad)$/i.test(k));
   const CAMPOS_FICHA = [
     {clave: "nombre", etiqueta: "Nombre", valor: (f) => f.nombre || ""},
     {clave: "marca", etiqueta: "Marca", ayuda: "Ej.: Hoka, Brooks, Saucony",
@@ -3010,6 +3032,16 @@
     {clave: "disponible", etiqueta: "Estado", select: true,
       valor: (f) => (f.disponible === false ? "no" : "si"),
       tag: (f) => ({texto: f.disponible === false ? "Agotado" : "En venta"})},
+    {clave: "stock", etiqueta: "Pares disponibles", ayuda: "Ej.: 3. Vacío = no llevo la cuenta",
+      valor: (f) => (f.stock == null ? "" : String(f.stock)),
+      tag: (f) => (f.stock == null ? {texto: "Pares sin controlar"}
+        : f.stock === 0 ? {texto: "Sin pares", malo: true}
+        : f.stock === 1 ? {texto: "Último par"} : {texto: f.stock + " pares"})},
+    ...CLASIFICACION.map(([clave, etiqueta, opciones]) => ({
+      clave, etiqueta, select: true, opciones: [["", "Sin definir"], ...opciones],
+      visible: (f) => esCalzado(f),
+      valor: (f) => valorDeAtributo(f.atributos, clave),
+      tag: (f) => ({texto: etiqueta + ": " + (textoDeOpcion(opciones, valorDeAtributo(f.atributos, clave)) || "sin definir")})})),
   ];
 
   function repintarTarjetas() { pintarCola(); pintarVistaPrevia(); }
@@ -3045,7 +3077,7 @@
     let entrada;
     if (def.select) {
       entrada = nodo("select");
-      for (const [v, t] of [["si", "En venta"], ["no", "Agotado"]]) { const o = nodo("option", null, t); o.value = v; entrada.append(o); }
+      for (const [v, t] of (def.opciones || [["si", "En venta"], ["no", "Agotado"]])) { const o = nodo("option", null, t); o.value = v; entrada.append(o); }
       entrada.value = def.valor(f);
     } else {
       entrada = nodo("input");
@@ -3063,7 +3095,8 @@
     const guardar = async () => {
       let v = entrada.value;
       if (def.clave === "precio" || def.clave === "oferta") v = v.trim().replace(",", ".");
-      if (def.select) v = v === "si";
+      if (def.clave === "disponible") v = v === "si";
+      if (def.clave === "stock") v = v.trim();
       ok.disabled = true;
       if (!(await editarFicha(id, {[def.clave]: v}))) ok.disabled = false;
     };
@@ -3189,6 +3222,7 @@
     const tags = nodo("div", "prod-tags");
     for (const def of CAMPOS_FICHA) {
       if (!def.tag) continue;
+      if (def.visible && !def.visible(f)) continue;
       if (def.clave === "disponible" && f.disponible !== false) continue;   // «En venta» es lo normal: solo se marca «Agotado»
       const g = def.tag(f);
       const b = botonLapiz("prod-tag" + (g.malo ? " malo" : ""), g.texto, "Editar " + def.etiqueta.toLowerCase() + ": " + g.texto,
@@ -3332,8 +3366,9 @@
     const pedir = (columnas) => db.from("lr_agente_productos").select(columnas)
       .is("archivado_at", null).order("created_at", {ascending: false}).limit(200);
     const base = "id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, fotos, activo";
-    let {data, error} = await pedir(base + ", condiciones_entrega");
-    // Mientras la columna de entrega no exista en la base, la tabla sigue funcionando sin ella.
+    let {data, error} = await pedir(base + ", condiciones_entrega, stock_cantidad");
+    // Mientras una columna nueva (entrega, stock) no exista en la base, la tabla sigue funcionando sin ella.
+    if (error && /stock_cantidad/.test(error.message || "")) ({data, error} = await pedir(base + ", condiciones_entrega"));
     if (error && /condiciones_entrega/.test(error.message || "")) ({data, error} = await pedir(base));
     const aviso = $("prodListaAviso");
     if (error) {

@@ -78,7 +78,7 @@ test('anuncios-meta está en el flujo de despliegue y se comprueba el 401', () =
   assert.match(wf, /deno check [^\n]*anuncios-meta\/index\.ts/);
   assert.match(wf, /anuncios-meta:401\) ;;/);
   assert.match(wf, /anuncios-meta:200\) echo/);
-  assert.match(wf, /mirar mi-negocio && mirar anuncios-meta/);
+  assert.match(wf, /mirar mi-negocio && (mirar vista-previa-prompt && )?mirar anuncios-meta/);
 });
 
 // ── Webhook ──

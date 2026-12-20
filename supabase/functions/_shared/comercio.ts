@@ -25,6 +25,8 @@ import type { Cliente } from "./cliente.ts";
 import {
   buscarDetallado,
   claveEvento,
+  filtrarClasificacion,
+  listarPorClasificacion,
   paraElModelo,
   pieDeFoto,
   preciosDe,
@@ -65,11 +67,14 @@ const anotarDe = (ctx: ContextoComercio) =>
   anotar(nivel, "claude", evento, detalle, ctx.conversacion.wa_id, ctx.cliente.tenantId);
 
 async function catalogoDe(tenantId: string) {
-  const { data, error } = await db().from("lr_agente_productos")
-    .select("id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, fotos, activo")
+  const leer = (columnas: string) => db().from("lr_agente_productos").select(columnas)
     .eq("tenant_id", tenantId).is("archivado_at", null).limit(300);
+  const base = "id, nombre, descripcion_comercial, precio_pen, precio_oferta_pen, atributos, condiciones_entrega, fotos, activo";
+  let { data, error } = await leer(base + ", stock_cantidad");
+  // Mientras el SQL 340 no se haya corrido, el catálogo se lee como siempre: sin control de pares.
+  if (error && /stock_cantidad/.test(error.message)) ({ data, error } = await leer(base));
   if (error) throw new Error(`No se pudo leer el catálogo: ${error.message}`);
-  return data ?? [];
+  return (data ?? []) as unknown as Record<string, any>[];
 }
 
 /** Antes de redactar: los precios reales del catálogo, para que el filtro no frene uno verdadero. */
@@ -117,7 +122,15 @@ function recordar(ctx: ContextoComercio, lista: Record<string, any>[]) {
 export async function buscarProductos(ctx: ContextoComercio, entrada: Record<string, any>) {
   const consulta = String(entrada.consulta ?? "").slice(0, 200);
   const catalogo = await catalogoDe(ctx.cliente.tenantId);
-  const { productos: hallados, aproximada } = buscarDetallado(catalogo, consulta, ctx.config.catalogo_limite);
+  const filtros = { uso: entrada.uso, pisada: entrada.pisada, tonalidad: entrada.tonalidad };
+  const conFiltros = Object.values(filtros).some((v) => String(v ?? "").trim());
+  // Con palabras de producto se busca como siempre y después se filtra; sin palabras pero con un filtro
+  // («deportivas», «oscuras») se lista lo que hay para vender y encaja.
+  const buscado = consulta.trim()
+    ? buscarDetallado(catalogo, consulta, ctx.config.catalogo_limite)
+    : { productos: conFiltros ? listarPorClasificacion(catalogo, filtros, ctx.config.catalogo_limite) : [], aproximada: false };
+  const hallados = consulta.trim() ? filtrarClasificacion(buscado.productos, filtros) : buscado.productos;
+  const aproximada = buscado.aproximada;
   if (!hallados.length) {
     return {
       ok: true,
@@ -136,7 +149,8 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
     } : {}),
     productos: vistos,
     nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
-      "No prometas unidades por talla: di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál. " +
+      "No digas cuántos pares hay: solo si trae ultimo_par=true puedes decir que es el último par. " +
+      "Di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál. " +
       "El envío o la entrega, solo según condiciones_entrega; si no aparece, no lo inventes.",
   };
 }

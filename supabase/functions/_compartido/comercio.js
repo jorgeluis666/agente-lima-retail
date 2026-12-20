@@ -107,7 +107,7 @@ export function buscarDetallado(productos, consulta, limite = 5) {
   const puntuados = productos
     .map((p) => ({p, ...puntuarDetalle(p, palabras)}))
     .filter((x) => x.puntos > 0)
-    .sort((a, b) => b.puntos - a.puntos || Number(b.p.activo) - Number(a.p.activo) || a.p.nombre.localeCompare(b.p.nombre))
+    .sort((a, b) => b.puntos - a.puntos || Number(hayParaVender(b.p)) - Number(hayParaVender(a.p)) || a.p.nombre.localeCompare(b.p.nombre))
     .slice(0, Math.min(Math.max(limite, 1), 10));
   return {productos: puntuados.map((x) => x.p), aproximada: puntuados.length > 0 && puntuados.every((x) => x.exactos === 0)};
 }
@@ -126,6 +126,43 @@ export function soles(valor) {
   return "S/ " + ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
 }
 
+/** En venta y con pares: stock vacío = el dueño no lo controla (como siempre); 0 = agotado aunque siga «En venta». */
+export function hayParaVender(p) {
+  return p.activo === true && p.stock_cantidad !== 0;
+}
+
+/** El valor de un atributo del producto sin importar mayúsculas en la clave («Uso», «uso»); "" si no hay. */
+export function atributoDe(p, clave) {
+  const a = p?.atributos && typeof p.atributos === "object" ? p.atributos : {};
+  const k = Object.keys(a).find((x) => x.toLowerCase() === clave);
+  return k ? String(a[k]).trim().toLowerCase() : "";
+}
+
+// Lo que el modelo NO debe ver como dato: la cantidad. Solo sabe si es el último par.
+const CLAVE_DE_CANTIDAD = /^(stock|pares|unidades|cantidad|existencias)$/i;
+
+/**
+ * Deja los productos que encajan con los filtros de uso, pisada y tonalidad. Un producto sin ese dato
+ * se queda (no se sabe que NO encaje); «mixta» encaja con deportiva y con vestir.
+ */
+export function filtrarClasificacion(productos, filtros = {}) {
+  const pide = ["uso", "pisada", "tonalidad"].filter((c) => String(filtros?.[c] ?? "").trim());
+  if (!pide.length) return productos;
+  return productos.filter((p) => pide.every((c) => {
+    const quiere = String(filtros[c]).trim().toLowerCase();
+    const tiene = atributoDe(p, c);
+    if (!tiene) return true;
+    return tiene === quiere || (c === "uso" && tiene === "mixta");
+  }));
+}
+
+/** Sin palabras de producto pero con filtros: los que hay para vender y encajan, para ofrecer «deportivas» o «oscuras». */
+export function listarPorClasificacion(productos, filtros = {}, limite = 5) {
+  return filtrarClasificacion(productos.filter(hayParaVender), filtros)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .slice(0, Math.min(Math.max(limite, 1), 10));
+}
+
 /** Lo que el modelo ve de un producto. Nunca ids de otro negocio ni rutas del bucket. */
 export function paraElModelo(p) {
   const oferta = p.precio_oferta_pen != null && Number(p.precio_oferta_pen) < Number(p.precio_pen);
@@ -135,12 +172,19 @@ export function paraElModelo(p) {
     precio_vigente: soles(precioVigente(p)),
     ...(oferta ? {en_oferta: true, precio_antes: soles(p.precio_pen)} : {}),
     ...(p.descripcion_comercial ? {descripcion: p.descripcion_comercial} : {}),
-    ...(p.atributos && Object.keys(p.atributos).length ? {datos_registrados: p.atributos} : {}),
+    ...(datosVisibles(p.atributos) ? {datos_registrados: datosVisibles(p.atributos)} : {}),
+    ...(p.stock_cantidad === 1 ? {ultimo_par: true} : {}),
     // Solo lo que el dueño escribió. Si no hay nada aquí, el agente no sabe cómo se entrega.
     ...(p.condiciones_entrega ? {condiciones_entrega: p.condiciones_entrega} : {}),
     tiene_foto: Array.isArray(p.fotos) && p.fotos.length > 0,
-    disponible: p.activo === true,
+    disponible: hayParaVender(p),
   };
+}
+
+function datosVisibles(atributos) {
+  if (!atributos || typeof atributos !== "object") return null;
+  const limpio = Object.fromEntries(Object.entries(atributos).filter(([k]) => !CLAVE_DE_CANTIDAD.test(String(k).trim())));
+  return Object.keys(limpio).length ? limpio : null;
 }
 
 /** La parte entera de un precio, como la compara el filtro: «S/ 1,250.00» → «1250». */
