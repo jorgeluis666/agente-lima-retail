@@ -58,7 +58,7 @@ import {
 import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
-import { atajoDeFotos } from "../_shared/atajo.ts";
+import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -281,6 +281,9 @@ async function atender(
   // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
   // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
   const estadoPrevio = (conversacion.estado_ia ?? {}) as Record<string, any>;
+  // «Pedir el nombre primero»: la primera respuesta de una conversación nueva es solo esa pregunta.
+  if (ctx.modo === "ecommerce" && await atajoDeNombre(ctx as any, estadoPrevio)) return;
+  if (typeof estadoPrevio.nombre_cliente === "string" && estadoPrevio.nombre_cliente) ctx.nombreCliente = estadoPrevio.nombre_cliente;
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
@@ -351,6 +354,9 @@ async function atender(
       vistos,
       talla: tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ?? estadoPrevio.talla ?? null,
       marca: marcaDe(vistos) ?? estadoPrevio.marca ?? null,
+      // El nombre que dio el cliente y si ya se le preguntó: sobreviven a cada turno.
+      nombre_cliente: ctx.nombreCliente ?? estadoPrevio.nombre_cliente ?? null,
+      nombre_preguntado: estadoPrevio.nombre_preguntado === true,
       at: new Date().toISOString(),
     });
   }

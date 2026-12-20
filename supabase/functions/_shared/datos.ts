@@ -60,6 +60,10 @@ export type Config = {
   // Prompt por módulos (ver _compartido/modulos.js): el módulo de cobro solo va cuando el cliente habla de pagar.
   // Apagado por defecto; se enciende por negocio.
   prompt_por_modulos?: boolean;
+  // Pedir el nombre del cliente antes de enseñar nada (SQL 350). Apagado por defecto.
+  pedir_nombre?: boolean;
+  // Cómo lo pregunta este negocio; vacío = la frase genérica.
+  pregunta_nombre?: string | null;
   // Qué módulos tiene encendidos el negocio. «cobro» apagado: el agente no lo carga ni ofrece el link de pago.
   modulos_activos?: string[];
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
@@ -201,6 +205,8 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     umbral_lista: Math.min(10, Math.max(2, Math.trunc(Number(fila.umbral_lista ?? 4)) || 4)),
     boton_ver_ambos: fila.boton_ver_ambos !== false,
     prompt_por_modulos: fila.prompt_por_modulos === true,
+    pedir_nombre: fila.pedir_nombre === true,
+    pregunta_nombre: typeof fila.pregunta_nombre === "string" ? fila.pregunta_nombre.slice(0, 200) : null,
     modulos_activos: Array.isArray(fila.modulos_activos)
       ? fila.modulos_activos.map(String)
       : ["catalogo", "cobro", "pedido", "humano"],

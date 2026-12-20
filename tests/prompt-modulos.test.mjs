@@ -50,10 +50,10 @@ test('el prompt de servicios no usa las piezas del comercio', () => {
 
 test('con «prompt por módulos» el cobro va en un bloque aparte y el resto no cambia', () => {
   const partes = pieza('promptPartes');
-  assert.match(partes, /!ctx\.config\.prompt_por_modulos\) return \{ fijo: promptSistema\(ctx\), variable: bloqueTemas\(ctx\) \}/,
+  assert.match(partes, /!ctx\.config\.prompt_por_modulos\) return \{ fijo: promptSistema\(ctx\), variable: bloqueNombre\(ctx\) \+ bloqueTemas\(ctx\) \}/,
     'apagado, el prompt es el de siempre (y solo se le suman los temas del dueño)');
   assert.match(partes, /REGLAS_SEGURAS/);
-  assert.match(partes, /variable: \(modulos\.includes\("cobro"\) \? moduloCobro\(ctx\) : ""\) \+ bloqueTemas\(ctx\)/);
+  assert.match(partes, /variable: \(modulos\.includes\("cobro"\) \? moduloCobro\(ctx\) : ""\) \+ bloqueNombre\(ctx\) \+ bloqueTemas\(ctx\)/);
   assert.ok(!/moduloCobro/.test(partes.slice(0, partes.lastIndexOf('variable:'))), 'el cobro no va en la parte fija');
   const pedir = ts.slice(ts.indexOf('async function pedir('), ts.indexOf('export async function redactar') > 0 ? ts.indexOf('async function pedir(') + 3500 : undefined);
   assert.match(pedir, /partes\.fijo \+ ctx\.contextoWa, cache_control/);
@@ -258,8 +258,8 @@ test('temas: el bloque del prompt solo existe con temas activos y va en la parte
   assert.match(txt, /ganan sobre la frase «Déjame confirmar ese detalle con el encargado»/, 'la regla del dueño gana sobre el «confirmo con el encargado» de siempre');
   assert.match(txt, /confirma solo lo que aquí NO figure/);
   const partes = pieza('promptPartes');
-  assert.match(partes, /variable: bloqueTemas\(ctx\)/, 'sin módulos, los temas igual se suman');
-  assert.ok(!/bloqueTemas/.test(partes.slice(0, partes.indexOf('const modulos'))) || /variable: bloqueTemas/.test(partes));
+  assert.match(partes, /variable: bloqueNombre\(ctx\) \+ bloqueTemas\(ctx\)/, 'sin módulos, los temas igual se suman');
+  assert.ok(!/bloqueTemas/.test(partes.slice(0, partes.indexOf('const modulos'))) || /variable: bloqueNombre\(ctx\) \+ bloqueTemas/.test(partes));
 });
 
 test('temas: se leen sin tumbar la conversación y se activan una vez por mensaje', () => {

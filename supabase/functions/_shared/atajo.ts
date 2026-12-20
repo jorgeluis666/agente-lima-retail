@@ -6,10 +6,11 @@
 // pregunta, y la respuesta tarda lo que tarda en bajar y subir las imágenes.
 import { anotar } from "./base.ts";
 import { enviarPayload, enviarTexto } from "./whatsapp.ts";
-import { guardarEstadoIA, guardarMensajePropio } from "./datos.ts";
+import { guardarEstadoIA, guardarMensajePropio, historial } from "./datos.ts";
 import { enviarFotoProducto, type ContextoComercio } from "./comercio.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import { elegirModelos, esAfirmacionCorta, opcionesDeModelos, vigente } from "../_compartido/estadoconv.js";
+import { debePreguntarNombre, preguntaDeNombre } from "../_compartido/nombre.js";
 
 type Modelo = { id: string; nombre: string };
 type Ajustes = {
@@ -18,12 +19,44 @@ type Ajustes = {
   usar_botones: boolean;
   umbral_lista: number;
   boton_ver_ambos: boolean;
+  pedir_nombre?: boolean;
+  pregunta_nombre?: string | null;
 };
 
 const nombreCorto = (n: string) => {
   const p = n.trim().split(/\s+/);
   return p.length > 1 ? p.slice(1).join(" ") : n;
 };
+
+/**
+ * «Pedir el nombre primero»: en una conversación nueva, la primera respuesta es solo la pregunta del nombre
+ * (sin fotos ni precios todavía). Sale directo, sin modelo: es lo mismo siempre y no cuesta nada.
+ * Devuelve true si la mandó. Se pregunta una sola vez; si el cliente no contesta el nombre, la venta sigue.
+ */
+export async function atajoDeNombre(
+  ctx: ContextoComercio & { config: Ajustes },
+  estado: Record<string, any> | undefined,
+): Promise<boolean> {
+  if (ctx.config.pedir_nombre !== true || ctx.prueba) return false;
+  const cliente = ctx.cliente;
+  const waId = ctx.conversacion.wa_id;
+  const e = estado ?? {};
+  if (e.nombre_cliente || e.nombre_preguntado === true) return false;
+  const previos = await historial(cliente, waId, 20);
+  const decision = debePreguntarNombre({
+    activo: true,
+    nombre: e.nombre_cliente,
+    preguntado: e.nombre_preguntado,
+    hayRespuestasPrevias: previos.some((m) => m.rol === "asistente"),
+  });
+  if (!decision) return false;
+  const pregunta = preguntaDeNombre(ctx.config.pregunta_nombre);
+  const id = await enviarTexto(cliente, waId, pregunta);
+  await guardarMensajePropio(cliente, waId, pregunta, "asistente", id);
+  await guardarEstadoIA(cliente, waId, { ...e, nombre_preguntado: true, at: new Date().toISOString() });
+  await anotar("info", "webhook", "se pidió el nombre del cliente", {}, waId, cliente.tenantId);
+  return true;
+}
 
 /** Devuelve true si atendió el mensaje (no hay que llamar al modelo). */
 export async function atajoDeFotos(
