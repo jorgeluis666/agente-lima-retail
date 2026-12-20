@@ -1595,6 +1595,90 @@
   let temasDisponible = false;
   let temasOriginales = [];
 
+  // Nota de voz por tema (SQL 370): el archivo se sube al elegirlo, a una carpeta del negocio. Solo
+  // se guarda en el tema al pulsar «Guardar»; los archivos que dejan de usarse se borran después.
+  const BUCKET_AUDIOS = "audios-agente";
+  const TOPE_AUDIO = 4 * 1024 * 1024;
+  const AUDIO_POR_EXTENSION = {opus: "audio/ogg", ogg: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", aac: "audio/aac", amr: "audio/amr"};
+  let audiosDisponible = false;
+  let audiosPorBorrar = [];
+  const extensionDe = (nombre) => (String(nombre).split(".").pop() || "").toLowerCase();
+
+  async function ponerReproductor(caja) {
+    const zona = caja.querySelector(".tema-audio-estado");
+    const ruta = caja.dataset.audioRuta || "";
+    zona.textContent = "";
+    caja.querySelector(".tema-audio-quitar").hidden = !ruta;
+    if (!ruta) {
+      zona.appendChild(nodo("span", "suave pequeno", "Sin nota de voz."));
+      return;
+    }
+    zona.appendChild(nodo("span", "suave pequeno", (caja.dataset.audioNombre || "Nota de voz") + " "));
+    const {data} = await db.storage.from(BUCKET_AUDIOS).createSignedUrl(ruta, 3600);
+    if (data?.signedUrl && caja.dataset.audioRuta === ruta) {
+      const a = nodo("audio");
+      a.controls = true;
+      a.preload = "none";
+      a.src = data.signedUrl;
+      zona.appendChild(a);
+    }
+  }
+
+  function filaAudio(caja, t) {
+    caja.dataset.audioRuta = t?.audio_ruta || "";
+    caja.dataset.audioNombre = t?.audio_nombre || "";
+    caja.dataset.audioOriginal = t?.audio_ruta || "";
+    const bloque = nodo("div", "campo-ancho tema-audio");
+    bloque.appendChild(nodo("span", "", "Nota de voz (opcional)"));
+    bloque.appendChild(nodo("small", "suave", "Se envía una vez por conversación cuando el cliente menciona una de las palabras de este tema. " +
+      "Grábala en WhatsApp, reenvíatela y sube aquí el archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
+    const estado = nodo("div", "tema-audio-estado");
+    const elegir = nodo("input");
+    elegir.type = "file";
+    elegir.accept = ".opus,.ogg,.m4a,.mp3,.aac,.amr,audio/*";
+    elegir.className = "tema-audio-archivo";
+    const quitar = nodo("button", "boton pequeno tema-audio-quitar", "Quitar la nota de voz");
+    quitar.type = "button";
+    quitar.addEventListener("click", () => {
+      soltarAudioSinGuardar(caja);
+      caja.dataset.audioRuta = "";
+      caja.dataset.audioNombre = "";
+      ponerReproductor(caja);
+    });
+    const nota = nodo("small", "suave tema-audio-nota");
+    nota.setAttribute("role", "status");
+    elegir.addEventListener("change", async () => {
+      const f = elegir.files?.[0];
+      elegir.value = "";
+      if (!f) return;
+      const mime = AUDIO_POR_EXTENSION[extensionDe(f.name)];
+      if (!mime) { nota.textContent = "Ese formato no sirve. Usa .opus, .ogg, .m4a, .mp3, .aac o .amr."; return; }
+      if (f.size > TOPE_AUDIO) { nota.textContent = "El audio pesa más de 4 MB. Graba uno más corto."; return; }
+      if (f.size < 1000) { nota.textContent = "El archivo está vacío o casi vacío."; return; }
+      nota.textContent = "Subiendo…";
+      const ruta = cuenta.tenant_id + "/temas/" + crypto.randomUUID() + "." + extensionDe(f.name);
+      const r = await db.storage.from(BUCKET_AUDIOS).upload(ruta, f, {contentType: mime, upsert: false});
+      if (r.error) { nota.textContent = "No se pudo subir: " + mensajeDeError(r.error); return; }
+      soltarAudioSinGuardar(caja);
+      caja.dataset.audioRuta = ruta;
+      caja.dataset.audioNombre = f.name.slice(0, 120);
+      nota.textContent = "Listo. Pulsa «Guardar» para dejarla en este tema.";
+      ponerReproductor(caja);
+    });
+    bloque.append(estado, elegir, quitar, nota);
+    ponerReproductor(caja);
+    return bloque;
+  }
+
+  // Lo que se subió en esta sesión y se cambió antes de guardar se borra de inmediato; el archivo que
+  // ya estaba guardado en el tema se borra solo cuando el guardado sale bien.
+  function soltarAudioSinGuardar(caja) {
+    const actual = caja.dataset.audioRuta || "";
+    if (!actual) return;
+    if (actual === caja.dataset.audioOriginal) audiosPorBorrar.push(actual);
+    else db.storage.from(BUCKET_AUDIOS).remove([actual]);
+  }
+
   function filaTema(t) {
     const caja = nodo("div", "momento tema");
     if (t?.id) caja.dataset.id = String(t.id);
@@ -1624,12 +1708,18 @@
     };
     const quitar = nodo("button", "boton pequeno", "Quitar este tema");
     quitar.type = "button";
-    quitar.addEventListener("click", () => { caja.remove(); ponerCuentaTemas(); });
+    quitar.addEventListener("click", () => {
+      if (caja.dataset.audioRuta) soltarAudioSinGuardar(caja);
+      if (caja.dataset.audioOriginal && caja.dataset.audioOriginal !== caja.dataset.audioRuta) audiosPorBorrar.push(caja.dataset.audioOriginal);
+      caja.remove();
+      ponerCuentaTemas();
+    });
     caja.append(
       campo("tema-nombre", "Nombre del tema", nombre),
       campo("tema-palabras", "Cuándo se usa: palabras del cliente, separadas por comas", palabras),
       lista("tema-siempre", "Siempre", "Ej.: Explica que la garantía es de 30 días.", t?.siempre),
       lista("tema-nunca", "Nunca", "Ej.: No prometas devolver el dinero.", t?.nunca),
+      ...(audiosDisponible ? [filaAudio(caja, t)] : []),
       nodo("small", "suave tema-cuenta"),
       quitar);
     return caja;
@@ -1656,8 +1746,15 @@
   });
 
   async function cargarTemas() {
-    const r = await db.from("lr_agente_temas").select("id, nombre, palabras, siempre, nunca, orden")
+    let r = await db.from("lr_agente_temas").select("id, nombre, palabras, siempre, nunca, orden, audio_ruta, audio_nombre")
       .order("orden").order("creado_at");
+    audiosDisponible = !r.error;
+    if (r.error) {
+      // Sin el SQL 370 la tabla no tiene las columnas de audio: el panel funciona igual que antes.
+      r = await db.from("lr_agente_temas").select("id, nombre, palabras, siempre, nunca, orden")
+        .order("orden").order("creado_at");
+    }
+    audiosPorBorrar = [];
     temasDisponible = !r.error;
     const filas = r.error ? [] : (r.data || []);
     temasOriginales = filas.map((f) => f.id);
@@ -1683,7 +1780,8 @@
       if (!siempre.length && !nunca.length) throw new Error("En " + de + " escribe al menos una regla.");
       if (siempre.length + nunca.length > TOPE_REGLAS) throw new Error("En " + de + " tienes " + (siempre.length + nunca.length) + " reglas y el máximo son " + TOPE_REGLAS + ".");
       if ([...siempre, ...nunca].some((x) => x.length < 3 || x.length > 300)) throw new Error("En " + de + " cada regla debe tener entre 3 y 300 letras.");
-      salida.push({id: c.dataset.id || null, nombre, palabras, siempre, nunca});
+      salida.push({id: c.dataset.id || null, nombre, palabras, siempre, nunca,
+        audio_ruta: c.dataset.audioRuta || null, audio_nombre: c.dataset.audioRuta ? (c.dataset.audioNombre || null) : null});
     }
     if (salida.length > TOPE_TEMAS) throw new Error("Tienes " + salida.length + " temas y el máximo son " + TOPE_TEMAS + ".");
     return salida;
@@ -1701,11 +1799,14 @@
     let orden = 0;
     for (const t of temas) {
       const datos = {nombre: t.nombre, palabras: t.palabras, siempre: t.siempre, nunca: t.nunca, orden: orden++};
+      if (audiosDisponible) { datos.audio_ruta = t.audio_ruta; datos.audio_nombre = t.audio_nombre; }
       const r = t.id
         ? await db.from("lr_agente_temas").update(datos).eq("id", t.id)
         : await db.from("lr_agente_temas").insert({...datos, tenant_id: cuenta.tenant_id});
       if (r.error) throw r.error;
     }
+    const sobran = audiosPorBorrar.filter((ruta) => !temas.some((t) => t.audio_ruta === ruta));
+    if (sobran.length) await db.storage.from(BUCKET_AUDIOS).remove(sobran);
     await cargarTemas();
   }
 
