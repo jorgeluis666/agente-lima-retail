@@ -28,7 +28,7 @@ test('panel: sube a la carpeta del negocio, valida formato y tamaño, y funciona
   const app = leer('../app.js');
   assert.match(app, /const BUCKET_AUDIOS = "audios-agente"/);
   assert.match(app, /const TOPE_AUDIO = 4 \* 1024 \* 1024/);
-  assert.match(app, /cuenta\.tenant_id \+ "\/temas\/" \+ crypto\.randomUUID\(\)/);
+  assert.match(app, /cuenta\.tenant_id \+ "\/" \+ \(caja\.dataset\.carpeta \|\| "temas"\) \+ "\/" \+ crypto\.randomUUID\(\)/);
   assert.match(app, /Ese formato no sirve/);
   assert.match(app, /El audio pesa más de 4 MB/);
   assert.match(app, /\.\.\.\(audiosDisponible \? \[filaAudio\(caja, t\)\] : \[\]\)/);

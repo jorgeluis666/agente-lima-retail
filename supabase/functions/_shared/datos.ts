@@ -347,6 +347,22 @@ export async function leerTemas(cliente: Cliente): Promise<Tema[]> {
   })).filter((t) => t.nombre && t.palabras.length && (t.siempre.length || t.nunca.length));
 }
 
+// Notas de voz de los momentos fijos (SQL 410): { catalogo: {ruta}, cobro: {ruta} }. Si la tabla no existe
+// todavía o falla, no hay audios de momento y el agente contesta como siempre.
+export type AudiosDeMomentos = Record<string, { ruta: string; nombre: string | null }>;
+export async function leerAudiosDeMomentos(cliente: Cliente): Promise<AudiosDeMomentos> {
+  const { data, error } = await db().from("lr_agente_momentos_audios")
+    .select("momento, audio_ruta, audio_nombre").eq("tenant_id", cliente.tenantId);
+  if (error) return {};
+  const salida: AudiosDeMomentos = {};
+  for (const f of (data ?? []) as unknown as Record<string, unknown>[]) {
+    if (typeof f.momento === "string" && typeof f.audio_ruta === "string" && f.audio_ruta) {
+      salida[f.momento] = { ruta: f.audio_ruta, nombre: typeof f.audio_nombre === "string" ? f.audio_nombre : null };
+    }
+  }
+  return salida;
+}
+
 export async function leerCriterios(cliente: Cliente): Promise<Criterio[]> {
   const { data, error } = await db()
     .from("lr_suite_agenda_criterio")

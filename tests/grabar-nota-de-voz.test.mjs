@@ -105,5 +105,5 @@ test('el panel graba, convierte y sube con textContent, y el micrófono solo se 
   // el tope de 4 MB y la ruta del negocio siguen siendo los de siempre, también para lo grabado
   const s = app.indexOf('async function subirAudio'); const cuerpo = app.slice(s, app.indexOf('\n  }\n', s));
   assert.match(cuerpo, /cuerpo\.size > TOPE_AUDIO/);
-  assert.match(cuerpo, /cuenta\.tenant_id \+ "\/temas\/"/);
+  assert.match(cuerpo, /cuenta\.tenant_id \+ "\/" \+ \(caja\.dataset\.carpeta \|\| "temas"\) \+ "\//);
 });

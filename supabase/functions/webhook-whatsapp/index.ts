@@ -51,6 +51,7 @@ import {
   leerEstandares,
   leerReglasModulos,
   leerTemas,
+  leerAudiosDeMomentos,
   leerGoogle,
   leerModo,
   marcarConversacion,
@@ -59,7 +60,7 @@ import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
-import { enviarAudiosDeTemas } from "../_shared/audio.ts";
+import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -251,12 +252,13 @@ async function atender(
     return;
   }
 
-  const [estandares, conocimiento, criterios, reglasModulos, temas, google] = await Promise.all([
+  const [estandares, conocimiento, criterios, reglasModulos, temas, audiosMomentos, google] = await Promise.all([
     leerEstandares(cliente),
     leerConocimiento(cliente),
     leerCriterios(cliente),
     leerReglasModulos(cliente),
     leerTemas(cliente),
+    leerAudiosDeMomentos(cliente),
     config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
   ]);
   marca("lecturas");
@@ -286,6 +288,7 @@ async function atender(
     criterios,
     reglasModulos,
     temas,
+    audiosMomentos,
     citaCreada: null,
     huecosOfrecidos: [],
     // El id de este mensaje identifica el turno: una reserva propuesta aquí solo puede
@@ -306,7 +309,11 @@ async function atender(
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
   marca("atajos");
   // Nota de voz del tema que el cliente acaba de nombrar: sale antes de la respuesta, una vez por conversación.
-  if (ctx.modo === "ecommerce") await enviarAudiosDeTemas(ctx as any, entrante.texto, estadoPrevio);
+  if (ctx.modo === "ecommerce") {
+    await enviarAudiosDeTemas(ctx as any, entrante.texto, estadoPrevio);
+    // «Cobro y pago»: si el cliente habla de pagar y no salió ya la nota de un tema, sale esta.
+    await enviarAudioDeCobro(ctx as any, entrante.texto, estadoPrevio);
+  }
   marca("audios");
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
@@ -369,6 +376,8 @@ async function atender(
   }
   const msEnvio = Date.now() - desdeEnvio;
   await guardarMensajePropio(cliente, entrante.waId, resultado.texto, "asistente", waMessageId);
+  // «Productos y venta»: la primera vez que la respuesta mostró productos, la nota de voz va después del texto.
+  if (normal && vistosTurno.length) await enviarAudioDeProductos(ctx as any, estadoPrevio);
 
   // El estado para el siguiente turno: qué se ofreció, qué modelos se mostraron, talla y marca.
   if (ctx.modo === "ecommerce") {
