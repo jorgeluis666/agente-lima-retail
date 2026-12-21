@@ -83,7 +83,7 @@ test('no se llama al modelo sin pasar por el freno', () => {
   // Lo que se comprueba es el ORDEN, que es donde está el dinero: la pregunta por el plan tiene
   // que venir antes de la primera llamada que cuesta. La primera es la transcripción de una nota de
   // voz, que ocurre dentro del bloque del adjunto, mucho antes de que el asistente redacte nada.
-  const freno = MOTOR.indexOf('await abrirAtencion(');
+  const freno = MOTOR.indexOf('abrirAtencion(cliente');
   const transcribir = MOTOR.indexOf('await transcribir(');
   const responder = MOTOR.indexOf('await responder(');
 

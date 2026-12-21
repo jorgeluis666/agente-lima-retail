@@ -10,7 +10,7 @@ const asistente = leer('../supabase/functions/_shared/asistente.ts');
 const app = leer('../app.js');
 
 test('webhook: cada tramo del previo se marca en orden y la suma cierra en msPrevio', () => {
-  const orden = ['conversacion', 'config', 'plan', 'descarga', 'voz', 'adjunto', 'guardar', 'lecturas', 'modo', 'atajos', 'audios', 'catalogo', 'historial'];
+  const orden = ['conversacion', 'plan', 'descarga', 'voz', 'adjunto', 'guardar', 'lecturas', 'atajos', 'audios', 'catalogo'];
   let desde = webhook.indexOf('const subPrevio');
   assert.ok(desde > 0);
   for (const m of orden) {
@@ -22,8 +22,8 @@ test('webhook: cada tramo del previo se marca en orden y la suma cierra en msPre
   assert.match(webhook, /let ultimaMarca = inicio;/, 'el primer tramo arranca en el mismo reloj que el total');
   assert.match(webhook, /previo_detalle: subPrevio/);
   // Solo mide: las llamadas de siempre siguen en el mismo orden relativo.
-  const secuencia = ['abrirConversacion(', 'leerConfig(cliente)', 'abrirAtencion(', 'guardarMensajeCliente(', 'leerEstandares(cliente)', 'leerModo(cliente)',
-    'atajoDeNombre(', 'atajoDeFotos(', 'enviarAudiosDeTemas(', 'precargarComercio(ctx)', 'historial(cliente, entrante.waId, 20)'];
+  const secuencia = ['abrirConversacion(', 'leerConfig(cliente)', 'leerModo(cliente)', 'guardarMensajeCliente(', 'leerEstandares(cliente)', 'abrirAtencion(',
+    'historial(cliente, entrante.waId, 20)', 'atajoDeNombre(', 'atajoDeFotos(', 'enviarAudiosDeTemas(', 'precargarComercio(ctx)'];
   let p = webhook.indexOf('async function atender');
   for (const s of secuencia) {
     const i = webhook.indexOf(s, p);

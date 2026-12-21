@@ -157,7 +157,7 @@ test('el filtro de comercio acepta los precios del catálogo y no exige reunione
 });
 
 test('el webhook trae los precios del catálogo solo para negocios que venden', () => {
-  assert.match(webhook, /if \(ctx\.modo === "ecommerce"\) \{\s*await precargarComercio\(ctx\)/);
+  assert.match(webhook, /if \(ctx\.modo === "ecommerce"\) \{[^}]*?Promise\.all\(\[precargarComercio\(ctx\), historialP\]\)/);
 });
 
 test('«¿Cuánto cuesta?» es consulta; «Quiero dos» es intención', () => {

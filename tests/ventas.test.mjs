@@ -36,7 +36,7 @@ test('el ciclo mensual sale de una sola función, usada por el freno y el descue
 });
 
 test('el webhook suelta la reserva salga como salga', () => {
-  assert.match(webhook, /reserva\.id = permiso\.reserva_id/);
+  assert.match(webhook, /reserva\.id = permisoR\.value\.reserva_id/);
   assert.match(webhook, /finally \{[\s\S]*liberarReserva\(reserva\.id\)/);
   assert.match(freno, /lr_agente_liberar_reserva/);
 });

@@ -66,7 +66,7 @@ test('el webhook: el audio sale antes del modelo, solo en tiendas, y el estado c
   const w = leer('../supabase/functions/webhook-whatsapp/index.ts');
   const iAtajo = w.indexOf('await atajoDeFotos(');
   const iAudio = w.indexOf('await enviarAudiosDeTemas(');
-  const iPrecarga = w.indexOf('await precargarComercio(ctx)');
+  const iPrecarga = w.indexOf('Promise.all([precargarComercio(ctx)');
   assert.ok(iAtajo > 0 && iAudio > iAtajo && iPrecarga > iAudio);
   assert.match(w, /if \(ctx\.modo === "ecommerce"\) \{\s+await enviarAudiosDeTemas/);
   assert.match(w, /audios_enviados: Array\.isArray\(estadoPrevio\.audios_enviados\) \? estadoPrevio\.audios_enviados : \[\]/);
