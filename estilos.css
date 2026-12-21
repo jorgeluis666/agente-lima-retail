@@ -1857,3 +1857,21 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
   border: 2px solid transparent; border-radius: 16px;
   background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
 }
+
+/* Afinación de criterio: buscar en las conversaciones reales y las propuestas que salen de ahí. */
+.cv-buscar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.cv-hallazgos { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.cv-hallazgos:empty { display: none; }
+.cv-hallazgo { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.cv-hallazgo-titulo { font-weight: 600; margin: 0 0 8px; }
+.cv-extracto { margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid var(--azul-linea); background: var(--fondo); border-radius: 0 8px 8px 0; font-size: var(--texto-pequeno); color: var(--suave); }
+.cv-respuesta { margin: 8px 0; }
+.cv-regla-texto { margin: 0 0 4px; }
+.cv-hallazgo .acciones-linea { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cv-hallazgo-aviso { display: block; margin-top: 6px; }
+.cv-reglas { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borde); }
+.cv-reglas .cv-hallazgos { margin-top: 10px; }
+.criterio-voz .ac-form { margin-top: 4px; }
+.criterio-voz .ac-sugerencias { margin-top: 14px; }
+/* Las reglas de los campos de la configuración pisaban el relleno de esta caja: sin él el texto pasaba por debajo de los íconos. */
+#vistaMejora .criterio-voz .ac-form .ac-caja textarea { padding: 10px 124px 10px 18px; margin: 0; border: 0; min-height: 0; max-height: 7em; }

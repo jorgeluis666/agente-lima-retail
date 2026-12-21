@@ -3000,97 +3000,52 @@
     }
   }
 
-  // ── Criterios por voz o por escrito (bloque de «Afinación de criterio») ──
-  // El audio se manda al servidor, se pasa a texto y se descarta: no se guarda en ninguna parte. El texto que sale queda
-  // en el cuadro para poder corregirlo. La propuesta no se guarda: «Aplicar cambios» manda lo mismo al servidor, que la
-  // vuelve a validar contra los criterios de ese momento. Todo lo que se muestra se pinta con textContent.
+  // ── Afinación de criterio: «cuéntame qué te preguntan» ──
+  // Misma mecánica que el chat de arriba: lo que dictas se pasa a texto en el servidor y el audio se descarta (el audio no
+  // se guarda en ninguna parte); el texto queda en el cuadro para corregirlo y, al enviar, lo recibe el Asistente, que propone
+  // preguntas con su respuesta o reglas por tema. Nada se guarda hasta «Aplicar cambios». Todo se pinta con textContent.
   // El micrófono se abre en un solo sitio y solo desde un clic (nunca al cargar la página).
   const abrirMicrofono = () => navigator.mediaDevices.getUserMedia({audio: true});
   const DICTADO_POR_EXTENSION = {opus: "audio/ogg", ogg: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav"};
   let cvOcupado = false;
   let cvGrabadora = null;
   let cvDescartada = false;
-  let cvOp = null;
 
   const cvNota = (texto, malo) => { const n = $("cvNota"); n.className = "pequeno" + (malo ? " aviso malo" : ""); n.textContent = texto; };
 
   function cvFijarOcupado(si) {
     cvOcupado = si;
-    for (const id of ["cvGrabar", "cvProcesar", "cvArchivo"]) $(id).disabled = si;
+    for (const id of ["cvTexto", "cvProcesar", "cvEnviar", "cvArchivo"]) $(id).disabled = si;
     $("cvSubir").classList.toggle("deshabilitado", si);
   }
 
-  function cvMostrarGrabando(si) {
-    $("cvGrabar").hidden = si || !formatoDeGrabacion();
-    $("cvSubir").hidden = si;
-    for (const id of ["cvDetener", "cvCancelar", "cvReloj"]) $(id).hidden = !si;
+  // Ejemplos genéricos: empiezan la frase y la persona la completa con lo suyo.
+  const EJEMPLOS_CRITERIO = [
+    ["📦", "Envíos a provincia", "Cuando pregunten por envíos a provincia, diles que "],
+    ["💳", "Formas de pago", "Cuando pregunten cómo pagar, responde: "],
+    ["🔁", "Cambios y devoluciones", "Cuando pregunten por cambios o devoluciones, explica que "],
+    ["📍", "Dirección y horario", "Cuando pregunten dónde estamos o a qué hora atendemos, responde: "],
+    ["🎁", "Promociones", "Cuando pregunten por promociones, menciona que "],
+  ];
+  for (const [emoji, etiqueta, texto] of EJEMPLOS_CRITERIO) {
+    const b = nodo("button", "ac-sug", `${emoji} ${etiqueta}`);
+    b.type = "button";
+    b.addEventListener("click", () => { $("cvTexto").value = texto; $("cvTexto").focus(); });
+    $("cvSugLista").append(b);
   }
 
-  function cvPintarPropuesta(r) {
-    $("bloqueCriterioVoz").open = true;
-    const caja = $("cvPropuesta");
-    caja.replaceChildren();
-    caja.hidden = false;
-    if (r.entendi) {
-      caja.appendChild(nodo("h3", "ac-titulo", "Esto entendí"));
-      caja.appendChild(nodo("p", "cv-entendi", r.entendi));
-    }
-    if (r.texto) caja.appendChild(nodo("p", "", r.texto));
-    if (!r.vista?.length) return;
-    caja.appendChild(nodo("h3", "ac-titulo", "Esto es lo que voy a cambiar"));
-    for (const c of r.vista) {
-      const fila = nodo("div", "ac-cambio");
-      fila.appendChild(nodo("div", "ac-cambio-nombre", c.etiqueta));
-      fila.appendChild(nodo("div", "ac-antes suave pequeno", "Antes: " + c.antes));
-      fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
-      caja.appendChild(fila);
-    }
-    const acciones = nodo("div", "acciones-linea");
-    const aplicar = nodo("button", "boton primario boton-grande", "Aplicar cambios");
-    const descartar = nodo("button", "boton boton-grande", "Descartar");
-    aplicar.type = descartar.type = "button";
-    aplicar.addEventListener("click", () => cvAplicar(r.cambios));
-    descartar.addEventListener("click", () => { caja.hidden = true; caja.replaceChildren(); cvNota(""); });
-    acciones.append(aplicar, descartar);
-    caja.appendChild(acciones);
-  }
-
-  async function cvProcesar(texto, entendi) {
+  // Se lo pasa al Asistente de arriba (que ya sabe de criterios y de reglas por tema) y lleva a su propuesta.
+  function cvEnviar() {
+    const texto = $("cvTexto").value.trim();
     if (!texto) { cvNota("Escribe o dicta lo que quieres cambiar.", true); return; }
-    // El mismo texto reintentado conserva su identificador: el servidor no lo cobra dos veces.
-    if (!cvOp || cvOp.texto !== texto) cvOp = {texto, id: crypto.randomUUID()};
-    cvFijarOcupado(true);
-    cvNota("Preparando los cambios…");
-    try {
-      const r = await llamarConfigIA({accion: "proponer_criterios", mensaje: texto, op: cvOp.id});
-      cvOp = null;
-      cvNota("");
-      cvPintarPropuesta({...r, entendi});
-    } catch (e) {
-      cvNota(mensajeDeError(e), true);
-    } finally {
-      cvFijarOcupado(false);
-    }
-  }
-
-  async function cvAplicar(cambios) {
     if (cvOcupado) return;
-    if (formSinGuardar && !confirm("Tienes cambios sin guardar en las otras pestañas. Si aplicas, esos cambios se descartan. ¿Seguir?")) return;
-    cvFijarOcupado(true);
-    cvNota("Aplicando…");
-    try {
-      await llamarConfigIA({accion: "aplicar_criterios", cambios});
-      $("cvPropuesta").hidden = true;
-      $("cvPropuesta").replaceChildren();
-      $("cvTexto").value = "";
-      await cargarConfig();
-      formSinGuardar = false;
-      cvNota("Listo, ya quedó aplicado. Abajo ves tus criterios actualizados.");
-    } catch (e) {
-      cvNota(mensajeDeError(e), true);
-    } finally {
-      cvFijarOcupado(false);
-    }
+    if (acOcupado) { cvNota("El asistente está respondiendo otra cosa. Espera un momento y vuelve a enviar.", true); return; }
+    const previo = $("acTexto").value.trim();
+    $("acTexto").value = previo ? previo + "\n\n" + texto : texto;
+    $("cvTexto").value = "";
+    cvNota("Se lo pasé al asistente: te llevo a su propuesta. Revísala y pulsa «Aplicar cambios».");
+    $("bloqueAsistenteConfig").scrollIntoView({behavior: "smooth", block: "start"});
+    $("acForm").requestSubmit();
   }
 
   const cvABase64 = (blob) => new Promise((ok, mal) => {
@@ -3100,23 +3055,23 @@
     l.readAsDataURL(blob);
   });
 
-  // Pasa el audio a texto, lo deja en el cuadro (se puede corregir) y sigue con los cambios.
+  // Pasa el audio a texto y lo deja en el cuadro (se puede corregir); se envía cuando pulses «Enviar al asistente».
   async function cvDeAudio(blob) {
     if (blob.size > TOPE_AUDIO) { cvNota("El audio pesa más de 4 MB. Graba uno más corto.", true); return; }
     cvFijarOcupado(true);
     cvNota("Pasando tu voz a texto…");
-    let texto = "";
     try {
       const r = await llamarConfigIA({accion: "transcribir_criterios", audio: await cvABase64(blob), op: crypto.randomUUID()});
-      texto = String(r.texto || "").trim();
+      const texto = String(r.texto || "").trim();
+      if (!texto) { cvNota("No se entendió el audio. Prueba de nuevo o escríbelo.", true); return; }
+      const previo = $("cvTexto").value.trim();
+      $("cvTexto").value = previo ? previo + "\n\n" + texto : texto;
+      cvNota("Revisa el texto y pulsa «Enviar al asistente».");
     } catch (e) {
       cvNota(mensajeDeError(e), true);
+    } finally {
       cvFijarOcupado(false);
-      return;
     }
-    cvFijarOcupado(false);
-    $("cvTexto").value = texto;
-    await cvProcesar(texto, texto);
   }
 
   async function cvGrabar() {
@@ -3136,13 +3091,13 @@
     const inicio = Date.now();
     const reloj = setInterval(() => {
       const s = Math.floor((Date.now() - inicio) / 1000);
-      $("cvReloj").textContent = "Grabando… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      cvNota("Grabando… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " · pulsa el micrófono para terminar");
       if (s >= TOPE_GRABACION_S) cvGrabadora.stop();
     }, 250);
     cvGrabadora.onstop = async () => {
       clearInterval(reloj);
       for (const p of flujo.getTracks()) p.stop();
-      cvMostrarGrabando(false);
+      $("cvGrabar").classList.remove("grabando");
       if (cvDescartada) { cvNota("Grabación cancelada."); return; }
       try {
         const crudo = new Uint8Array(await new Blob(trozos).arrayBuffer());
@@ -3159,16 +3114,22 @@
         cvNota("No se pudo preparar la grabación: " + (e?.message || e), true);
       }
     };
-    $("cvReloj").textContent = "Grabando… 0:00";
     cvGrabadora.start();
-    cvMostrarGrabando(true);
+    $("cvGrabar").classList.add("grabando");
+    cvNota("Grabando… 0:00 · pulsa el micrófono para terminar");
   }
 
   $("cvGrabar").hidden = !formatoDeGrabacion();
-  $("cvGrabar").addEventListener("click", () => { if (!cvOcupado) cvGrabar(); });
-  $("cvDetener").addEventListener("click", () => cvGrabadora?.state === "recording" && cvGrabadora.stop());
-  $("cvCancelar").addEventListener("click", () => { cvDescartada = true; if (cvGrabadora?.state === "recording") cvGrabadora.stop(); });
-  $("cvProcesar").addEventListener("click", () => { if (!cvOcupado) cvProcesar($("cvTexto").value.trim(), ""); });
+  $("cvGrabar").addEventListener("click", () => {
+    if (cvGrabadora?.state === "recording") { cvGrabadora.stop(); return; }
+    if (!cvOcupado) cvGrabar();
+  });
+  // Está dentro del formulario de la configuración (no puede llevar otro <form>): los botones envían con un clic.
+  $("cvEnviar").addEventListener("click", cvEnviar);
+  $("cvProcesar").addEventListener("click", cvEnviar);
+  $("cvTexto").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); cvEnviar(); }
+  });
   $("cvArchivo").addEventListener("change", async () => {
     const f = $("cvArchivo").files?.[0];
     $("cvArchivo").value = "";
@@ -3177,6 +3138,112 @@
     if (f.size < 1000) { cvNota("El archivo está vacío o casi vacío.", true); return; }
     await cvDeAudio(f);
   });
+
+  // ── Buscar en mis conversaciones: preguntas que se repiten y reglas por tema, con extractos reales ──
+  // El servidor lee SOLO los chats de este negocio, sin teléfonos ni nombres, y devuelve una propuesta. Aquí cada hallazgo
+  // se añade a la pantalla (nada se escribe en la base) y se guarda con «Guardar» como cualquier otro cambio.
+  let cvBuscando = false;
+
+  function cvAvisarCambio(dentro) { dentro.dispatchEvent(new Event("input", {bubbles: true})); }
+
+  function cvAnadirCriterio(h) {
+    const lista = $("cfgCriterios");
+    lista.querySelector(".criterios-vacio")?.remove();
+    const caja = filaCriterio({pregunta: h.pregunta, respuesta_pulida: h.respuesta});
+    caja.open = true;
+    lista.appendChild(caja);
+    cvAvisarCambio(lista);
+    caja.scrollIntoView({behavior: "smooth", block: "center"});
+  }
+
+  // Pone la regla en la casilla de su tema: la primera vacía o una nueva. Devuelve un texto si no se pudo.
+  function cvAnadirRegla(r) {
+    let cont = null;
+    if (r.destino.tipo === "momento") {
+      const m = MOMENTOS.find((x) => x.clave === r.destino.clave);
+      cont = m ? $(m.pref + (r.tipo === "siempre" ? "Siempre" : "Nunca")) : null;
+    } else {
+      const tema = [...document.querySelectorAll("#cfgTemas .tema")]
+        .find((t) => t.querySelector(".tema-nombre")?.value.trim() === r.destino.nombre);
+      cont = tema?.querySelector(r.tipo === "siempre" ? ".tema-siempre" : ".tema-nunca") || null;
+    }
+    if (!cont) return "No encuentro ese tema en pantalla. Ábrelo y escríbela a mano.";
+    const caja = cont.closest(".momento") || cont.closest(".tema") || cont;
+    const escritas = () => [...cont.querySelectorAll(".regla-fila input")];
+    if (escritas().filter((i) => i.value.trim()).length >= TOPE_REGLAS) return "Ese tema ya tiene " + TOPE_REGLAS + " reglas, que es el máximo.";
+    let casilla = escritas().find((i) => !i.value.trim());
+    if (!casilla) { cont.querySelector(".reglas-anadir")?.click(); casilla = escritas().find((i) => !i.value.trim()); }
+    if (!casilla) return "No pude añadirla. Escríbela a mano en ese tema.";
+    casilla.value = r.texto;
+    cvAvisarCambio(cont);
+    for (let d = caja; d; d = d.parentElement?.closest("details")) d.open = true;
+    casilla.scrollIntoView({behavior: "smooth", block: "center"});
+    return "";
+  }
+
+  function cvTarjetaHallazgo(titulo, cuerpo, botonOk, alOk) {
+    const tarjeta = nodo("div", "cv-hallazgo");
+    tarjeta.appendChild(nodo("div", "cv-hallazgo-titulo", titulo));
+    for (const c of cuerpo) tarjeta.appendChild(c);
+    const fila = nodo("div", "acciones-linea");
+    const ok = nodo("button", "boton primario pequeno", botonOk);
+    const no = nodo("button", "boton pequeno", "Descartar");
+    ok.type = no.type = "button";
+    const aviso = nodo("small", "suave cv-hallazgo-aviso");
+    aviso.setAttribute("role", "status");
+    ok.addEventListener("click", () => {
+      const error = alOk();
+      if (error) { aviso.textContent = error; aviso.classList.add("malo"); return; }
+      tarjeta.remove();
+    });
+    no.addEventListener("click", () => tarjeta.remove());
+    fila.append(ok, no);
+    tarjeta.append(fila, aviso);
+    return tarjeta;
+  }
+
+  function cvPintarHallazgos(r) {
+    const cajaP = $("cvPreguntasHallazgo");
+    const cajaR = $("cvReglasHallazgo");
+    cajaP.replaceChildren();
+    cajaR.replaceChildren();
+    for (const p of r.preguntas || []) {
+      const cuerpo = [];
+      for (const e of p.extractos || []) cuerpo.push(nodo("blockquote", "cv-extracto", "“" + e + "”"));
+      cuerpo.push(nodo("p", "pequeno cv-respuesta" + (p.respuesta ? "" : " suave"),
+        p.respuesta ? "Respuesta que daría: " + p.respuesta : "No hay una respuesta clara en tus conversaciones: la escribes tú al guardarla."));
+      cajaP.appendChild(cvTarjetaHallazgo(p.pregunta, cuerpo, "Guardar como criterio", () => { cvAnadirCriterio(p); return ""; }));
+    }
+    for (const g of r.reglas || []) {
+      const cuerpo = [nodo("p", "cv-regla-texto", g.texto)];
+      if (g.motivo) cuerpo.push(nodo("small", "suave", "Por qué: " + g.motivo));
+      const titulo = g.destino.nombre + " · " + (g.tipo === "siempre" ? "Siempre" : "Nunca");
+      cajaR.appendChild(cvTarjetaHallazgo(titulo, cuerpo, "Añadir a " + g.destino.nombre, () => cvAnadirRegla(g)));
+    }
+    if (!(r.preguntas || []).length) cajaP.appendChild(nodo("p", "suave pequeno", r.texto || "No encontré preguntas nuevas que se repitan."));
+    if (!(r.reglas || []).length) cajaR.appendChild(nodo("p", "suave pequeno", r.texto || "No encontré reglas nuevas que valgan la pena."));
+  }
+
+  async function cvBuscar() {
+    if (cvBuscando) return;
+    cvBuscando = true;
+    for (const id of ["botonBuscarConversaciones", "botonReglasConversaciones"]) $(id).disabled = true;
+    $("cvBuscarNota").className = "suave";
+    $("cvBuscarNota").textContent = "Leyendo tus conversaciones… puede tardar unos segundos.";
+    try {
+      const r = await llamarConfigIA({accion: "analizar_conversaciones", op: crypto.randomUUID()});
+      cvPintarHallazgos(r);
+      $("cvBuscarNota").textContent = "Revisé " + r.conversaciones + " conversaciones recientes. Nada se guarda hasta que pulses «Guardar».";
+    } catch (e) {
+      $("cvBuscarNota").className = "suave malo";
+      $("cvBuscarNota").textContent = mensajeDeError(e);
+    } finally {
+      cvBuscando = false;
+      for (const id of ["botonBuscarConversaciones", "botonReglasConversaciones"]) $(id).disabled = false;
+    }
+  }
+  $("botonBuscarConversaciones").addEventListener("click", cvBuscar);
+  $("botonReglasConversaciones").addEventListener("click", cvBuscar);
 
   $("acForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
