@@ -950,7 +950,7 @@
         cajaFranjas.appendChild(franja(par[0], par[1]));
       }
 
-      const anadir = nodo("button", "boton pequeno", "+ franja");
+      const anadir = nodo("button", "boton pequeno", "Añadir franja");
       anadir.type = "button";
       anadir.addEventListener("click", () => cajaFranjas.appendChild(franja("15:00", "19:00")));
 
