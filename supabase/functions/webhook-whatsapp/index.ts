@@ -60,6 +60,7 @@ import { responder, type Contexto } from "../_shared/asistente.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
+import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
@@ -305,6 +306,13 @@ async function atender(
   const estadoPrevio = (conversacion.estado_ia ?? {}) as Record<string, any>;
   // «Pedir el nombre primero»: la primera respuesta de una conversación nueva es solo esa pregunta.
   if (ctx.modo === "ecommerce" && await atajoDeNombre(ctx as any, estadoPrevio)) return;
+  // «Me interesa» en una tarjeta del carrusel: llega como botón con el id del modelo. Para el agente es lo mismo que
+  // si el cliente hubiera escrito qué modelo quiere.
+  if (entrante.botonId && /^elijo_/.test(entrante.botonId)) {
+    const id = entrante.botonId.slice(6);
+    const nombre = (Array.isArray(estadoPrevio.modelos) ? estadoPrevio.modelos : []).find((m: any) => m?.id === id)?.nombre;
+    entrante.texto = nombre ? `Me interesa el ${nombre}` : "Me interesa este modelo";
+  }
   if (typeof estadoPrevio.nombre_cliente === "string" && estadoPrevio.nombre_cliente) ctx.nombreCliente = estadoPrevio.nombre_cliente;
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
   marca("atajos");
@@ -363,7 +371,18 @@ async function atender(
   );
   const desdeEnvio = Date.now();
   let waMessageId: string | null = null;
-  if (armado.tipo !== "texto") {
+  // Si la respuesta nombra dos o más modelos con foto, se muestran en carrusel (una tarjeta por modelo). Si no se
+  // puede, sale la lista o el texto de siempre.
+  const nombrados = normal && !linkPago && !ctx.fotosEnviadas && config.botones_automaticos !== false
+    ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  let carruselEnviado = false;
+  if (nombrados.length >= 2) {
+    const idCarrusel = await enviarCarrusel(ctx as any, resultado.texto, nombrados, vistosTurno as any);
+    if (idCarrusel !== null) { waMessageId = idCarrusel || null; carruselEnviado = true; }
+  }
+  if (carruselEnviado) {
+    // ya salió
+  } else if (armado.tipo !== "texto") {
     try {
       waMessageId = await enviarPayload(cliente, armado.payload);
     } catch (error) {
@@ -383,8 +402,8 @@ async function atender(
   if (ctx.modo === "ecommerce") {
     const vistos = (vistosTurno.length ? vistosTurno : estadoPrevio.vistos ?? []).slice(0, 5);
     await guardarEstadoIA(cliente, entrante.waId, {
-      fase: ofrecidos.length ? "esperando_foto" : ctx.fotosEnviadas ? "eligiendo" : null,
-      modelos: ofrecidos.length ? ofrecidos : estadoPrevio.modelos ?? [],
+      fase: carruselEnviado ? "eligiendo" : ofrecidos.length ? "esperando_foto" : ctx.fotosEnviadas ? "eligiendo" : null,
+      modelos: carruselEnviado ? nombrados : ofrecidos.length ? ofrecidos : estadoPrevio.modelos ?? [],
       vistos,
       talla: tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ?? estadoPrevio.talla ?? null,
       marca: marcaDe(vistos) ?? estadoPrevio.marca ?? null,

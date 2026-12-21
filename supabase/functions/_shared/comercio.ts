@@ -27,6 +27,8 @@ import {
   claveEvento,
   filtrarClasificacion,
   listarPorClasificacion,
+  normalizar,
+  palabrasDe,
   paraElModelo,
   pieDeFoto,
   preciosDe,
@@ -68,6 +70,14 @@ export type ContextoComercio = {
 const anotarDe = (ctx: ContextoComercio) =>
 (nivel: "info" | "error", evento: string, detalle: Record<string, unknown> = {}) =>
   anotar(nivel, "claude", evento, detalle, ctx.conversacion.wa_id, ctx.cliente.tenantId);
+
+// Palabras que describen el tipo de producto o el pedido de ver todo, no un producto en concreto.
+const PALABRAS_GENERICAS = new Set([
+  "zapatilla", "zapatillas", "zapato", "zapatos", "calzado", "tenis", "producto", "productos", "modelo", "modelos",
+  "articulo", "articulos", "catalogo", "todo", "todos", "cual", "cuales", "tienes", "tienen", "hay", "disponible",
+  "disponibles", "correr", "corre", "running", "runner", "trotar", "trote", "maraton", "deportiva", "deportivas",
+]);
+const PIDE_CORRER = /\b(corre|correr|running|runner|trotar|trote|maraton)\b/;
 
 async function catalogoDe(tenantId: string) {
   const leer = (columnas: string) => db().from("lr_agente_productos").select(columnas)
@@ -173,14 +183,22 @@ export async function calcularTotal(ctx: ContextoComercio, entrada: Record<strin
 export async function buscarProductos(ctx: ContextoComercio, entrada: Record<string, any>) {
   const consulta = String(entrada.consulta ?? "").slice(0, 200);
   const catalogo = await catalogoDe(ctx.cliente.tenantId);
-  const filtros = { uso: entrada.uso, pisada: entrada.pisada, tonalidad: entrada.tonalidad };
+  const filtros: Record<string, unknown> = { uso: entrada.uso, pisada: entrada.pisada, tonalidad: entrada.tonalidad };
+  // «Para correr» es uso deportivo aunque el modelo no haya puesto el filtro.
+  if (!String(filtros.uso ?? "").trim() && PIDE_CORRER.test(normalizar(consulta))) filtros.uso = "deportiva";
   const conFiltros = Object.values(filtros).some((v) => String(v ?? "").trim());
+  // Palabras que no nombran ningún producto («zapatillas», «modelos», «para correr»): buscarlas no encuentra nada
+  // y el cliente se quedaría sin ver lo que hay. Si solo quedan esas, se lista lo disponible.
+  const palabras = palabrasDe(consulta).filter((p) => !PALABRAS_GENERICAS.has(p));
+  const consultaUtil = palabras.join(" ");
+  const verTodo = entrada.ver_catalogo === true || (!!consulta.trim() && !consultaUtil);
+  const limite = verTodo ? 10 : ctx.config.catalogo_limite;
   // Con palabras de producto se busca como siempre y después se filtra; sin palabras pero con un filtro
-  // («deportivas», «oscuras») se lista lo que hay para vender y encaja.
-  const buscado = consulta.trim()
-    ? buscarDetallado(catalogo, consulta, ctx.config.catalogo_limite)
-    : { productos: conFiltros ? listarPorClasificacion(catalogo, filtros, ctx.config.catalogo_limite) : [], aproximada: false };
-  const hallados = consulta.trim() ? filtrarClasificacion(buscado.productos, filtros) : buscado.productos;
+  // («deportivas», «oscuras») o pidiendo ver el catálogo se lista lo que hay para vender y encaja.
+  const buscado = consultaUtil
+    ? buscarDetallado(catalogo, consultaUtil, limite)
+    : { productos: conFiltros || verTodo ? listarPorClasificacion(catalogo, filtros, limite) : [], aproximada: false };
+  const hallados = consultaUtil ? filtrarClasificacion(buscado.productos, filtros) : buscado.productos;
   const aproximada = buscado.aproximada;
   if (!hallados.length) {
     return {
@@ -199,6 +217,10 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
       aviso: "El cliente escribió algo distinto (error de tipeo). Si el parecido es claro, sigue con naturalidad con el nombre correcto; si dudas, confirma con una pregunta y pide su talla en el mismo mensaje.",
     } : {}),
     productos: vistos,
+    ...(verTodo && !consultaUtil ? {
+      catalogo_completo: true,
+      aviso_catalogo: "El cliente quiere ver lo que hay. Nombra cada modelo con su precio, uno por línea y sin inventar nada; el sistema los mostrará en carrusel con su foto.",
+    } : {}),
     nota: "Solo ofrece los que tienen disponible=true. Si pide un producto con disponible=false, dile que está agotado. " +
       "No digas cuántos pares hay: solo si trae ultimo_par=true puedes decir que es el último par. " +
       "Di solo lo que aparece en datos_registrados. Si hay varios parecidos, pregunta cuál. " +

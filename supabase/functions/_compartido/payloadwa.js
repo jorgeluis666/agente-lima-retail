@@ -125,3 +125,34 @@ export function buildWhatsAppPayload(to, resp, config = {}) {
     tipo: "lista", opciones: filas,
   };
 }
+
+/**
+ * Carrusel de WhatsApp (mensaje interactivo «carousel»): de 2 a 10 tarjetas con foto, nombre y precio, y un botón
+ * de respuesta rápida por tarjeta. Las fotos van como enlace (la API del carrusel las pide así).
+ * Devuelve null si no se puede armar: el que llama usa entonces la lista de siempre.
+ * @param {string} to
+ * @param {string} cuerpo texto principal (hasta 1024 caracteres)
+ * @param {{id:string, nombre:string, precio?:string, url:string}[]} tarjetas
+ */
+export function armarCarrusel(to, cuerpo, tarjetas) {
+  const texto = String(cuerpo ?? "").trim();
+  if (!texto || texto.length > LIMITES.cuerpo) return null;
+  const buenas = (Array.isArray(tarjetas) ? tarjetas : []).filter((t) => t && t.id && t.nombre && urlValida(t.url)).slice(0, 10);
+  if (buenas.length < 2) return null;
+  return {
+    messaging_product: "whatsapp", recipient_type: "individual", to, type: "interactive",
+    interactive: {
+      type: "carousel",
+      body: { text: texto },
+      action: {
+        cards: buenas.map((t, i) => ({
+          card_index: i,
+          type: "cta_url",
+          header: { type: "image", image: { link: t.url } },
+          body: { text: (corto(t.nombre, 100) + (t.precio ? "\n" + corto(t.precio, 30) : "")).slice(0, 160) },
+          action: { buttons: [{ type: "quick_reply", quick_reply: { id: ("elijo_" + t.id).slice(0, 256), title: "Me interesa" } }] },
+        })),
+      },
+    },
+  };
+}
