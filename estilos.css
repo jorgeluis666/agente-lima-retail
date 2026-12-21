@@ -1712,6 +1712,8 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .cuenta-nombre { font-weight: 600; font-size: var(--texto-pequeno); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cuenta-correo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lateral-pie #botonSalir { width: 100%; margin-top: 10px; }
+/* El relleno del botón de ayuda: `.boton` (más abajo en el archivo) lo dejaba en 0, por eso no engrosaba. */
+.lateral-pie .soporte-menu { padding: 14px 16px; }
 @media (max-width: 860px) {
   .lateral-pie .cuenta-tarjeta { display: none; }
   .lateral-pie #botonSalir { width: auto; margin-top: 0; }
