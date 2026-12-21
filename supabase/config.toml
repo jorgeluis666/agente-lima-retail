@@ -57,6 +57,10 @@ verify_jwt = true
 [functions.gestionar-pedidos]
 verify_jwt = true
 
+# Eliminar contactos de la bandeja (uno o varios). Solo con sesión; el negocio y el permiso salen del JWT.
+[functions.gestionar-contactos]
+verify_jwt = true
+
 # El motor del agente. Lo llama Meta en cada mensaje, igual que el webhook de pagos: sin sesión y
 # sin JWT posible. Lo que comprueba que el aviso es de verdad es la firma del App Secret, no esto.
 [functions.webhook-whatsapp]

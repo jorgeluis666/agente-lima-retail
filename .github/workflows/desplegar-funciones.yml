@@ -74,6 +74,7 @@ on:
           - asistente-campo-ia
           - asistente-configuracion
           - gestionar-pedidos
+          - gestionar-contactos
           - mi-negocio
           - vista-previa-prompt
           - webhook-mercadopago-pedidos
@@ -126,7 +127,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts asistente-campo-ia/index.ts asistente-configuracion/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts vista-previa-prompt/index.ts anuncios-meta/index.ts vincular-whatsapp/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts asistente-campo-ia/index.ts asistente-configuracion/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts gestionar-contactos/index.ts mi-negocio/index.ts vista-previa-prompt/index.ts anuncios-meta/index.ts vincular-whatsapp/index.ts
 
       - name: Comprobar el token
         env:
@@ -185,6 +186,7 @@ jobs:
           desplegar_campo_ia() { supabase functions deploy asistente-campo-ia --remote="$REF" --yes; }
           desplegar_config() { supabase functions deploy asistente-configuracion --remote="$REF" --yes; }
           desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
+          desplegar_contactos() { supabase functions deploy gestionar-contactos --remote="$REF" --yes; }
           desplegar_negocio() { supabase functions deploy mi-negocio --remote="$REF" --yes; }
           desplegar_vistaprevia() { supabase functions deploy vista-previa-prompt --remote="$REF" --yes; }
           desplegar_anuncios() { supabase functions deploy anuncios-meta --remote="$REF" --yes; }
@@ -208,13 +210,14 @@ jobs:
             asistente-campo-ia)    desplegar_campo_ia ;;
             asistente-configuracion) desplegar_config ;;
             gestionar-pedidos)     desplegar_pedidos ;;
+            gestionar-contactos)   desplegar_contactos ;;
             mi-negocio)            desplegar_negocio ;;
             vista-previa-prompt)   desplegar_vistaprevia ;;
             anuncios-meta)         desplegar_anuncios ;;
             vincular-whatsapp)     desplegar_vincular ;;
             webhook-mercadopago-pedidos) desplegar_pedidosmp ;;
             conectar-mercadopago)  desplegar_conectarmp ;;
-            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_vistaprevia; desplegar_anuncios; desplegar_vincular; desplegar_pedidosmp; desplegar_conectarmp ;;
+            *)                     desplegar_webhook; desplegar_crear; desplegar_verificar; desplegar_whatsapp; desplegar_conectar; desplegar_correo; desplegar_google; desplegar_admin; desplegar_seguimientos; desplegar_cupon; desplegar_modo; desplegar_catalogo; desplegar_pedidos; desplegar_negocio; desplegar_vistaprevia; desplegar_anuncios; desplegar_vincular; desplegar_pedidosmp; desplegar_conectarmp; desplegar_contactos ;;
           esac
 
       - name: Comprobar que responden
@@ -249,6 +252,7 @@ jobs:
               asistente-campo-ia:401) ;;
               asistente-configuracion:401) ;;
               gestionar-pedidos:401) ;;
+              gestionar-contactos:401) ;;
               mi-negocio:401) ;;
               vista-previa-prompt:401) ;;
               anuncios-meta:401) ;;
@@ -261,6 +265,7 @@ jobs:
               anuncios-meta:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               vincular-whatsapp:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               gestionar-pedidos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              gestionar-contactos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-campo-ia:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-configuracion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
@@ -298,11 +303,12 @@ jobs:
             asistente-campo-ia)    mirar asistente-campo-ia ;;
             asistente-configuracion) mirar asistente-configuracion ;;
             gestionar-pedidos)     mirar gestionar-pedidos ;;
+            gestionar-contactos)   mirar gestionar-contactos ;;
             mi-negocio)            mirar mi-negocio ;;
             vista-previa-prompt)   mirar vista-previa-prompt ;;
             anuncios-meta)         mirar anuncios-meta ;;
             vincular-whatsapp)     mirar vincular-whatsapp ;;
             webhook-mercadopago-pedidos) mirar webhook-mercadopago-pedidos ;;
             conectar-mercadopago)  mirar conectar-mercadopago ;;
-            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar vista-previa-prompt && mirar anuncios-meta && mirar vincular-whatsapp && mirar webhook-mercadopago-pedidos && mirar conectar-mercadopago ;;
+            *)                     mirar webhook-mercadopago && mirar crear-suscripcion && mirar verificar-suscripcion && mirar webhook-whatsapp && mirar conectar-whatsapp && mirar send-auth-email && mirar conectar-google && mirar admin-acciones && mirar enviar-seguimientos && mirar canjear-cupon && mirar cambiar-modo && mirar asistente-catalogo && mirar gestionar-pedidos && mirar mi-negocio && mirar vista-previa-prompt && mirar anuncios-meta && mirar vincular-whatsapp && mirar webhook-mercadopago-pedidos && mirar conectar-mercadopago && mirar gestionar-contactos ;;
           esac

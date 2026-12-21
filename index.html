@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=93">
+<link rel="stylesheet" href="estilos.css?v=94">
 </head>
 <body>
 
@@ -583,6 +583,14 @@
           <button class="chip" data-filtro="atencion">Requieren atención</button>
           <button class="chip" data-filtro="humano">Las atiendo yo</button>
         </div>
+        <!-- Eliminar varios contactos a la vez. Aparece al marcar el primero y no existe para quien no
+             administra el negocio. -->
+        <div class="lista-seleccion" id="barraSeleccion" hidden>
+          <span class="lista-seleccion-n" id="seleccionN" aria-live="polite"></span>
+          <button type="button" class="boton pequeno" id="seleccionTodos">Seleccionar todos</button>
+          <button type="button" class="boton pequeno peligro" id="seleccionEliminar">Eliminar</button>
+          <button type="button" class="boton pequeno" id="seleccionCancelar">Cancelar</button>
+        </div>
         <div id="listaCuerpo"></div>
       </section>
 
@@ -600,6 +608,7 @@
                    mientras diga 'bot' el agente contesta; en 'humano' se calla y contesta la
                    persona. -->
               <button class="boton primario grande" id="botonTomar">Tomar control manual (Pausar IA)</button>
+              <button class="boton peligro grande" id="botonEliminar" type="button" hidden>Eliminar contacto</button>
             </div>
           </header>
           <div class="mensajes" id="mensajes"></div>
@@ -1669,6 +1678,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=93"></script>
+<script src="app.js?v=94"></script>
 </body>
 </html>
