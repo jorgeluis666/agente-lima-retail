@@ -786,6 +786,8 @@
     // El resumen de la bandeja solo tiene sentido sobre la bandeja.
     $("resumenFila").hidden = cual !== "agente";
     vistaActual = cual;
+    // En la bandeja el scroll es de cada columna, no de toda la página: la cabecera y el menú se quedan quietos.
+    document.body.classList.toggle("solo-bandeja", cual === "agente");
     ponerBotonActualizar();
 
     // Cada módulo se pide una sola vez por sesión. Lo que cambie al guardar lo recarga quien guarda.
