@@ -1,0 +1,12 @@
+{
+  "name": "agente-lima-retail",
+  "private": true,
+  "description": "Solo para las pruebas del instalador de la base (tests/producto). El sitio no tiene paso de compilación.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:instalador": "node tests/producto/producto-instalacion.mjs && node tests/producto/producto-aislamiento.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15"
+  }
+}
