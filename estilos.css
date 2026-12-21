@@ -593,6 +593,17 @@ details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-13
 .mom-chip.verde { background: #dcfce7; color: #15803d; }
 .mom-chip.malo { background: #fee2e2; color: #b91c1c; }
 .reglas-par { margin-top: 12px; }
+/* Bloques plegables de «Instrucciones»: cerrados, solo se lee la cabecera; se abren para editar. */
+.plegable > summary, .criterio > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; position: relative; padding-right: 26px; }
+.plegable > summary::-webkit-details-marker, .criterio > summary::-webkit-details-marker { display: none; }
+.plegable > summary::after, .criterio > summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.plegable[open] > summary::after, .criterio[open] > summary::after { margin-top: -2px; transform: rotate(-135deg); }
+.plegable > summary h2 { margin: 0; }
+.plegable-cuerpo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.plegable-cuerpo > p { margin: 0 0 14px; }
+.criterio-cab { padding-right: 34px; }
+.criterio-titulo { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.criterio > summary .quitar-icono { position: relative; z-index: 1; }
 .plantillas-tema { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .tema-audio { padding: 12px 14px; border: 1px dashed var(--borde); border-radius: 10px; background: #f8fafc; }
 .tema-audio-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
@@ -602,13 +613,11 @@ details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-13
 #botonAnadirTema { margin-top: 12px; }
 .atencion-texto { color: #9a3412; margin: 4px 0 8px; }
 .criterio {
-  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: start;
   padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo);
 }
+.criterio-cuerpo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; margin-top: 10px; }
 .criterio label { font-size: 12px; font-weight: 500; color: var(--suave); }
 .criterio textarea { background: #fff; }
-/* Abajo, no arriba: arriba se alinearía con la etiqueta y no con el cuadro que borra. */
-.criterio > button { align-self: end; }
 .criterios-vacio { color: var(--suave); font-size: var(--texto-pequeno); }
 
 .config-pie {
@@ -628,7 +637,7 @@ details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-13
 
 @media (max-width: 860px) {
   .campos, .campos-cuatro { grid-template-columns: 1fr; }
-  .criterio { grid-template-columns: 1fr; }
+  .criterio-cuerpo { grid-template-columns: 1fr; }
   .horario-dia { grid-template-columns: 1fr; }
   .horario-dia input[type="time"] { width: 112px; }
 }
@@ -1654,7 +1663,7 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .vacio-texto { margin: 0; color: var(--suave); font-size: var(--texto-pequeno); }
 .criterio { padding: 14px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
 .criterio textarea { background: var(--fondo); }
-.quitar-icono { color: var(--suave); grid-column: 3; justify-self: end; }
+.quitar-icono { color: var(--suave); margin-left: auto; }
 .quitar-icono:hover:not(:disabled) { color: var(--rojo); }
 /* La barra de Guardar acompaña al desplazarse, en todos los pasos de Mejora (el formulario es uno solo). */
 #vistaMejora .config-pie { bottom: 12px; z-index: 5; margin-top: 18px; padding: 12px 16px; background: #fff; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 -4px 16px rgba(15, 23, 42, .06); }

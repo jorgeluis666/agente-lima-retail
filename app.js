@@ -979,7 +979,8 @@
   }
 
   function filaCriterio(c) {
-    const caja = nodo("div", "criterio");
+    const caja = nodo("details", "criterio");
+    caja.open = !c?.id;
     if (c?.id) caja.dataset.id = String(c.id);
 
     // Cada columna lleva su etiqueta, aunque se repita en cada fila. Con los dos cuadros llenos y
@@ -1000,14 +1001,23 @@
     quitar.title = "Quitar esta pregunta";
     quitar.setAttribute("aria-label", "Quitar esta pregunta");
     quitar.type = "button";
-    quitar.addEventListener("click", () => caja.remove());
+    // El botón vive en la cabecera plegable: que no la abra ni la cierre al pulsarlo.
+    quitar.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); caja.remove(); });
 
-    caja.append(
+    const titulo = nodo("span", "criterio-titulo");
+    const cabeza = nodo("summary", "criterio-cab");
+    cabeza.append(titulo, quitar);
+    const cuerpo = nodo("div", "criterio-cuerpo");
+    cuerpo.append(
       etiquetado("crit-pregunta", "Lo que te preguntan", c?.pregunta,
         "¿Cuánto cuesta la primera consulta?"),
       etiquetado("crit-respuesta", "Lo que quieres que conteste", c?.respuesta_pulida,
-        "La primera consulta es gratuita y dura 30 minutos."),
-      quitar);
+        "La primera consulta es gratuita y dura 30 minutos."));
+    caja.append(cabeza, cuerpo);
+    const pregunta = caja.querySelector(".crit-pregunta");
+    const rotular = () => { titulo.textContent = pregunta.value.trim() || "Pregunta nueva"; };
+    pregunta.addEventListener("input", rotular);
+    rotular();
     adjuntarBotonIA(caja.querySelector(".crit-respuesta"), {
       campo: "criterio",
       contexto: () => "Pregunta del cliente: " + (caja.querySelector(".crit-pregunta")?.value.trim() || "(todavía sin escribir)"),
@@ -2084,7 +2094,7 @@
     ponerCuentaMomentos();
     await cargarTemas();
     $("pasoMomentosBoton").hidden = !(modoActual() === "ecommerce" && (reglasDisponible || temasDisponible));
-    if ($("pasoMomentosBoton").hidden && $("pasoMomentosBoton").classList.contains("activo")) verPasoConfig("identidad");
+    if (pasoActualConfig() === "instrucciones") verPasoConfig("instrucciones");
   }
 
   function ponerCuentaMomentos() {
@@ -2374,6 +2384,7 @@
       }
       fila.querySelector(".crit-pregunta").value = pregunta;
       fila.querySelector(".crit-respuesta").value = respuesta;
+      fila.querySelector(".crit-pregunta").dispatchEvent(new Event("input"));
     });
   }
 
@@ -2752,7 +2763,7 @@
 
     const caja = $("acPropuesta");
     const p = acChat.pendiente;
-    $("acPropuestaZona").hidden = !p || pasoActualConfig() !== "asistente";
+    $("acPropuestaZona").hidden = !p || pasoActualConfig() !== "instrucciones";
     if (!p) return;
     caja.replaceChildren();
 
@@ -2922,6 +2933,7 @@
   }
 
   function cvPintarPropuesta(r) {
+    $("bloqueCriterioVoz").open = true;
     const caja = $("cvPropuesta");
     caja.replaceChildren();
     caja.hidden = false;
@@ -3102,20 +3114,19 @@
   $("acReiniciar").addEventListener("click", () => accionAsistenteConfig("reiniciar"));
 
   const PASOS_CONFIG = {
-    asistente: ["Asistente de Configuración", "Cuéntame qué quieres cambiar y lo dejo listo. Tú decides si se aplica."],
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
-    instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
-    momentos: ["Reglas por tema", "Lo que quieres que el agente haga siempre y nunca en cada momento: venta y cobro."],
+    instrucciones: ["Instrucciones", "Cuéntale al asistente qué cambiar, o abre cada punto para editarlo: cómo habla, reglas por tema y afinación de criterio."],
     velocidad: ["Velocidad y botones", "Botones y listas de WhatsApp, cuánto recuerda el agente y qué hace ante un «sí» sin nombre."],
     diagnostico: ["Diagnóstico", "Cuánto tarda cada respuesta y dónde se va el tiempo. Marca las repetidas y las lentas."],
     cobro: ["Cómo cobras", "Tu Yape, Plin o cuenta, y el abono para separar: es lo que el agente le dice a quien quiere pagar."],
     horario: ["Horario", "Cuándo puede ofrecer citas y cuánto dura cada una."],
-    criterio: ["Afinación de criterio", "Las preguntas que te hacen siempre, con la respuesta que quieres que dé."],
     whatsapp: ["WhatsApp", "El número por el que atiende el agente."],
     modalidad: ["Modalidad", "Si tu WhatsApp agenda citas o vende productos."],
   };
 
   // El paso que se ve ahora: la propuesta vive fuera del bloque del Asistente y debe esconderse con él.
+  // «Instrucciones» junta varios bloques (el Asistente, cómo habla, reglas por tema y afinación de criterio).
+  const BLOQUES_DEL_PASO = {instrucciones: ["asistente", "instrucciones", "momentos", "criterio"]};
   let pasoElegidoConfig = "identidad";
   const pasoActualConfig = () => pasoElegidoConfig;
 
@@ -3124,14 +3135,17 @@
     for (const b of document.querySelectorAll("[data-ir-paso]")) {
       b.classList.toggle("activo", b.dataset.irPaso === paso);
     }
+    const propios = BLOQUES_DEL_PASO[paso] || [paso];
     for (const bloque of $("vistaMejora").querySelectorAll("[data-paso]")) {
-      bloque.hidden = bloque.dataset.paso !== paso;
+      bloque.hidden = !propios.includes(bloque.dataset.paso);
+      // «Reglas por tema» solo se ofrece cuando el negocio vende y la base lo permite (lo decide cargarReglasModulos).
+      if (bloque.dataset.paso === "momentos" && $("pasoMomentosBoton").hidden) bloque.hidden = true;
     }
-    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad" || paso === "diagnostico" || paso === "asistente";
+    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad" || paso === "diagnostico";
     if (paso === "diagnostico") cargarDiagnostico();
-    if (paso === "asistente") abrirAsistenteConfig();
+    if (paso === "instrucciones") abrirAsistenteConfig();
     $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
-    $("pasoChipIA").hidden = paso !== "asistente";
+    $("pasoChipIA").hidden = paso !== "instrucciones";
     pasoElegidoConfig = paso;
     if (acCargado) pintarAsistenteConfig();
     $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
@@ -3140,7 +3154,7 @@
   for (const b of document.querySelectorAll("[data-ir-paso]")) {
     b.addEventListener("click", () => verPasoConfig(b.dataset.irPaso));
   }
-  verPasoConfig("asistente");
+  verPasoConfig("instrucciones");
 
   // ── Ver lo que el agente lee ahora ──────────────────────
   //
