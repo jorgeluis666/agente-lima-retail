@@ -433,7 +433,8 @@ const resumenTema = (t) => (t.palabras?.length ?? 0) + ' palabras · ' + (t.siem
 function vistaTema(c, ctx) {
   const existente = (ctx?.temas ?? []).find((t) => normalizar(t.nombre) === normalizar(c.nombre));
   const rotulo = { crear: 'Crear', cambiar: 'Cambiar', quitar: 'Quitar' }[c.accion];
-  const fila = { campo: 'tema', etiqueta: 'Tema «' + c.nombre + '» · ' + rotulo };
+  /** @type {{campo: string, etiqueta: string, antes: string, despues: string, sensible?: boolean, aviso?: string}} */
+  const fila = { campo: 'tema', etiqueta: 'Tema «' + c.nombre + '» · ' + rotulo, antes: '', despues: '' };
   if (c.accion === 'crear') {
     fila.antes = '(no existe)';
     fila.despues = ['Se activa con: ' + c.palabras.join(', '),
@@ -456,7 +457,8 @@ function vistaTema(c, ctx) {
 function vistaCriterio(c, ctx) {
   const existente = (ctx?.criterios ?? []).find((x) => normalizar(x.pregunta) === normalizar(c.pregunta));
   const rotulo = { agregar: 'Agregar', cambiar: 'Cambiar', quitar: 'Quitar' }[c.accion];
-  const fila = { campo: 'criterio', etiqueta: 'Criterio · ' + rotulo + ' · «' + c.pregunta + '»' };
+  /** @type {{campo: string, etiqueta: string, antes: string, despues: string, sensible?: boolean, aviso?: string}} */
+  const fila = { campo: 'criterio', etiqueta: 'Criterio · ' + rotulo + ' · «' + c.pregunta + '»', antes: '', despues: '' };
   if (c.accion === 'agregar') { fila.antes = '(no existe)'; fila.despues = 'Responde: ' + c.respuesta; }
   else if (c.accion === 'quitar') { fila.antes = existente ? 'Responde: ' + existente.respuesta_pulida : '(ya no está)'; fila.despues = '(se quita)'; }
   else {
@@ -469,6 +471,10 @@ function vistaCriterio(c, ctx) {
 /**
  * El antes y el después de cada cambio, para mostrarlo. `actual`: {campo: valor} con lo guardado hoy;
  * `ctx`: lo mismo que recibe validarCambios. Una fila puede llevar `sensible: true` (datos de pago).
+ * @param {any[]} cambios
+ * @param {any} actual
+ * @param {any} [ctx]
+ * @returns {{campo: string, etiqueta: string, antes: string, despues: string, sensible?: boolean, aviso?: string}[]}
  */
 export function vistaDeCambios(cambios, actual, ctx = {}) {
   const filas = [];
