@@ -3092,6 +3092,8 @@
     if (!texto || acOcupado) return;
     // El mismo texto reintentado conserva su identificador: el servidor no lo cobra dos veces.
     if (!acOp || acOp.texto !== texto) acOp = {texto, id: crypto.randomUUID()};
+    // La caja se vacía al enviar (el mensaje ya está en el chat); si falla, el texto vuelve para reintentar.
+    $("acTexto").value = "";
     fijarOcupadoAsistente(true);
     notaAsistenteConfig("Pensando…");
     const pendienteTurno = {rol: "usuario", texto};
@@ -3099,11 +3101,11 @@
     pintarAsistenteConfig();
     try {
       acChat = await llamarConfigIA({accion: "turno", mensaje: texto, op: acOp.id});
-      $("acTexto").value = "";
       acOp = null;
       notaAsistenteConfig("");
     } catch (e) {
       acChat.turnos = acChat.turnos.filter((t) => t !== pendienteTurno);
+      $("acTexto").value = texto;
       notaAsistenteConfig(mensajeDeError(e), true);
     } finally {
       fijarOcupadoAsistente(false);
