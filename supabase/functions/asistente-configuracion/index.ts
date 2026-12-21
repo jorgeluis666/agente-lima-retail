@@ -483,11 +483,16 @@ Deno.serve(async (peticion) => {
     const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let texto = "";
     let propuesta: Pendiente | null = chat.pendiente;
+    let corteLargo = false;            // el modelo se quedó sin espacio a mitad de la propuesta
+    let erroresPropuesta: string[] = []; // por qué se rechazó la última propuesta
 
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+      // 4000 y no 1500: con varios audios dictados la propuesta lleva muchos cambios y, cortada a la mitad, no
+      // llega ninguna herramienta y el dueño solo veía «No logré entender».
       const r = await ia().messages.create({
-        model: vigente.modelo, max_tokens: 1500, system: sistema, messages: mensajes, tools: [HERRAMIENTA_PROPONER],
+        model: vigente.modelo, max_tokens: 4000, system: sistema, messages: mensajes, tools: [HERRAMIENTA_PROPONER],
       } as any) as Anthropic.Message;
+      if (r.stop_reason === "max_tokens") corteLargo = true;
       const u = (r as any).usage ?? {};
       for (const k of Object.keys(uso) as (keyof typeof uso)[]) uso[k] += u[k] ?? 0;
 
@@ -502,6 +507,7 @@ Deno.serve(async (peticion) => {
         // Los datos de pago deben estar escritos tal cual por el dueño en este chat (incluido este mensaje).
         ctx.textoDueno = textoDelDueno(chat.turnos);
         const v: any = validarCambios(entrada.cambios as any, disponibles, ctx);
+        if (!v.ok) erroresPropuesta = (v.errores ?? []).map(String);
         if (v.ok) {
           propuesta = {
             id: crypto.randomUUID(), estado: "listo", cambios: v.cambios,
@@ -515,9 +521,13 @@ Deno.serve(async (peticion) => {
       mensajes.push({ role: "user", content: resultados });
     }
 
-    if (!texto) texto = propuesta && propuesta !== chat.pendiente
-      ? "Te dejé la propuesta aquí abajo. Revísala y pulsa «Aplicar» si está bien."
-      : "No logré entender bien. ¿Me lo cuentas de otra forma?";
+    if (!texto) {
+      if (propuesta && propuesta !== chat.pendiente) texto = "Te dejé la propuesta aquí abajo. Revísala y pulsa «Aplicar» si está bien.";
+      else if (corteLargo) texto = "Me contaste muchas cosas de una vez y no alcancé a armar todos los cambios. Mándamelos en partes (uno o dos audios a la vez) y los voy dejando listos.";
+      else if (erroresPropuesta.length) texto = "No pude dejar listos los cambios: " + erroresPropuesta.slice(0, 3).join(" ") + " Dímelo de nuevo, en partes más cortas.";
+      else texto = "No logré entender bien. ¿Me lo cuentas de otra forma?";
+    }
+    if (!propuesta || propuesta === chat.pendiente) console.log("[asistente-configuracion] sin propuesta", JSON.stringify({ corteLargo, errores: erroresPropuesta.slice(0, 5), largo: mensaje.length }));
 
     // El cobro: una vez por mensaje, con su clave. Un reintento no vuelve a sumar.
     await registrarUso("config", tenant, {

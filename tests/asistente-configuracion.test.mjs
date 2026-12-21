@@ -388,3 +388,11 @@ test('panel: varios audios al Asistente, de uno en uno, y el servidor acepta men
   assert.match(app, /"Audio " \+ \(i \+ 1\) \+ ": " \+ t/);
   assert.match(leer('../supabase/functions/_compartido/config-asistente.js'), /export const MAX_MENSAJE = 6000/);
 });
+
+test('asistente: con mensajes largos no se corta la propuesta y, si falla, dice por qué', () => {
+  const ts = leer('../supabase/functions/asistente-configuracion/index.ts');
+  assert.match(ts, /max_tokens: 4000, system: sistema, messages: mensajes, tools: \[HERRAMIENTA_PROPONER\]/);
+  assert.match(ts, /if \(r\.stop_reason === "max_tokens"\) corteLargo = true/);
+  assert.match(ts, /Mándamelos en partes/);
+  assert.match(ts, /No pude dejar listos los cambios: /);
+});
