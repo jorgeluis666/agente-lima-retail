@@ -930,6 +930,11 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .diag-resumen thead th { border-top: 0; font-weight: 650; }
 .diag-resumen tfoot td { font-weight: 650; }
 .diag-resumen caption { text-align: left; padding: 0 0 6px; }
+.criterio-voz textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
+/* Botones grandes del dictado: mínimo 44 px también en el escritorio (el alto sigue saliendo de .boton). */
+.boton-grande { --boton-alto: 44px; padding-left: 20px; padding-right: 20px; }
+.cv-subir { display: inline-flex; align-items: center; margin: 10px 0 14px; cursor: pointer; }
+.cv-entendi { margin: 0 0 8px; padding: 8px 10px; background: var(--azul-suave); border-radius: 8px; white-space: pre-wrap; }
 .ac-form textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
 .ia-caja { margin: 6px 0 4px; }
 .ia-propuesta { margin-top: 8px; padding: 12px; background: var(--azul-suave); border: 1px solid var(--borde); border-radius: 10px; }

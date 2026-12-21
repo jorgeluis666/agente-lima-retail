@@ -1778,7 +1778,7 @@
       const formato = formatoDeGrabacion();
       let flujo;
       try {
-        flujo = await navigator.mediaDevices.getUserMedia({audio: true});
+        flujo = await abrirMicrofono();
       } catch (e) {
         nota.textContent = "No pude usar el micrófono. Permítelo en el candado de la barra de direcciones y vuelve a intentar.";
         return;
@@ -2710,6 +2710,183 @@
       pintarAsistenteConfig();
     }
   }
+
+  // ── Criterios por voz o por escrito (bloque de «Afinación de criterio») ──
+  // El audio se manda al servidor, se pasa a texto y se descarta: no se guarda en ninguna parte. El texto que sale queda
+  // en el cuadro para poder corregirlo. La propuesta no se guarda: «Aplicar cambios» manda lo mismo al servidor, que la
+  // vuelve a validar contra los criterios de ese momento. Todo lo que se muestra se pinta con textContent.
+  // El micrófono se abre en un solo sitio y solo desde un clic (nunca al cargar la página).
+  const abrirMicrofono = () => navigator.mediaDevices.getUserMedia({audio: true});
+  const DICTADO_POR_EXTENSION = {opus: "audio/ogg", ogg: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav"};
+  let cvOcupado = false;
+  let cvGrabadora = null;
+  let cvDescartada = false;
+  let cvOp = null;
+
+  const cvNota = (texto, malo) => { const n = $("cvNota"); n.className = "pequeno" + (malo ? " aviso malo" : ""); n.textContent = texto; };
+
+  function cvFijarOcupado(si) {
+    cvOcupado = si;
+    for (const id of ["cvGrabar", "cvProcesar", "cvArchivo"]) $(id).disabled = si;
+    $("cvSubir").classList.toggle("deshabilitado", si);
+  }
+
+  function cvMostrarGrabando(si) {
+    $("cvGrabar").hidden = si || !formatoDeGrabacion();
+    $("cvSubir").hidden = si;
+    for (const id of ["cvDetener", "cvCancelar", "cvReloj"]) $(id).hidden = !si;
+  }
+
+  function cvPintarPropuesta(r) {
+    const caja = $("cvPropuesta");
+    caja.replaceChildren();
+    caja.hidden = false;
+    if (r.entendi) {
+      caja.appendChild(nodo("h3", "ac-titulo", "Esto entendí"));
+      caja.appendChild(nodo("p", "cv-entendi", r.entendi));
+    }
+    if (r.texto) caja.appendChild(nodo("p", "", r.texto));
+    if (!r.vista?.length) return;
+    caja.appendChild(nodo("h3", "ac-titulo", "Esto es lo que voy a cambiar"));
+    for (const c of r.vista) {
+      const fila = nodo("div", "ac-cambio");
+      fila.appendChild(nodo("div", "ac-cambio-nombre", c.etiqueta));
+      fila.appendChild(nodo("div", "ac-antes suave pequeno", "Antes: " + c.antes));
+      fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
+      caja.appendChild(fila);
+    }
+    const acciones = nodo("div", "acciones-linea");
+    const aplicar = nodo("button", "boton primario boton-grande", "Aplicar cambios");
+    const descartar = nodo("button", "boton boton-grande", "Descartar");
+    aplicar.type = descartar.type = "button";
+    aplicar.addEventListener("click", () => cvAplicar(r.cambios));
+    descartar.addEventListener("click", () => { caja.hidden = true; caja.replaceChildren(); cvNota(""); });
+    acciones.append(aplicar, descartar);
+    caja.appendChild(acciones);
+  }
+
+  async function cvProcesar(texto, entendi) {
+    if (!texto) { cvNota("Escribe o dicta lo que quieres cambiar.", true); return; }
+    // El mismo texto reintentado conserva su identificador: el servidor no lo cobra dos veces.
+    if (!cvOp || cvOp.texto !== texto) cvOp = {texto, id: crypto.randomUUID()};
+    cvFijarOcupado(true);
+    cvNota("Preparando los cambios…");
+    try {
+      const r = await llamarConfigIA({accion: "proponer_criterios", mensaje: texto, op: cvOp.id});
+      cvOp = null;
+      cvNota("");
+      cvPintarPropuesta({...r, entendi});
+    } catch (e) {
+      cvNota(mensajeDeError(e), true);
+    } finally {
+      cvFijarOcupado(false);
+    }
+  }
+
+  async function cvAplicar(cambios) {
+    if (cvOcupado) return;
+    if (formSinGuardar && !confirm("Tienes cambios sin guardar en las otras pestañas. Si aplicas, esos cambios se descartan. ¿Seguir?")) return;
+    cvFijarOcupado(true);
+    cvNota("Aplicando…");
+    try {
+      await llamarConfigIA({accion: "aplicar_criterios", cambios});
+      $("cvPropuesta").hidden = true;
+      $("cvPropuesta").replaceChildren();
+      $("cvTexto").value = "";
+      await cargarConfig();
+      formSinGuardar = false;
+      cvNota("Listo, ya quedó aplicado. Abajo ves tus criterios actualizados.");
+    } catch (e) {
+      cvNota(mensajeDeError(e), true);
+    } finally {
+      cvFijarOcupado(false);
+    }
+  }
+
+  const cvABase64 = (blob) => new Promise((ok, mal) => {
+    const l = new FileReader();
+    l.onload = () => ok(String(l.result).split(",")[1] || "");
+    l.onerror = () => mal(l.error);
+    l.readAsDataURL(blob);
+  });
+
+  // Pasa el audio a texto, lo deja en el cuadro (se puede corregir) y sigue con los cambios.
+  async function cvDeAudio(blob) {
+    if (blob.size > TOPE_AUDIO) { cvNota("El audio pesa más de 4 MB. Graba uno más corto.", true); return; }
+    cvFijarOcupado(true);
+    cvNota("Pasando tu voz a texto…");
+    let texto = "";
+    try {
+      const r = await llamarConfigIA({accion: "transcribir_criterios", audio: await cvABase64(blob), op: crypto.randomUUID()});
+      texto = String(r.texto || "").trim();
+    } catch (e) {
+      cvNota(mensajeDeError(e), true);
+      cvFijarOcupado(false);
+      return;
+    }
+    cvFijarOcupado(false);
+    $("cvTexto").value = texto;
+    await cvProcesar(texto, texto);
+  }
+
+  async function cvGrabar() {
+    cvNota("");
+    const formato = formatoDeGrabacion();
+    let flujo;
+    try {
+      flujo = await abrirMicrofono();
+    } catch (e) {
+      cvNota("No pude usar el micrófono. Permítelo en el candado de la barra de direcciones y vuelve a intentar.", true);
+      return;
+    }
+    const trozos = [];
+    cvDescartada = false;
+    cvGrabadora = new MediaRecorder(flujo, {mimeType: formato, audioBitsPerSecond: 32000});
+    cvGrabadora.ondataavailable = (e) => { if (e.data.size) trozos.push(e.data); };
+    const inicio = Date.now();
+    const reloj = setInterval(() => {
+      const s = Math.floor((Date.now() - inicio) / 1000);
+      $("cvReloj").textContent = "Grabando… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (s >= TOPE_GRABACION_S) cvGrabadora.stop();
+    }, 250);
+    cvGrabadora.onstop = async () => {
+      clearInterval(reloj);
+      for (const p of flujo.getTracks()) p.stop();
+      cvMostrarGrabando(false);
+      if (cvDescartada) { cvNota("Grabación cancelada."); return; }
+      try {
+        const crudo = new Uint8Array(await new Blob(trozos).arrayBuffer());
+        if (crudo.length < 1000) { cvNota("Se grabó muy poco. Habla un par de segundos más.", true); return; }
+        let bytes = crudo, mime = "audio/ogg";
+        if (formato.startsWith("audio/webm")) {
+          if (!window.NotaDeVoz) throw new Error("falta nota-de-voz.js");
+          bytes = window.NotaDeVoz.webmAOgg(crudo).bytes;
+        } else if (formato.startsWith("audio/mp4")) {
+          mime = "audio/mp4";
+        }
+        await cvDeAudio(new Blob([bytes], {type: mime}));
+      } catch (e) {
+        cvNota("No se pudo preparar la grabación: " + (e?.message || e), true);
+      }
+    };
+    $("cvReloj").textContent = "Grabando… 0:00";
+    cvGrabadora.start();
+    cvMostrarGrabando(true);
+  }
+
+  $("cvGrabar").hidden = !formatoDeGrabacion();
+  $("cvGrabar").addEventListener("click", () => { if (!cvOcupado) cvGrabar(); });
+  $("cvDetener").addEventListener("click", () => cvGrabadora?.state === "recording" && cvGrabadora.stop());
+  $("cvCancelar").addEventListener("click", () => { cvDescartada = true; if (cvGrabadora?.state === "recording") cvGrabadora.stop(); });
+  $("cvProcesar").addEventListener("click", () => { if (!cvOcupado) cvProcesar($("cvTexto").value.trim(), ""); });
+  $("cvArchivo").addEventListener("change", async () => {
+    const f = $("cvArchivo").files?.[0];
+    $("cvArchivo").value = "";
+    if (!f || cvOcupado) return;
+    if (!DICTADO_POR_EXTENSION[extensionDe(f.name)]) { cvNota("Ese formato no sirve. Usa .ogg, .opus, .mp3, .m4a o .wav.", true); return; }
+    if (f.size < 1000) { cvNota("El archivo está vacío o casi vacío.", true); return; }
+    await cvDeAudio(f);
+  });
 
   $("acForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();

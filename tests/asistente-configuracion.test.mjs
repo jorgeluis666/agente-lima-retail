@@ -119,7 +119,11 @@ test('función: sesión y rol primero; el modelo solo propone; aplicar escribe c
   assert.match(f, /Authorization: `Bearer \$\{jwt\}`/);
   // Aplicar usa la propuesta GUARDADA y la vuelve a validar; se marca «aplicando» antes de escribir.
   assert.match(f, /p\.id !== String\(cuerpo\.pendiente_id/);
-  assert.doesNotMatch(f, /cuerpo\.cambios/);
+  // El chat nunca toma cambios del navegador. La única excepción es «aplicar_criterios» (bloque de voz), que además
+  // exige que TODO sea de criterios y lo vuelve a validar contra lo que hay ahora.
+  const sinCriterios = f.split('// aplicar_criterios:')[0];
+  assert.doesNotMatch(sinCriterios, /cuerpo\.cambios/);
+  assert.equal((f.match(/cuerpo\.cambios/g) || []).length, 2, 'solo en aplicar_criterios: soloCriterios y validar');
   const iMarca = f.indexOf('estado: "aplicando", iniciado');
   const iEscribe = f.indexOf('delDueno.from(nombreTabla)');
   assert.ok(iMarca > 0 && iMarca < iEscribe, 'se marca antes de escribir');

@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=92">
+<link rel="stylesheet" href="estilos.css?v=93">
 </head>
 <body>
 
@@ -959,6 +959,29 @@
           <pre class="vista-prompt" id="vpTexto" hidden tabindex="0"></pre>
         </section>
 
+        <section class="config-bloque criterio-voz" data-paso="criterio" id="bloqueCriterioVoz">
+          <h2>Dicta o escribe tus criterios</h2>
+          <p class="suave pequeno">Cuéntame con tu voz, o por escrito, qué preguntas te hacen y cómo quieres que contesten. Yo preparo
+            los criterios y te muestro lo que voy a cambiar; no se guarda nada hasta que pulses <b>Aplicar cambios</b>.
+            El audio no se guarda: solo se usa para pasarlo a texto.</p>
+          <div class="acciones-linea">
+            <button type="button" class="boton primario boton-grande" id="cvGrabar" hidden>Grabar indicación (Audio)</button>
+            <button type="button" class="boton primario boton-grande" id="cvDetener" hidden>Detener y procesar</button>
+            <button type="button" class="boton boton-grande" id="cvCancelar" hidden>Cancelar</button>
+            <span class="pequeno" id="cvReloj" role="timer" hidden></span>
+          </div>
+          <label class="boton boton-grande cv-subir" id="cvSubir">Subir un audio
+            <input type="file" id="cvArchivo" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*" hidden>
+          </label>
+          <label class="campo-ancho" for="cvTexto">O escribe tu indicación</label>
+          <textarea id="cvTexto" rows="3" maxlength="1500" placeholder="Ej.: Cuando pregunten por envíos a provincia, diles que salen por Shalom y que pagan el envío al recoger"></textarea>
+          <div class="acciones-linea">
+            <button type="button" class="boton" id="cvProcesar">Procesar lo escrito</button>
+          </div>
+          <p class="pequeno" id="cvNota" role="status" aria-live="polite"></p>
+          <div id="cvPropuesta" class="ac-propuesta" hidden></div>
+        </section>
+
         <section class="config-bloque" data-paso="criterio">
           <h2>Criterios</h2>
           <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres
@@ -1646,6 +1669,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>
