@@ -5793,7 +5793,9 @@
     if (!campo || campo.dataset.ia) return;
     // `despuesDe`: dónde se pone el botón cuando el campo está en una fila que no debe romperse (reglas).
     campo.dataset.ia = opciones.campo;
-    const caja = nodo("div", "ia-caja");
+    // Una regla «Siempre» o «Nunca» va en una sola fila (campo, botón de IA y Quitar): sus pastillas salen dentro de la tarjeta.
+    const compacta = opciones.campo === "regla_siempre" || opciones.campo === "regla_nunca";
+    const caja = nodo("div", "ia-caja" + (compacta ? " ia-compacta" : ""));
     const fila = nodo("div", "ia-fila");
     const boton = nodo("button", "boton pequeno ia-boton");
     boton.type = "button";
@@ -5805,7 +5807,7 @@
       return p;
     };
     const pastillas = (PASTILLAS_POR_CAMPO[opciones.campo] || ["casual", "corto", "claro"]).map(pastillaDe);
-    fila.append(...pastillas);
+    if (!compacta) fila.append(...pastillas);
     const tarjeta = nodo("div", "ia-tarjeta");
     tarjeta.hidden = true;
     caja.append(fila, tarjeta);
@@ -5841,6 +5843,11 @@
       x.addEventListener("click", cerrar);
       cab.appendChild(x);
       tarjeta.appendChild(cab);
+      if (compacta) {
+        const ajustes = nodo("div", "ia-tonos ia-ajustes");
+        ajustes.append(...pastillas);
+        tarjeta.appendChild(ajustes);
+      }
       tarjeta.appendChild(nodo("p", "suave pequeno ia-sub",
         "La IA propone " + alternativas.length + (alternativas.length === 1 ? " alternativa" : " alternativas") + ". Elige una:"));
       const lista = nodo("div", "ia-alts");
