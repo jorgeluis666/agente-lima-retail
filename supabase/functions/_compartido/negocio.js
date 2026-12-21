@@ -176,7 +176,7 @@ export function planearVenta(entradas, metodo, resolver) {
     const precio = e?.precio_unitario == null || e.precio_unitario === "" ? vigente : aCentimos(e.precio_unitario);
     if (!(precio > 0)) return { error: `El precio de «${p.nombre}» no es válido.` };
     if (precio > vigente) {
-      return { error: `Dijiste ${soles(precio)} por «${p.nombre}», pero en tu catálogo vale ${soles(vigente)}. Registra esa venta desde Resultados de Venta o corrige el precio del producto.` };
+      return { error: `Dijiste ${soles(precio)} por «${p.nombre}», pero en tu catálogo vale ${soles(vigente)}. Registra esa venta desde Ventas o corrige el precio del producto.` };
     }
     catalogo += cantidad * vigente;
     acordado += cantidad * precio;
@@ -203,7 +203,7 @@ export function textoVenta(numero, plan) {
 export function resultadoVenta(r, metodo) {
   const total = soles(r?.total);
   const u = Number(r?.unidades ?? 0);
-  return `Listo: venta registrada. ${u} ${u === 1 ? "unidad" : "unidades"} por ${total}${metodo ? " (" + (ETIQUETA_METODO[metodo] ?? metodo) + ")" : ""}. Ya cuenta en Resultados de Venta.`;
+  return `Listo: venta registrada. ${u} ${u === 1 ? "unidad" : "unidades"} por ${total}${metodo ? " (" + (ETIQUETA_METODO[metodo] ?? metodo) + ")" : ""}. Ya cuenta en Ventas.`;
 }
 
 // ── Leer la orden del dueño ───────────────────────────────────────────────

@@ -150,7 +150,7 @@ test('pantalla: las cuatro tarjetas, los tres periodos y el ranking', () => {
   for (const p of ['Hoy', 'Últimos 7 días', 'Este mes']) assert.ok(html.includes(p), p);
   assert.match(html, /id="resRanking"/);
   assert.match(app, /lr_agente_resultados_venta/);
-  assert.match(app, /resultados: \{vista: "vistaResultados", titulo: "Resultados de Venta", cargar: \(\) => cargarVentas\(\)\}/);
+  assert.match(app, /resultados: \{vista: "vistaResultados", titulo: "Ventas", cargar: \(\) => cargarVentas\(\)\}/);
 });
 
 test('pantalla: el estado de cada cosa va con texto y los botones son grandes', () => {

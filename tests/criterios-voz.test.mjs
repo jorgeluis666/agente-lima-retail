@@ -90,31 +90,57 @@ test('función: el audio solo vive en memoria, se cobra una vez y se reserva sal
   assert.match(v, /\.\.\.\(operacion \? \{ operacion \} : \{\}\)/);
 });
 
-test('panel: bloque arriba de Criterios, botones pedidos, nada de innerHTML y micrófono solo al pulsar', () => {
+test('panel: tarjeta con el formato del chat, se lo pasa al Asistente, nada de innerHTML y micrófono solo al pulsar', () => {
   const html = leer('../index.html');
   const iBloque = html.indexOf('id="bloqueCriterioVoz"');
   const iCriterios = html.indexOf('<h2>Afinación de criterio · preguntas y respuestas</h2>');
   assert.ok(iBloque > 0 && iBloque < iCriterios, 'va encima de «Criterios»');
   assert.match(html, /data-paso="criterio" id="bloqueCriterioVoz"/);
-  for (const t of ['Grabar indicación (Audio)', 'Detener y procesar', '>Cancelar<', 'Aplicar cambios', 'Subir un audio']) {
-    assert.ok(html.includes(t) || leer('../app.js').includes(t), t);
-  }
+  // Mismo formato que el chat de Instrucciones: caja con micrófono, clip y enviar, y ejemplos debajo.
+  for (const id of ['cvForm', 'cvTexto', 'cvSubir', 'cvGrabar', 'cvProcesar', 'cvEnviar', 'cvSugLista']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(html, /<div id="cvForm" class="ac-form">/, 'dentro de formConfig no puede haber otro <form>');
   assert.match(html, /accept="\.ogg,\.opus,\.mp3,\.m4a,\.wav,audio\/\*"/);
   assert.match(html, /id="cvTexto"[^>]*maxlength="1500"/);
+  assert.ok(html.includes('Aplicar cambios'));
   const app = leer('../app.js');
   assert.ok(!/\.innerHTML\s*=/.test(app));
   assert.match(app, /accion: "transcribir_criterios"/);
-  assert.match(app, /accion: "proponer_criterios"/);
-  assert.match(app, /accion: "aplicar_criterios", cambios/);
   assert.match(app, /"Grabando… " \+ Math\.floor/);
-  assert.match(app, /"Descartar"/);
-  assert.match(app, /if \(!cvOp \|\| cvOp\.texto !== texto\)/, 'el reintento conserva su identificador');
+  // Lo escrito o dictado lo recibe el Asistente de arriba: propone y solo se aplica con «Aplicar cambios».
+  assert.match(app, /\$\("acTexto"\)\.value = previo \? previo \+ "\\n\\n" \+ texto : texto;/);
+  assert.match(app, /\$\("acForm"\)\.requestSubmit\(\);\n  }/);
   // El audio grabado o elegido no se sube a Storage desde este bloque.
-  const bloque = app.slice(app.indexOf('// ── Criterios por voz o por escrito'), app.indexOf('$("acForm").addEventListener("submit"'));
+  const bloque = app.slice(app.indexOf('// ── Afinación de criterio: «cuéntame qué te preguntan»'), app.indexOf('// ── Buscar en mis conversaciones'));
   assert.doesNotMatch(bloque, /storage/);
-  assert.match(bloque, /el audio no se guarda|no se guarda en ninguna parte/);
+  assert.match(bloque, /el audio no\s+\/\/\s+se guarda en ninguna parte/);
   // el panel y el servidor comparten el mismo tope de 4 MB
   assert.match(bloque, /blob\.size > TOPE_AUDIO/);
+});
+
+test('panel: buscar en mis conversaciones propone, no guarda, y se pinta con textContent', () => {
+  const html = leer('../index.html');
+  const app = leer('../app.js');
+  for (const id of ['botonBuscarConversaciones', 'botonReglasConversaciones', 'cvPreguntasHallazgo', 'cvReglasHallazgo']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.ok(html.includes('Sugerencias de Reglas por tema con IA'));
+  const bloque = app.slice(app.indexOf('// ── Buscar en mis conversaciones'), app.indexOf('$("acForm").addEventListener("submit"'));
+  assert.match(bloque, /accion: "analizar_conversaciones", op: crypto\.randomUUID\(\)/);
+  // Añadir un hallazgo solo toca la pantalla: ninguna escritura a la base desde este bloque.
+  assert.doesNotMatch(bloque, /\.(insert|update|upsert|delete)\(|\.from\(/);
+  assert.match(bloque, /nodo\("blockquote", "cv-extracto"/);
+});
+
+test('función: analizar_conversaciones lee con la sesión del dueño, reserva saldo, cobra una vez y solo propone', () => {
+  const f = leer('../supabase/functions/asistente-configuracion/index.ts');
+  const a = f.slice(f.indexOf('if (accion === "analizar_conversaciones")'), f.indexOf('// ── criterios por voz o texto'));
+  assert.ok(a.length > 800);
+  assert.match(a, /delDueno\.from\("lr_suite_agenda_mensajes"\)/);
+  assert.match(a, /\.eq\("tenant_id", tenant\)/);
+  assert.match(a, /armarMuestra\(/);
+  assert.match(a, /p_monto: RESERVA_CONVERSACIONES/);
+  assert.match(a, /operacion: `conversaciones:\$\{op\}`/);
+  assert.match(a, /tool_choice: \{ type: "tool", name: HERRAMIENTA_HALLAZGOS\.name \}/);
+  assert.match(a, /limpiarHallazgos\(/);
+  assert.doesNotMatch(a, /\.insert\(|\.upsert\(|\.update\(|\.delete\(/, 'solo propone: no escribe nada');
 });
 
 test('despliegue: no hay función nueva (solo asistente-configuracion cambia)', () => {
