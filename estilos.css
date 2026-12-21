@@ -1804,3 +1804,6 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .ac-mic.grabando .ico-mic { display: none; }
 .ac-mic.grabando .ico-alto { display: block; }
 .ac-icono[hidden] { display: none; }
+
+/* Aire entre el Asistente y el formulario que va debajo. */
+#bloqueAsistenteConfig { margin-bottom: 18px; }
