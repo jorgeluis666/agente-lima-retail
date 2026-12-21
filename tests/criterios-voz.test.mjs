@@ -120,6 +120,8 @@ test('panel: bloque arriba de Criterios, botones pedidos, nada de innerHTML y mi
 test('despliegue: no hay función nueva (solo asistente-configuracion cambia)', () => {
   const wf = leer('../.github/workflows/desplegar-funciones.yml');
   assert.doesNotMatch(wf, /criterios-voz|asistente-criterios/);
-  assert.match(leer('../index.html'), /app\.js\?v=93/);
-  assert.match(leer('../index.html'), /estilos\.css\?v=93/);
+  const html = leer('../index.html');
+  const [, vApp] = html.match(/app\.js\?v=(\d+)/); const [, vCss] = html.match(/estilos\.css\?v=(\d+)/);
+  assert.equal(vApp, vCss, 'app.js y estilos.css suben juntos');
+  assert.ok(Number(vApp) >= 93);
 });

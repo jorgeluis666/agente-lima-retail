@@ -5883,6 +5883,7 @@
     }
 
     const trozos = lista.map((c) => {
+      const item = nodo("div", "conversacion-item" + (c.wa_id === elegida ? " elegida" : ""));
       const fila = nodo("button", "conversacion" + (c.wa_id === elegida ? " elegida" : ""));
       fila.dataset.wa = c.wa_id;
 
@@ -5910,16 +5911,151 @@
       fila.append(arriba);
       if (c.resumen) fila.append(nodo("div", "conversacion-resumen", c.resumen));
       fila.append(abajo);
-      return fila;
+
+      // La casilla solo existe para quien puede borrar. Quien solo mira no la ve ni la tiene.
+      if (puedeEliminar()) {
+        const marca = nodo("label", "conversacion-marca");
+        const caja = document.createElement("input");
+        caja.type = "checkbox";
+        caja.dataset.wa = c.wa_id;
+        caja.checked = marcados.has(c.wa_id);
+        caja.setAttribute("aria-label", "Elegir a " + (c.nombre || c.wa_id));
+        marca.append(caja);
+        item.append(marca);
+      }
+      item.append(fila);
+      return item;
     });
 
     $("listaCuerpo").replaceChildren(...trozos);
+    pintarSeleccion();
   }
 
   $("listaCuerpo").addEventListener("click", (ev) => {
     const boton = ev.target.closest(".conversacion");
     if (boton) abrir(boton.dataset.wa);
   });
+
+  // ── Eliminar contactos ──────────────────────────────────────────────────
+  //
+  // Lo borra la función `gestionar-contactos`, no el navegador: los archivos viven en Storage y el
+  // negocio sale de la sesión, no de lo que mande esta página. Aquí solo se elige, se avisa y se pide.
+  // Los dos números son los mismos de _compartido/contactos.js (hay una prueba que lo comprueba).
+  const MAX_CONTACTOS = 100;
+  const UMBRAL_ESCRIBIR = 10;
+  const PALABRA_CONFIRMAR = "ELIMINAR";
+  const marcados = new Set();
+
+  const puedeEliminar = () => !!cuenta && (cuenta.rol === "admin" || cuenta.rol === "agencia");
+
+  function pintarSeleccion() {
+    // Lo que ya no está en la lista (se borró, o llegó otra carga) no puede seguir marcado.
+    for (const w of [...marcados]) if (!conversaciones.some((c) => c.wa_id === w)) marcados.delete(w);
+    $("barraSeleccion").hidden = !puedeEliminar() || marcados.size === 0;
+    $("seleccionN").textContent = marcados.size === 1 ? "1 elegido" : `${marcados.size} elegidos`;
+    $("botonEliminar").hidden = !puedeEliminar() || !elegida;
+  }
+
+  $("listaCuerpo").addEventListener("change", (ev) => {
+    const caja = ev.target.closest("input[type=checkbox]");
+    if (!caja) return;
+    if (caja.checked) marcados.add(caja.dataset.wa); else marcados.delete(caja.dataset.wa);
+    pintarSeleccion();
+  });
+
+  $("seleccionTodos").addEventListener("click", () => {
+    for (const c of visibles().slice(0, MAX_CONTACTOS)) marcados.add(c.wa_id);
+    pintarLista();
+  });
+  $("seleccionCancelar").addEventListener("click", () => { marcados.clear(); pintarLista(); });
+  $("seleccionEliminar").addEventListener("click", () => eliminarContactos([...marcados]));
+  $("botonEliminar").addEventListener("click", () => { if (elegida) eliminarContactos([elegida]); });
+
+  // El aviso. Con varios contactos no basta un clic: hay que escribir la palabra, para que un clic
+  // de más no se lleve una bandeja entera.
+  function confirmarEliminar(waIds) {
+    return new Promise((resolver) => {
+      const uno = waIds.length === 1 ? conversaciones.find((c) => c.wa_id === waIds[0]) : null;
+      const quien = uno ? `a ${uno.nombre || uno.wa_id}` : `${waIds.length} contactos`;
+      const exige = waIds.length >= UMBRAL_ESCRIBIR;
+
+      const fondo = nodo("div", "confirmar-fondo");
+      const caja = nodo("div", "confirmar");
+      caja.setAttribute("role", "dialog");
+      caja.setAttribute("aria-modal", "true");
+      caja.setAttribute("aria-label", "Eliminar contactos");
+      const si = nodo("button", "boton peligro", waIds.length === 1 ? "Eliminar contacto" : `Eliminar ${waIds.length} contactos`);
+      si.type = "button";
+      const no = nodo("button", "boton", "Cancelar");
+      no.type = "button";
+      const campo = document.createElement("input");
+      campo.type = "text";
+      campo.autocomplete = "off";
+      campo.placeholder = `Escribe ${PALABRA_CONFIRMAR} para confirmar`;
+
+      caja.append(
+        nodo("h2", null, `¿Eliminar ${quien}?`),
+        nodo("p", null, "Se borran sus mensajes, fotos y audios. No se puede deshacer."),
+        nodo("p", "suave", "Se conservan tus pedidos, las estadísticas de venta y el conteo de clientes del mes."));
+      if (exige) {
+        si.disabled = true;
+        campo.addEventListener("input", () => { si.disabled = campo.value.trim() !== PALABRA_CONFIRMAR; });
+        caja.append(campo);
+      }
+      const botones = nodo("div", "confirmar-botones");
+      botones.append(no, si);
+      caja.append(botones);
+      fondo.append(caja);
+
+      const cerrar = (valor) => {
+        document.removeEventListener("keydown", teclas);
+        fondo.remove();
+        resolver(valor);
+      };
+      const teclas = (ev) => { if (ev.key === "Escape") cerrar(false); };
+      document.addEventListener("keydown", teclas);
+      fondo.addEventListener("click", (ev) => { if (ev.target === fondo) cerrar(false); });
+      no.addEventListener("click", () => cerrar(false));
+      si.addEventListener("click", () => cerrar(true));
+      document.body.append(fondo);
+      (exige ? campo : no).focus();
+    });
+  }
+
+  async function eliminarContactos(waIds) {
+    if (!puedeEliminar() || !waIds.length) return;
+    if (waIds.length > MAX_CONTACTOS) return alert(`Elige hasta ${MAX_CONTACTOS} contactos por vez.`);
+    if (!(await confirmarEliminar(waIds))) return;
+
+    const botones = [$("botonEliminar"), $("seleccionEliminar")];
+    for (const b of botones) b.disabled = true;
+    try {
+      const {data: {session: sesionActual}} = await db.auth.getSession();
+      if (!sesionActual?.access_token) throw new Error("Entra de nuevo.");
+      const r = await fetch(cfg.url + "/functions/v1/gestionar-contactos", {
+        method: "POST",
+        headers: {"content-type": "application/json", Authorization: "Bearer " + sesionActual.access_token},
+        body: JSON.stringify({accion: "eliminar", wa_ids: waIds}),
+      });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok || !cuerpo.ok) throw new Error(cuerpo.error || "No se pudo eliminar.");
+
+      for (const w of waIds) marcados.delete(w);
+      if (waIds.includes(elegida)) {
+        elegida = null;
+        $("hiloContenido").hidden = true;
+        $("hiloVacio").hidden = false;
+      }
+      await cargarConversaciones();
+      const n = cuerpo.eliminados || 0;
+      $("resumenBandeja").textContent = n === 1 ? "Se eliminó 1 contacto." : `Se eliminaron ${n} contactos.`;
+    } catch (e) {
+      alert("No se pudo eliminar: " + mensajeDeError(e));
+    } finally {
+      for (const b of botones) b.disabled = false;
+      pintarSeleccion();
+    }
+  }
 
   for (const chip of document.querySelectorAll(".chip")) {
     chip.addEventListener("click", () => {
@@ -5933,6 +6069,7 @@
   async function abrir(waId) {
     elegida = waId;
     pintarLista();
+    pintarSeleccion();
     const conv = conversaciones.find((c) => c.wa_id === waId);
     if (!conv) return;
 

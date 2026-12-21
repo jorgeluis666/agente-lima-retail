@@ -375,13 +375,41 @@ a { color: var(--azul); }
 .chip.activa { background: #eff4ff; border-color: #c7d9ff; color: var(--azul); font-weight: 600; }
 #listaCuerpo { overflow-y: auto; flex: 1; }
 
+/* Cada fila es una casilla (para elegir varios) y el botón que abre la conversación. La casilla
+   queda fuera del botón: un control dentro de otro no es válido y no se puede tocar por separado. */
+.conversacion-item { display: flex; align-items: stretch; border-bottom: 1px solid var(--borde); }
+.conversacion-item:hover { background: #fafbfd; }
+.conversacion-item.elegida { background: #eff4ff; }
+.conversacion-marca { display: flex; align-items: center; padding: 0 0 0 14px; cursor: pointer; }
+.conversacion-marca input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .conversacion {
-  display: block; width: 100%; text-align: left; appearance: none; font: inherit; cursor: pointer;
-  background: none; border: 0; border-bottom: 1px solid var(--borde);
+  display: block; flex: 1; min-width: 0; text-align: left; appearance: none; font: inherit; cursor: pointer;
+  background: none; border: 0;
   padding: 12px 14px;
 }
-.conversacion:hover { background: #fafbfd; }
-.conversacion.elegida { background: #eff4ff; }
+.lista-seleccion {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 12px; background: var(--azul-suave); border-bottom: 1px solid var(--azul-linea);
+}
+.lista-seleccion[hidden] { display: none; }
+.lista-seleccion-n { flex: 1; font-weight: 600; font-size: var(--texto); }
+.hilo-superior .fila { display: flex; gap: 8px; align-items: center; }
+.hilo-superior [hidden] { display: none; }
+
+/* El aviso de «esto no se puede deshacer». Se centra y tapa el resto; Escape o «Cancelar» lo cierran. */
+.confirmar-fondo {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(15, 23, 42, .45);
+}
+.confirmar {
+  width: 100%; max-width: 440px; background: #fff; border-radius: 12px; padding: 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .25); display: grid; gap: 12px;
+}
+.confirmar h2 { margin: 0; font-size: var(--subtitulo); }
+.confirmar p { margin: 0; font-size: var(--texto); line-height: var(--texto-alto); color: var(--tinta); }
+.confirmar input[type="text"] { width: 100%; box-sizing: border-box; }
+.confirmar-botones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.boton:disabled { opacity: .5; cursor: not-allowed; }
 .conversacion-fila { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .conversacion-nombre { font-weight: 600; font-size: 14px; }
 .conversacion-resumen {
