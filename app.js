@@ -2577,6 +2577,7 @@
       fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
       // Un dato de pago equivocado desvía dinero: se marca para que se lea con calma antes de aplicar.
       if (c.sensible) fila.appendChild(nodo("div", "ac-aviso", "Revisa bien este dato antes de aplicar."));
+      if (c.aviso) fila.appendChild(nodo("div", "ac-aviso", c.aviso));
       caja.appendChild(fila);
     }
     const acciones = nodo("div", "acciones-linea");

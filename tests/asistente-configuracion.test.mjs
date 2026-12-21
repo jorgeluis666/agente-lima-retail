@@ -19,7 +19,7 @@ test('lista cerrada: solo estos ajustes, y nada de bot, plan, tokens ni WhatsApp
     assert.equal(campoConfigValido(prohibido), false, prohibido);
   }
   assert.deepEqual(HERRAMIENTA_PROPONER.input_schema.properties.cambios.items.properties.campo.enum,
-    [...Object.keys(CAMPOS_CONFIG), 'siempre', 'nunca', 'derivar_si', 'cobro', 'reglas_momento']);
+    [...Object.keys(CAMPOS_CONFIG), 'siempre', 'nunca', 'derivar_si', 'cobro', 'reglas_momento', 'tema', 'criterio']);
   assert.equal(HERRAMIENTA_PROPONER.name, 'proponer_cambios');
 });
 
@@ -250,4 +250,115 @@ test('función 2a: contexto ampliado, plan único de aplicación y datos de pago
   assert.match(REGLAS_FIJAS, /Datos de pago/);
   assert.match(REGLAS_FIJAS, /no reescribas toda la lista/);
   assert.match(leer('../app.js'), /c\.sensible\) fila\.appendChild\(nodo\("div", "ac-aviso", "Revisa bien este dato antes de aplicar\."\)/);
+});
+
+// ── Publicación 2b: temas propios y criterios ──────────────────────────────────────────────────────
+const CTX2 = () => ({
+  ...CTX(),
+  temasDisponible: true,
+  criteriosDisponible: true,
+  temas: [{ id: 1, nombre: 'Garantía y cambios', palabras: ['garantia', 'cambio'], siempre: ['Explica que son 30 días'], nunca: ['No prometas devolución'], audio_ruta: 'neg/temas/a.ogg' }],
+  criterios: [{ id: 7, pregunta: '¿Hacen envíos?', respuesta_pulida: 'Sí, a todo Lima', orden: 2 }],
+});
+
+test('tema: crear valida nombre, palabras y reglas; no duplica ni pasa de 5', () => {
+  const ctx = CTX2();
+  const ok = validarCambios([{ campo: 'tema', accion: 'crear', nombre: 'Envíos', palabras: ['envio', 'delivery'], agregar_siempre: ['Pregunta el distrito'] }], null, ctx);
+  assert.equal(ok.ok, true);
+  const plan = planDeAplicacion(ok.cambios, ctx);
+  assert.deepEqual(plan.temas.crear, [{ nombre: 'Envíos', palabras: ['envio', 'delivery'], siempre: ['Pregunta el distrito'], nunca: [], orden: 1 }]);
+  const mal = (c) => validarCambios([{ campo: 'tema', accion: 'crear', ...c }], null, ctx);
+  assert.equal(mal({ nombre: 'Ab', palabras: ['envio'], agregar_siempre: ['Regla válida'] }).ok, false);
+  assert.equal(mal({ nombre: 'Envíos', palabras: [], agregar_siempre: ['Regla válida'] }).ok, false);
+  assert.equal(mal({ nombre: 'Envíos', palabras: ['ab'], agregar_siempre: ['Regla válida'] }).ok, false);
+  assert.equal(mal({ nombre: 'Envíos', palabras: Array.from({ length: 11 }, (_, i) => 'palabra' + i), agregar_siempre: ['Regla válida'] }).ok, false);
+  assert.equal(mal({ nombre: 'Envíos', palabras: ['envio'] }).ok, false, 'sin reglas');
+  assert.equal(mal({ nombre: 'Envíos', palabras: ['envio'], agregar_siempre: Array.from({ length: 11 }, (_, i) => 'Regla número ' + i) }).ok, false);
+  assert.equal(mal({ nombre: 'garantia y CAMBIOS', palabras: ['envio'], agregar_siempre: ['Regla válida'] }).ok, false, 'ya existe');
+  const cinco = { ...ctx, temas: Array.from({ length: 5 }, (_, i) => ({ id: i, nombre: 'Tema ' + i, palabras: ['aaa'], siempre: ['Regla ' + i], nunca: [] })) };
+  assert.match(validarCambios([{ campo: 'tema', accion: 'crear', nombre: 'Sexto', palabras: ['envio'], agregar_siempre: ['Regla válida'] }], null, cinco).errores[0], /máximo/);
+  assert.equal(validarCambios([{ campo: 'tema', accion: 'crear', nombre: 'Envíos', palabras: ['envio'], agregar_siempre: ['Regla válida'] }], null, { ...ctx, temasDisponible: false }).ok, false);
+});
+
+test('tema: cambiar conserva el audio, resuelve por nombre y respeta 1 a 10 reglas', () => {
+  const ctx = CTX2();
+  const r = validarCambios([{ campo: 'tema', accion: 'cambiar', nombre: 'garantía y cambios', agregar_nunca: ['No digas gratis'], quitar_nunca: ['No prometas devolución'], palabras: ['garantia', 'devolucion'] }], null, ctx);
+  assert.equal(r.ok, true);
+  const plan = planDeAplicacion(r.cambios, ctx);
+  assert.deepEqual(plan.temas.actualizar, [{ id: 1, datos: { palabras: ['garantia', 'devolucion'], nunca: ['No digas gratis'] } }]);
+  assert.ok(!('audio_ruta' in plan.temas.actualizar[0].datos), 'no toca el audio');
+  assert.equal(validarCambios([{ campo: 'tema', accion: 'cambiar', nombre: 'No existe' }], null, ctx).ok, false);
+  assert.equal(validarCambios([{ campo: 'tema', accion: 'cambiar', nombre: 'Garantía y cambios' }], null, ctx).ok, false, 'sin cambios');
+  const sinReglas = validarCambios([{ campo: 'tema', accion: 'cambiar', nombre: 'Garantía y cambios', quitar_siempre: ['Explica que son 30 días'], quitar_nunca: ['No prometas devolución'] }], null, ctx);
+  assert.equal(sinReglas.ok, false);
+  assert.match(sinReglas.errores[0], /de 1 a 10 reglas/);
+  const renombra = validarCambios([{ campo: 'tema', accion: 'cambiar', nombre: 'Garantía y cambios', nuevo_nombre: 'Garantía' }], null, ctx);
+  assert.deepEqual(planDeAplicacion(renombra.cambios, ctx).temas.actualizar, [{ id: 1, datos: { nombre: 'Garantía' } }]);
+});
+
+test('tema: quitar avisa que se borra la nota de voz y entrega la ruta para borrarla', () => {
+  const ctx = CTX2();
+  const r = validarCambios([{ campo: 'tema', accion: 'quitar', nombre: 'Garantía y cambios' }], null, ctx);
+  assert.equal(r.ok, true);
+  assert.equal(vistaDeCambios(r.cambios, {}, ctx)[0].aviso, 'También se borra su nota de voz.');
+  assert.deepEqual(planDeAplicacion(r.cambios, ctx).temas.quitar, [{ id: 1, nombre: 'Garantía y cambios', audio_ruta: 'neg/temas/a.ogg' }]);
+  const sinAudio = { ...ctx, temas: [{ ...ctx.temas[0], audio_ruta: null }] };
+  assert.equal(vistaDeCambios(r.cambios, {}, sinAudio)[0].aviso, undefined);
+});
+
+test('criterios: agregar, cambiar y quitar por la pregunta, con tope y sin duplicar', () => {
+  const ctx = CTX2();
+  const nuevo = validarCambios([{ campo: 'criterio', accion: 'agregar', pregunta: '¿Aceptan Yape?', respuesta: 'Sí, aceptamos Yape y Plin.' }], null, ctx);
+  assert.equal(nuevo.ok, true);
+  assert.deepEqual(planDeAplicacion(nuevo.cambios, ctx).criterios.insertar, [{ pregunta: '¿Aceptan Yape?', respuesta_pulida: 'Sí, aceptamos Yape y Plin.', orden: 3 }]);
+  const cambia = validarCambios([{ campo: 'criterio', accion: 'cambiar', pregunta: 'hacen envios', respuesta: 'Sí, a todo el Perú' }], null, ctx);
+  assert.deepEqual(planDeAplicacion(cambia.cambios, ctx).criterios.actualizar, [{ id: 7, datos: { respuesta_pulida: 'Sí, a todo el Perú' } }]);
+  const quita = validarCambios([{ campo: 'criterio', accion: 'quitar', pregunta: '¿Hacen envíos?' }], null, ctx);
+  assert.deepEqual(planDeAplicacion(quita.cambios, ctx).criterios.borrar, [7]);
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'agregar', pregunta: '¿Hacen envíos?', respuesta: 'Otra respuesta' }], null, ctx).ok, false, 'ya existe');
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'quitar', pregunta: '¿Algo que no existe?' }], null, ctx).ok, false);
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'agregar', pregunta: 'Hola', respuesta: 'x' }], null, ctx).ok, false);
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'cambiar', pregunta: '¿Hacen envíos?' }], null, ctx).ok, false, 'sin nada que cambiar');
+  const lleno = { ...ctx, criterios: Array.from({ length: 30 }, (_, i) => ({ id: i, pregunta: 'Pregunta número ' + i, respuesta_pulida: 'Respuesta ' + i, orden: i })) };
+  assert.match(validarCambios([{ campo: 'criterio', accion: 'agregar', pregunta: '¿Una más?', respuesta: 'Respuesta nueva' }], null, lleno).errores[0], /máximo/);
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'agregar', pregunta: '¿Una más?', respuesta: 'Respuesta nueva' }], null, { ...ctx, criteriosDisponible: false }).ok, false);
+});
+
+test('reintento tras un fallo a medias: lo ya hecho no es un error al aplicar, pero sí al proponer', () => {
+  const ctx = { ...CTX2(), temas: [], criterios: [] };
+  const apl = { ...ctx, modoAplicar: true };
+  assert.equal(validarCambios([{ campo: 'tema', accion: 'quitar', nombre: 'Garantía y cambios' }], null, ctx).ok, false);
+  assert.equal(validarCambios([{ campo: 'tema', accion: 'quitar', nombre: 'Garantía y cambios' }], null, apl).ok, true);
+  assert.equal(validarCambios([{ campo: 'criterio', accion: 'quitar', pregunta: '¿Hacen envíos?' }], null, ctx).ok, false);
+  const quitado = validarCambios([{ campo: 'criterio', accion: 'quitar', pregunta: '¿Hacen envíos?' }], null, apl);
+  assert.deepEqual(planDeAplicacion(quitado.cambios, apl).criterios.borrar, []);
+  // una línea de lista que un intento anterior ya quitó
+  assert.equal(validarCambios([{ campo: 'nunca', quitar: ['No prometas fechas de reposición'] }], null, { ...CTX2(), listas: { nunca: [] } }).ok, false);
+  assert.equal(validarCambios([{ campo: 'nunca', quitar: ['No prometas fechas de reposición'] }], null, { ...CTX2(), listas: { nunca: [] }, modoAplicar: true }).ok, true);
+  // un tema que ya se creó en el intento anterior, idéntico
+  const creado = { ...CTX2(), modoAplicar: true, temas: [{ id: 9, nombre: 'Envíos', palabras: ['envio'], siempre: ['Pregunta el distrito'], nunca: [] }] };
+  const again = validarCambios([{ campo: 'tema', accion: 'crear', nombre: 'Envíos', palabras: ['envio'], agregar_siempre: ['Pregunta el distrito'] }], null, creado);
+  assert.equal(again.ok, true);
+  assert.deepEqual(planDeAplicacion(again.cambios, creado).temas.crear, []);
+});
+
+test('función 2b: temas y criterios con la sesión del dueño; el audio se borra después de la fila', () => {
+  const f = leer('../supabase/functions/asistente-configuracion/index.ts');
+  assert.match(f, /ctx\.modoAplicar = true/);
+  assert.match(f, /plan\.errores\.length\) return responder/);
+  for (const t of ['lr_agente_temas', 'lr_suite_agenda_criterio']) {
+    assert.ok(f.includes(`delDueno.from("${t}")`), t);
+    assert.doesNotMatch(f, new RegExp('\\bdb\\.from\\("' + t + '"\\)'), t + ' no se escribe con la llave de servicio');
+  }
+  const iFila = f.indexOf('delDueno.from("lr_agente_temas").delete()');
+  const iAudio = f.indexOf('storage.from("audios-agente").remove');
+  assert.ok(iFila > 0 && iAudio > iFila, 'primero la fila, luego el archivo');
+  assert.match(f, /\.eq\("tenant_id", tenant\)\.eq\("id", q\.id\)/);
+  const iQuitar = f.indexOf('for (const q of T.quitar');
+  const iCrear = f.indexOf('if (T.crear.length)');
+  assert.ok(iQuitar > 0 && iCrear > iQuitar, 'primero quita (libera cupo), después crea');
+  assert.match(f, /criterio: "", activo: true/);
+  assert.match(f, /select\("id, nombre, palabras, siempre, nunca, orden"\)/, 'sin el SQL 370 sigue leyendo los temas');
+  assert.doesNotMatch(f, /datos\.audio_ruta/, 'cambiar un tema no toca su audio');
+  assert.match(leer('../app.js'), /if \(c\.aviso\) fila\.appendChild\(nodo\("div", "ac-aviso", c\.aviso\)\)/);
 });
