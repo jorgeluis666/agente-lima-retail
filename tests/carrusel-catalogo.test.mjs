@@ -35,7 +35,7 @@ test('el webhook manda el carrusel cuando la respuesta nombra 2 o más modelos, 
   const w = leer('../supabase/functions/webhook-whatsapp/index.ts');
   assert.match(w, /modelosOfrecidos\(resultado\.texto, vistosTurno, 10\)/);
   assert.match(w, /nombrados\.length >= 2/);
-  assert.match(w, /config\.botones_automaticos !== false/);
+  assert.match(w, /!ctx\.fotosEnviadas && config\.usar_botones/);
   assert.match(w, /\} else if \(armado\.tipo !== "texto"\) \{/, 'el respaldo sigue siendo la lista o el texto');
   assert.match(w, /\/\^elijo_\/\.test\(entrante\.botonId\)/);
   const c = leer('../supabase/functions/_shared/carrusel.ts');
