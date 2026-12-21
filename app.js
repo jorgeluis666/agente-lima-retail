@@ -2857,6 +2857,8 @@
     acOcupado = ocupado;
     $("acEnviar").disabled = ocupado;
     $("acEnviarIcono").disabled = ocupado;
+    $("acMic").disabled = ocupado;
+    $("acArchivo").disabled = ocupado;
     $("acTexto").disabled = ocupado;
     if (!ocupado) $("acTexto").focus();
     $("acReiniciar").disabled = ocupado;
@@ -3112,6 +3114,84 @@
     if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("acForm").requestSubmit(); }
   });
   $("acReiniciar").addEventListener("click", () => accionAsistenteConfig("reiniciar"));
+
+  // Dictar o subir un audio al Asistente: se pasa a texto con el mismo servicio de «Afinación de criterio», queda
+  // en la caja para corregirlo y solo se envía cuando pulsas Enviar. El audio no se guarda.
+  let acGrabadora = null;
+  let acDescartada = false;
+  async function acDeAudio(blob) {
+    if (blob.size > TOPE_AUDIO) { notaAsistenteConfig("El audio pesa más de 4 MB. Graba uno más corto.", true); return; }
+    fijarOcupadoAsistente(true);
+    notaAsistenteConfig("Pasando tu voz a texto…");
+    try {
+      const r = await llamarConfigIA({accion: "transcribir_criterios", audio: await cvABase64(blob), op: crypto.randomUUID()});
+      const texto = String(r.texto || "").trim();
+      if (!texto) { notaAsistenteConfig("No se entendió el audio. Prueba de nuevo, más cerca del micrófono.", true); return; }
+      const previo = $("acTexto").value.trim();
+      $("acTexto").value = previo ? previo + " " + texto : texto;
+      notaAsistenteConfig("Revisa el texto y pulsa Enviar.");
+    } catch (e) {
+      notaAsistenteConfig(mensajeDeError(e), true);
+    } finally {
+      fijarOcupadoAsistente(false);
+    }
+  }
+  async function acGrabar() {
+    const formato = formatoDeGrabacion();
+    let flujo;
+    try {
+      flujo = await abrirMicrofono();
+    } catch (e) {
+      notaAsistenteConfig("No pude usar el micrófono. Permítelo en el candado de la barra de direcciones y vuelve a intentar.", true);
+      return;
+    }
+    const trozos = [];
+    acDescartada = false;
+    acGrabadora = new MediaRecorder(flujo, {mimeType: formato, audioBitsPerSecond: 32000});
+    acGrabadora.ondataavailable = (e) => { if (e.data.size) trozos.push(e.data); };
+    const inicio = Date.now();
+    const reloj = setInterval(() => {
+      const s = Math.floor((Date.now() - inicio) / 1000);
+      notaAsistenteConfig("Grabando… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " · pulsa el cuadro para terminar");
+      if (s >= TOPE_GRABACION_S) acGrabadora.stop();
+    }, 250);
+    acGrabadora.onstop = async () => {
+      clearInterval(reloj);
+      for (const p of flujo.getTracks()) p.stop();
+      $("acMic").classList.remove("grabando");
+      if (acDescartada) { notaAsistenteConfig(""); return; }
+      try {
+        const crudo = new Uint8Array(await new Blob(trozos).arrayBuffer());
+        if (crudo.length < 1000) { notaAsistenteConfig("Se grabó muy poco. Habla un par de segundos más.", true); return; }
+        let bytes = crudo, mime = "audio/ogg";
+        if (formato.startsWith("audio/webm")) {
+          if (!window.NotaDeVoz) throw new Error("falta nota-de-voz.js");
+          bytes = window.NotaDeVoz.webmAOgg(crudo).bytes;
+        } else if (formato.startsWith("audio/mp4")) {
+          mime = "audio/mp4";
+        }
+        await acDeAudio(new Blob([bytes], {type: mime}));
+      } catch (e) {
+        notaAsistenteConfig("No se pudo preparar la grabación: " + (e?.message || e), true);
+      }
+    };
+    acGrabadora.start();
+    $("acMic").classList.add("grabando");
+    notaAsistenteConfig("Grabando… 0:00 · pulsa el cuadro para terminar");
+  }
+  $("acMic").hidden = !formatoDeGrabacion();
+  $("acClip").hidden = false;
+  $("acMic").addEventListener("click", () => {
+    if (acGrabadora?.state === "recording") { acGrabadora.stop(); return; }
+    if (!acOcupado) acGrabar();
+  });
+  $("acArchivo").addEventListener("change", async () => {
+    const f = $("acArchivo").files?.[0];
+    $("acArchivo").value = "";
+    if (!f || acOcupado) return;
+    if (f.size < 1000) { notaAsistenteConfig("El archivo está vacío o casi vacío.", true); return; }
+    await acDeAudio(f);
+  });
 
   const PASOS_CONFIG = {
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],

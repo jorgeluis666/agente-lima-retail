@@ -1779,3 +1779,13 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .diag-cuando, .diag-cliente { color: var(--suave); font-size: var(--texto-pequeno); }
 .diag-total { margin-left: auto; }
 .diag-desglose { margin-top: 4px; }
+
+/* Micrófono y subir audio junto a la caja del Asistente. */
+.ac-mic { right: 46px; }
+.ac-clip { right: 82px; }
+.ac-form .ac-caja textarea { padding-right: 124px; }
+.ac-mic .ico-alto { display: none; }
+.ac-mic.grabando { color: #fff; background: var(--rojo); }
+.ac-mic.grabando .ico-mic { display: none; }
+.ac-mic.grabando .ico-alto { display: block; }
+.ac-icono[hidden] { display: none; }

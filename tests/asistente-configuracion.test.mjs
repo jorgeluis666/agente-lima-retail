@@ -368,3 +368,12 @@ test('función 2b: temas y criterios con la sesión del dueño; el audio se borr
   assert.doesNotMatch(f, /datos\.audio_ruta/, 'cambiar un tema no toca su audio');
   assert.match(leer('../app.js'), /if \(c\.aviso\) caja\.appendChild\(nodo\("div", "ac-aviso", c\.aviso\)\)/);
 });
+
+test('panel: el Asistente acepta dictado y audio subido, los pasa a texto y no los envía solo', () => {
+  const html = leer('../index.html');
+  for (const id of ['acMic', 'acClip', 'acArchivo']) assert.ok(html.includes(`id="${id}"`), id);
+  const app = leer('../app.js');
+  assert.match(app, /accion: "transcribir_criterios", audio: await cvABase64\(blob\)/);
+  assert.match(app, /Revisa el texto y pulsa Enviar/);
+  assert.equal(app.match(/getUserMedia\(\{audio: true\}\)/g).length, 1, 'un solo punto de acceso al micrófono');
+});
