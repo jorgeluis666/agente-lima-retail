@@ -93,7 +93,7 @@ test('función: el audio solo vive en memoria, se cobra una vez y se reserva sal
 test('panel: bloque arriba de Criterios, botones pedidos, nada de innerHTML y micrófono solo al pulsar', () => {
   const html = leer('../index.html');
   const iBloque = html.indexOf('id="bloqueCriterioVoz"');
-  const iCriterios = html.indexOf('<h2>Criterios</h2>');
+  const iCriterios = html.indexOf('<h2>Afinación de criterio · preguntas y respuestas</h2>');
   assert.ok(iBloque > 0 && iBloque < iCriterios, 'va encima de «Criterios»');
   assert.match(html, /data-paso="criterio" id="bloqueCriterioVoz"/);
   for (const t of ['Grabar indicación (Audio)', 'Detener y procesar', '>Cancelar<', 'Aplicar cambios', 'Subir un audio']) {

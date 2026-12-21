@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=107">
+<link rel="stylesheet" href="estilos.css?v=108">
 </head>
 <body>
 
@@ -640,25 +640,57 @@
       <div class="agente-config">
         <nav class="paso-nav" aria-label="Configuración del agente">
           <div class="paso-nav-titulo">Configuración</div>
-          <button type="button" class="paso activo" data-ir-paso="asistente">✨ Asistente</button>
+          <button type="button" class="paso activo" data-ir-paso="instrucciones">✨ Instrucciones</button>
           <button type="button" class="paso" data-ir-paso="identidad">Identidad</button>
-          <button type="button" class="paso" data-ir-paso="instrucciones">Instrucciones</button>
           <button type="button" class="paso" data-ir-paso="cobro" id="pasoCobroBoton" hidden>Cómo cobras</button>
-          <button type="button" class="paso" data-ir-paso="momentos" id="pasoMomentosBoton" hidden>Reglas por tema</button>
           <button type="button" class="paso" data-ir-paso="velocidad" id="pasoVelocidadBoton" hidden>Velocidad y botones</button>
           <button type="button" class="paso" data-ir-paso="diagnostico" id="pasoDiagnosticoBoton" hidden>Diagnóstico</button>
           <button type="button" class="paso" data-ir-paso="horario">Horario</button>
-          <button type="button" class="paso" data-ir-paso="criterio">Afinación de criterio</button>
           <button type="button" class="paso" data-ir-paso="whatsapp">WhatsApp</button>
           <button type="button" class="paso" data-ir-paso="modalidad">Modalidad</button>
           <!-- Solo en negocios que venden: lleva a «Mis Productos», donde está el asistente de carga. -->
           <a class="paso" href="#productos" id="pasoProductosEnlace" hidden>Cargar productos →</a>
         </nav>
+        <!-- «Reglas por tema» ya no es un paso del menú: vive dentro de «Instrucciones». Este botón escondido solo
+             lleva la cuenta de si ese bloque se ofrece (app.js lo muestra u oculta según el negocio). -->
+        <div hidden><button type="button" id="pasoMomentosBoton" hidden tabindex="-1"></button></div>
         <div class="agente-config-cuerpo">
           <header class="paso-cab">
             <h2 id="pasoTitulo">Identidad</h2><span class="chip-ia" id="pasoChipIA" hidden>IA <svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg></span>
             <p id="pasoDescripcion">Si el agente contesta y quién dice ser.</p>
           </header>
+      <section class="config-bloque ac" id="bloqueAsistenteConfig" data-paso="asistente">
+        <h2>Cuéntame qué quieres cambiar</h2>
+        <p class="suave pequeno">Escríbelo o díctalo con el micrófono, como se lo dirías a una persona, o elige una sugerencia de IA:
+          «nunca digas gratis», «atiendo de lunes a sábado de 9 a 7». Te propongo el cambio y solo se aplica cuando tú
+          pulsas <b>Aplicar cambios</b>.</p>
+        <div id="acHilo" class="ac-hilo" role="log" aria-live="polite" aria-label="Conversación con el asistente"></div>
+        <p class="pequeno" id="acNota" role="status"></p>
+        <form id="acForm" class="ac-form" autocomplete="off">
+          <label class="solo-lectores" for="acTexto">Qué quieres cambiar</label>
+          <div class="ac-caja">
+            <textarea id="acTexto" rows="2" maxlength="1500" placeholder="Ej.: Nunca digas la palabra gratis"></textarea>
+            <label class="ac-icono ac-clip" id="acClip" title="Subir un audio" hidden><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><input type="file" id="acArchivo" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*" hidden></label>
+            <button type="button" class="ac-icono ac-mic" id="acMic" title="Dictar con tu voz" aria-label="Dictar con tu voz" hidden><svg class="icono ico-mic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><svg class="icono ico-alto" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button>
+            <button type="submit" class="ac-icono" id="acEnviarIcono" title="Enviar" aria-label="Enviar"><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+          </div>
+          <div class="acciones-linea">
+            <button type="submit" class="boton primario" id="acEnviar">Enviar</button>
+            <button type="button" class="boton" id="acReiniciar">Reiniciar chat</button>
+          </div>
+        </form>
+        <div class="ac-sugerencias" id="acSugerencias" role="group" aria-label="Sugerencias rápidas de IA">
+          <h3 class="ac-sug-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Sugerencias rápidas de IA</span></h3>
+          <div class="ac-sug-lista" id="acSugLista"></div>
+        </div>
+      </section>
+
+      <!-- La propuesta vive fuera de la tarjeta del chat: es lo que hay que revisar y decidir. -->
+      <section class="ac-propuesta-zona" id="acPropuestaZona" data-paso="asistente" hidden>
+        <h3 class="ac-zona-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Propuesta de Cambio de la IA</span></h3>
+        <div id="acPropuesta" class="ac-propuesta"></div>
+      </section>
+
       <form id="formConfig" class="config" novalidate>
 
         <section class="config-bloque" data-paso="identidad">
@@ -725,8 +757,9 @@
           </div>
         </section>
 
-        <section class="config-bloque" data-paso="instrucciones">
-          <h2>Cómo habla</h2>
+        <details class="config-bloque plegable" data-paso="instrucciones">
+          <summary><h2>Cómo habla</h2></summary>
+          <div class="plegable-cuerpo">
           <div class="campos">
             <label class="campo-ancho">Saludo
               <input type="text" id="cfgSaludo" maxlength="200"
@@ -758,7 +791,8 @@
                 calla.</small>
             </label>
           </div>
-        </section>
+        </div>
+        </details>
 
         <section class="config-bloque" data-paso="cobro">
           <h2>Cómo cobras</h2>
@@ -906,8 +940,9 @@
           </div>
         </section>
 
-        <section class="config-bloque" data-paso="momentos">
-          <h2>Qué hace tu agente en cada momento</h2>
+        <details class="config-bloque plegable" data-paso="momentos">
+          <summary><h2>Reglas por tema</h2></summary>
+          <div class="plegable-cuerpo">
           <p class="suave pequeno">Tu agente atiende por momentos. Aquí escribes, para cada uno, lo que quieres
             que haga siempre y lo que nunca debe hacer. Una regla por casilla, hasta 10 por momento. Toca una tarjeta para
             abrirla y editarla; al escribir una regla, Enter abre la siguiente.</p>
@@ -965,10 +1000,12 @@
             <button type="button" class="boton" id="botonAnadirTema">Añadir un tema</button>
             <small class="suave" id="temasNota"></small>
           </div>
-        </section>
+        </div>
+        </details>
 
-        <section class="config-bloque" data-paso="momentos">
-          <h2>Ver lo que el agente lee ahora</h2>
+        <details class="config-bloque plegable" data-paso="momentos">
+          <summary><h2>Ver lo que el agente lee ahora</h2></summary>
+          <div class="plegable-cuerpo">
           <p class="suave pequeno">Es el texto con el que tu agente se prepara antes de contestar, armado para un
             mensaje de ejemplo. Sirve para comprobar que tus reglas y tus temas están ahí. Solo se lee: no se
             manda nada a ningún cliente. No incluye el material de apoyo de la agencia ni los productos que busca
@@ -981,10 +1018,12 @@
           <button type="button" class="boton" id="botonVistaPrevia">Ver lo que el agente lee ahora</button>
           <p class="pequeno suave" id="vpResumen" aria-live="polite"></p>
           <pre class="vista-prompt" id="vpTexto" hidden tabindex="0"></pre>
-        </section>
+        </div>
+        </details>
 
-        <section class="config-bloque criterio-voz" data-paso="criterio" id="bloqueCriterioVoz">
-          <h2>Dicta o escribe tus criterios</h2>
+        <details class="config-bloque criterio-voz plegable" data-paso="criterio" id="bloqueCriterioVoz">
+          <summary><h2>Afinación de criterio · dicta o escribe</h2></summary>
+          <div class="plegable-cuerpo">
           <p class="suave pequeno">Cuéntame con tu voz, o por escrito, qué preguntas te hacen y cómo quieres que contesten. Yo preparo
             los criterios y te muestro lo que voy a cambiar; no se guarda nada hasta que pulses <b>Aplicar cambios</b>.
             El audio no se guarda: solo se usa para pasarlo a texto.</p>
@@ -1004,16 +1043,19 @@
           </div>
           <p class="pequeno" id="cvNota" role="status" aria-live="polite"></p>
           <div id="cvPropuesta" class="ac-propuesta" hidden></div>
-        </section>
+        </div>
+        </details>
 
-        <section class="config-bloque" data-paso="criterio">
-          <h2>Criterios</h2>
+        <details class="config-bloque plegable" data-paso="criterio">
+          <summary><h2>Afinación de criterio · preguntas y respuestas</h2></summary>
+          <div class="plegable-cuerpo">
           <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres
             que dé. Es lo que más cambia cómo contesta: una respuesta escrita aquí la usa tal cual,
             en vez de deducirla.</p>
           <div id="cfgCriterios" class="criterios"></div>
           <button type="button" class="boton" id="botonAnadirCriterio"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Añadir una pregunta</button>
-        </section>
+        </div>
+        </details>
 
         <div class="config-pie">
           <button type="submit" class="boton primario" id="botonGuardarConfig">Guardar</button>
@@ -1066,36 +1108,6 @@
 
       <!-- El chat que configura el agente por ti. No guarda nada solo: propone, y tú pulsas «Aplicar». Va fuera del
            formulario (no usa su «Guardar»). Todo el texto se pinta con textContent. -->
-      <section class="config-bloque ac" id="bloqueAsistenteConfig" data-paso="asistente">
-        <h2>Cuéntame qué quieres cambiar</h2>
-        <p class="suave pequeno">Escríbelo como se lo dirías a una persona o elige una sugerencia de IA:
-          «nunca digas gratis», «atiendo de lunes a sábado de 9 a 7». Te propongo el cambio y solo se aplica cuando tú
-          pulsas <b>Aplicar cambios</b>.</p>
-        <div id="acHilo" class="ac-hilo" role="log" aria-live="polite" aria-label="Conversación con el asistente"></div>
-        <p class="pequeno" id="acNota" role="status"></p>
-        <form id="acForm" class="ac-form" autocomplete="off">
-          <label class="solo-lectores" for="acTexto">Qué quieres cambiar</label>
-          <div class="ac-caja">
-            <textarea id="acTexto" rows="2" maxlength="1500" placeholder="Ej.: Nunca digas la palabra gratis"></textarea>
-            <button type="submit" class="ac-icono" id="acEnviarIcono" title="Enviar" aria-label="Enviar"><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
-          </div>
-          <div class="acciones-linea">
-            <button type="submit" class="boton primario" id="acEnviar">Enviar</button>
-            <button type="button" class="boton" id="acReiniciar">Reiniciar chat</button>
-          </div>
-        </form>
-        <div class="ac-sugerencias" id="acSugerencias" role="group" aria-label="Sugerencias rápidas de IA">
-          <h3 class="ac-sug-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Sugerencias rápidas de IA</span></h3>
-          <div class="ac-sug-lista" id="acSugLista"></div>
-        </div>
-      </section>
-
-      <!-- La propuesta vive fuera de la tarjeta del chat: es lo que hay que revisar y decidir. -->
-      <section class="ac-propuesta-zona" id="acPropuestaZona" data-paso="asistente" hidden>
-        <h3 class="ac-zona-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Propuesta de Cambio de la IA</span></h3>
-        <div id="acPropuesta" class="ac-propuesta"></div>
-      </section>
-
       <section class="config-bloque" id="bloqueWhatsApp" data-paso="whatsapp" hidden>
         <h2>WhatsApp</h2>
         <div class="estado-wa">
@@ -1723,6 +1735,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=107"></script>
+<script src="app.js?v=108"></script>
 </body>
 </html>

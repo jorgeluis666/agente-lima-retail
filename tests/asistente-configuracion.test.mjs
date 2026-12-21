@@ -145,9 +145,11 @@ test('despliegue: está en config, workflow (opción, tipos, deploy, 401, 200 y 
   }
 });
 
-test('panel: «Asistente» es la primera opción del menú; chat con textContent, Aplicar, Descartar y Reiniciar', () => {
+test('panel: el Asistente vive dentro de «Instrucciones», la primera opción del menú; chat con textContent, Aplicar, Descartar y Reiniciar', () => {
   const html = leer('../index.html');
-  assert.ok(html.indexOf('data-ir-paso="asistente"') < html.indexOf('data-ir-paso="identidad"'));
+  assert.ok(html.indexOf('data-ir-paso="instrucciones"') < html.indexOf('data-ir-paso="identidad"'));
+  assert.ok(!html.includes('data-ir-paso="asistente"') && !html.includes('data-ir-paso="criterio"') && !html.includes('data-ir-paso="momentos"'), 'ya no son pasos sueltos');
+  assert.ok(html.indexOf('id="bloqueAsistenteConfig"') < html.indexOf('id="formConfig"'), 'el chat va encima del formulario');
   for (const id of ['acHilo', 'acPropuesta', 'acNota', 'acForm', 'acTexto', 'acEnviar', 'acReiniciar']) assert.ok(html.includes(`id="${id}"`), id);
   const app = leer('../app.js');
   assert.match(app, /functions\/v1\/asistente-configuracion/);
@@ -156,7 +158,7 @@ test('panel: «Asistente» es la primera opción del menú; chat con textContent
   assert.match(app, /"Aplicar cambios"/);
   assert.match(app, /"Descartar"/);
   assert.match(app, /Tienes cambios sin guardar en las otras pestañas/);
-  assert.match(app, /paso === "diagnostico" \|\| paso === "asistente"/);
+  assert.match(app, /BLOQUES_DEL_PASO = \{instrucciones: \["asistente", "instrucciones", "momentos", "criterio"\]\}/);
   assert.match(app, /await cargarConfig\(\);\s*formSinGuardar = false/);
   assert.match(app, /crypto\.randomUUID\(\)/);
 });
@@ -365,4 +367,13 @@ test('función 2b: temas y criterios con la sesión del dueño; el audio se borr
   assert.match(f, /select\("id, nombre, palabras, siempre, nunca, orden"\)/, 'sin el SQL 370 sigue leyendo los temas');
   assert.doesNotMatch(f, /datos\.audio_ruta/, 'cambiar un tema no toca su audio');
   assert.match(leer('../app.js'), /if \(c\.aviso\) caja\.appendChild\(nodo\("div", "ac-aviso", c\.aviso\)\)/);
+});
+
+test('panel: el Asistente acepta dictado y audio subido, los pasa a texto y no los envía solo', () => {
+  const html = leer('../index.html');
+  for (const id of ['acMic', 'acClip', 'acArchivo']) assert.ok(html.includes(`id="${id}"`), id);
+  const app = leer('../app.js');
+  assert.match(app, /accion: "transcribir_criterios", audio: await cvABase64\(blob\)/);
+  assert.match(app, /Revisa el texto y pulsa Enviar/);
+  assert.equal(app.match(/getUserMedia\(\{audio: true\}\)/g).length, 1, 'un solo punto de acceso al micrófono');
 });
