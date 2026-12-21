@@ -138,7 +138,7 @@ function tokensDe(datos: unknown): { input_tokens: number; output_tokens: number
   };
 }
 
-async function anotarTranscripcion(datos: unknown, bytes: number, waId: string, tenantId: string) {
+async function anotarTranscripcion(datos: unknown, bytes: number, waId: string, tenantId: string, operacion?: string) {
   const tokens = tokensDe(datos);
   await registrarUso("voz", tenantId, {
     modelo: MODELO(),
@@ -147,6 +147,8 @@ async function anotarTranscripcion(datos: unknown, bytes: number, waId: string, 
     waId: waId || null,
     audioBytes: bytes,
     usage: tokens,
+    // Con clave, un reintento del mismo dictado no vuelve a descontar Tokens LR (el panel la manda; WhatsApp no).
+    ...(operacion ? { operacion } : {}),
     // Sin `costoUsd`: lo calcula costoDe() con la tarifa de Gemini, que desde el 9/12/2026 está en
     // precios.ts. Antes iba un 0 forzado, porque la tabla solo conocía a Anthropic y dejar que
     // cayera en el precio por defecto habría anotado una llamada de Gemini al precio de Sonnet: un
@@ -174,6 +176,7 @@ export async function transcribir(
   tenantId: string,
   waId = "",
   corto = false,
+  operacion?: string,
 ): Promise<string | null> {
   const clave = CLAVE();
   if (!clave || !bytes.byteLength || bytes.byteLength > TOPE_BYTES) return null;
@@ -225,7 +228,7 @@ export async function transcribir(
     const respuesta = await r.json().catch(() => null);
     // Se anota antes de mirar si el texto sirve: el dinero se gastó igual. Una nota de voz que sale
     // ruido cuesta lo mismo que una que se contesta, y el tope tiene que contarla.
-    await anotarTranscripcion(respuesta, bytes.byteLength, waId, tenantId);
+    await anotarTranscripcion(respuesta, bytes.byteLength, waId, tenantId, operacion);
 
     const texto = textoDe(respuesta);
     if (!sirveParaContestar(texto, corto)) {

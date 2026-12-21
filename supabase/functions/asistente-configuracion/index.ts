@@ -17,6 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import { secreto } from "../_shared/base.ts";
 import { registrarUso } from "../_shared/uso.ts";
 import { pideReiniciar } from "../_compartido/catalogo.js";
+import { hayTranscripcion, transcribir } from "../_shared/voz.ts";
 import { CLAVE_PROMPT, promptVigente } from "../_compartido/asistente-config.js";
 import { CAMPOS_COBRO, limpiarCobro } from "../_compartido/cobro.js";
 import {
@@ -36,6 +37,13 @@ import {
   CAMPOS_CONFIG,
   LISTAS,
   MOMENTOS,
+  HERRAMIENTA_CRITERIOS,
+  REGLAS_CRITERIOS,
+  contextoCriterios,
+  soloCriterios,
+  tipoDeAudioDictado,
+  MAX_AUDIO_BYTES,
+  RESERVA_TRANSCRIPCION,
 } from "../_compartido/config-asistente.js";
 
 const TEXTO_REINICIO = "¡Listo! Empezamos de nuevo. Cuéntame qué quieres cambiar o mejorar en cómo atiende tu agente.";
@@ -134,6 +142,30 @@ async function leerContexto(cliente: any, tenant: string, config: any, estandare
     textoDueno: "",
     modoAplicar: false,
   };
+}
+
+/** Escribe los criterios del plan con la sesión del dueño. Devuelve si había algo que escribir. */
+async function escribirCriterios(delDueno: any, tenant: string, C: any): Promise<boolean> {
+  if (!(C.borrar.length || C.actualizar.length || C.insertar.length)) return false;
+  if (C.borrar.length) {
+    const d = await delDueno.from("lr_suite_agenda_criterio").delete().eq("tenant_id", tenant).in("id", C.borrar);
+    if (d.error) throw d.error;
+  }
+  for (const a of C.actualizar as { id: number; datos: Record<string, unknown> }[]) {
+    const u = await delDueno.from("lr_suite_agenda_criterio").update(a.datos).eq("tenant_id", tenant).eq("id", a.id);
+    if (u.error) throw u.error;
+  }
+  if (C.insertar.length) {
+    const i = await delDueno.from("lr_suite_agenda_criterio")
+      .insert((C.insertar as Record<string, unknown>[]).map((x) => ({ ...x, tenant_id: tenant, criterio: "", activo: true })));
+    if (i.error) throw i.error;
+  }
+  return true;
+}
+
+async function leerCriterios(cliente: any, tenant: string) {
+  const c: any = await cliente.from("lr_suite_agenda_criterio").select("id, pregunta, respuesta_pulida, orden").eq("tenant_id", tenant).order("orden").order("id");
+  return { criterios: c.error ? [] : (c.data ?? []).filter((x: any) => x.pregunta), criteriosDisponible: !c.error, modoAplicar: false };
 }
 
 function contextoActual(actual: Record<string, unknown>, disponibles: Set<string>, ctx: any) {
@@ -285,23 +317,7 @@ Deno.serve(async (peticion) => {
           }
           hechos.push("los temas");
         }
-        const C = plan.criterios;
-        if (C.borrar.length || C.actualizar.length || C.insertar.length) {
-          if (C.borrar.length) {
-            const d = await delDueno.from("lr_suite_agenda_criterio").delete().eq("tenant_id", tenant).in("id", C.borrar);
-            if (d.error) throw d.error;
-          }
-          for (const a of C.actualizar as { id: number; datos: Record<string, unknown> }[]) {
-            const u = await delDueno.from("lr_suite_agenda_criterio").update(a.datos).eq("tenant_id", tenant).eq("id", a.id);
-            if (u.error) throw u.error;
-          }
-          if (C.insertar.length) {
-            const i = await delDueno.from("lr_suite_agenda_criterio")
-              .insert((C.insertar as Record<string, unknown>[]).map((x) => ({ ...x, tenant_id: tenant, criterio: "", activo: true })));
-            if (i.error) throw i.error;
-          }
-          hechos.push("los criterios");
-        }
+        if (await escribirCriterios(delDueno, tenant, plan.criterios)) hechos.push("los criterios");
       } catch (e) {
         console.error("[asistente-configuracion] aplicar", e);
         // La propuesta vuelve a «lista»: reintentar es seguro porque cada cambio es «poner este valor».
@@ -316,6 +332,106 @@ Deno.serve(async (peticion) => {
       chat.pendiente = null;
       await guardarChat(tenant, user.id, chat, version);
       return responder({ ok: true, aplicado: etiquetas, ...vistaChat(chat) });
+    }
+
+    // ── criterios por voz o texto (bloque de «Afinación de criterio»; sin chat guardado) ──
+    if (accion === "transcribir_criterios" || accion === "proponer_criterios" || accion === "aplicar_criterios") {
+      const op = String(cuerpo.op ?? "");
+      const reservar = async (monto: number) => {
+        const { data: reserva } = await db.rpc("lr_agente_reservar_tokens", { p_tenant: tenant, p_monto: monto });
+        if (reserva?.ok) { reservaId = reserva.reserva_id as string; return null; }
+        const motivo = reserva?.motivo === "sin_tokens"
+          ? "Se acabaron tus tokens de este mes. Puedes mejorar tu plan o esperar a que se renueve."
+          : "Tu plan no está activo.";
+        return responder({ error: motivo, motivo: reserva?.motivo ?? "error" }, 402);
+      };
+
+      if (accion === "transcribir_criterios") {
+        if (!UUID.test(op)) return responder({ error: "Falta el identificador del audio." }, 400);
+        if (!hayTranscripcion()) return responder({ error: "Pasar la voz a texto no está disponible ahora. Escribe tu indicación." }, 503);
+        const b64 = typeof cuerpo.audio === "string" ? cuerpo.audio : "";
+        if (!b64) return responder({ error: "No llegó el audio." }, 400);
+        if (b64.length > Math.ceil(MAX_AUDIO_BYTES * 1.4)) return responder({ error: "El audio pesa más de 4 MB. Graba uno más corto." }, 413);
+        let bytes: Uint8Array;
+        try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return responder({ error: "El audio llegó dañado." }, 400); }
+        if (bytes.byteLength > MAX_AUDIO_BYTES) return responder({ error: "El audio pesa más de 4 MB. Graba uno más corto." }, 413);
+        const mime = tipoDeAudioDictado(bytes);
+        if (!mime) return responder({ error: "Ese audio no sirve. Usa .ogg, .mp3, .m4a o .wav." }, 415);
+        const sinSaldo = await reservar(RESERVA_TRANSCRIPCION);
+        if (sinSaldo) return sinSaldo;
+        // El audio vive solo en memoria: no se guarda en Storage ni en la base.
+        const texto = await transcribir(bytes, mime, tenant, "", true, `voz:${op}`);
+        if (!texto) return responder({ error: "No pude entender el audio. Prueba hablando más cerca o escribe tu indicación." }, 422);
+        return responder({ ok: true, texto: texto.slice(0, MAX_MENSAJE) });
+      }
+
+      if (accion === "proponer_criterios") {
+        const mensaje = typeof cuerpo.mensaje === "string" ? cuerpo.mensaje.trim() : "";
+        if (!mensaje) return responder({ error: "Escribe o dicta lo que quieres cambiar." }, 400);
+        if (mensaje.length > MAX_MENSAJE) return responder({ error: "La indicación es muy larga. Dímela en partes." }, 400);
+        if (!UUID.test(op)) return responder({ error: "Falta el identificador de la indicación." }, 400);
+        const ctx: any = await leerCriterios(delDueno, tenant);
+        const { data: version } = await db.from("lr_agente_prompt_versiones").select("version, prompt, modelo")
+          .eq("clave", CLAVE_PROMPT).eq("activa", true).maybeSingle();
+        const vigente = promptVigente(version);
+        const sinSaldo = await reservar(RESERVA_CONFIG);
+        if (sinSaldo) return sinSaldo;
+
+        const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: mensaje }];
+        const sistema = [
+          { type: "text", text: vigente.prompt + "\n\n" + REGLAS_CRITERIOS, cache_control: { type: "ephemeral" } },
+          { type: "text", text: contextoCriterios(ctx.criterios, ctx.criteriosDisponible) },
+        ];
+        const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+        let texto = "";
+        let cambios: unknown[] = [];
+        let vista: unknown[] = [];
+        for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+          const r = await ia().messages.create({
+            model: vigente.modelo, max_tokens: 1500, system: sistema, messages: mensajes, tools: [HERRAMIENTA_CRITERIOS],
+          } as any) as Anthropic.Message;
+          const u = (r as any).usage ?? {};
+          for (const k of Object.keys(uso) as (keyof typeof uso)[]) uso[k] += u[k] ?? 0;
+          texto = r.content.filter((x): x is Anthropic.TextBlock => x.type === "text").map((x) => x.text.trim()).filter(Boolean).join("\n\n");
+          const usos = r.content.filter((x): x is Anthropic.ToolUseBlock => x.type === "tool_use");
+          if (r.stop_reason !== "tool_use" || !usos.length) break;
+          mensajes.push({ role: "assistant", content: r.content });
+          const resultados: Anthropic.ToolResultBlockParam[] = [];
+          for (const llamada of usos) {
+            const entrada = (llamada.input ?? {}) as { cambios?: unknown };
+            const v: any = soloCriterios(entrada.cambios) ? validarCambios(entrada.cambios as any, null, ctx) : { ok: false, errores: ["Solo puedes proponer cambios de criterios."] };
+            if (v.ok) {
+              cambios = v.cambios;
+              vista = vistaDeCambios(v.cambios, {}, ctx);
+              resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify({ ok: true, nota: "Propuesta lista. Dile al dueño en una frase qué propones." }) });
+            } else {
+              resultados.push({ type: "tool_result", tool_use_id: llamada.id, is_error: true, content: JSON.stringify({ ok: false, errores: v.errores }) });
+            }
+          }
+          mensajes.push({ role: "user", content: resultados });
+        }
+        if (!texto) texto = cambios.length ? "Esto es lo que propongo." : "No logré entender bien. ¿Me lo dices de otra forma?";
+        await registrarUso("config", tenant, {
+          modelo: vigente.modelo, usage: uso as any, usuario: null, esfuerzo: null, llamada: "criterios", operacion: `criterios:${op}`,
+        });
+        return responder({ ok: true, texto, cambios, vista });
+      }
+
+      // aplicar_criterios: no hay propuesta guardada; lo que llega se vuelve a validar contra los criterios de AHORA.
+      if (!soloCriterios(cuerpo.cambios)) return responder({ error: "Solo se pueden aplicar cambios de criterios." }, 400);
+      const ctx: any = await leerCriterios(delDueno, tenant);
+      ctx.modoAplicar = true;
+      const r: any = validarCambios(cuerpo.cambios as any, null, ctx);
+      if (!r.ok) return responder({ error: r.errores.join(" ") }, 422);
+      const plan: any = planDeAplicacion(r.cambios, ctx);
+      if (plan.errores.length) return responder({ error: plan.errores.join(" ") }, 422);
+      try {
+        await escribirCriterios(delDueno, tenant, plan.criterios);
+      } catch (e) {
+        console.error("[asistente-configuracion] aplicar_criterios", e);
+        return responder({ error: "No se pudo guardar todo. Pulsa «Aplicar cambios» otra vez para terminar." }, 502);
+      }
+      return responder({ ok: true });
     }
 
     // ── turno ──────────────────────────────────────────────────
