@@ -1670,11 +1670,19 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .res-vacio[hidden] { display: none; }
 .res-vacio svg { color: #94a3b8; }
 
+/* El menú es el mismo en todos los módulos: fijo a la altura de la ventana y, si no cabe, se desplaza por
+   dentro SIN barra visible. Antes, en el Agente (cuya pantalla mide lo que se ve) aparecía una barra que le
+   quitaba ancho y movía las tarjetas unos píxeles respecto a los demás módulos. */
+@media (min-width: 861px) {
+  .lateral { position: sticky; top: var(--franja, 0px); align-self: start; height: calc(100dvh - var(--franja, 0px)); overflow-y: auto; scrollbar-width: none; }
+  .lateral::-webkit-scrollbar { display: none; }
+}
 /* Con los subtítulos a dos líneas las tarjetas crecen: se aprieta un poco el aire para que la cuenta de abajo siga a la vista. */
 @media (min-width: 861px) {
-  .lateral { gap: 14px; }
-  .lateral nav { gap: 6px; }
-  .lateral .modulo { min-height: 60px; padding: 8px 10px; }
+  .lateral { gap: 12px; }
+  .lateral nav { gap: 5px; }
+  .lateral .modulo { min-height: 56px; padding: 7px 10px; }
+  .lateral-pie { padding-top: 12px; }
 }
 /* ── Tu cuenta, abajo del menú: inicial, nombre y correo en una tarjeta ── */
 .lateral-pie .cuenta-tarjeta { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 0; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); word-break: normal; }
