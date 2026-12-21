@@ -611,6 +611,14 @@ details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-13
 .tema-audio-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .tema-audio-subir { display: inline-flex; align-items: center; cursor: pointer; margin: 0; }
 .tema-audio-subir input { display: none; }
+/* Los dos botones iguales: `.config label` los hacía en negrita y de bloque, y «Subir» salía más bajo que «Grabar». */
+.config .tema-audio-subir, .tema-audio-subir { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; margin: 0; }
+.tema-audio-grabar { display: inline-flex; align-items: center; gap: 8px; }
+.tema-audio-acciones .icono, .tema-audio-acciones svg { flex: 0 0 auto; }
+.tema-audio { display: flex; flex-direction: column; gap: 4px; }
+.tema-audio > small { line-height: 1.5; margin: 0; }
+.tema-audio-estado:empty { display: none; }
+.tema-audio-acciones { margin-top: 6px; }
 .tema-audio-subir[hidden] { display: none; }
 #botonAnadirTema { margin-top: 12px; }
 .atencion-texto { color: #9a3412; margin: 4px 0 8px; }
