@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=100">
+<link rel="stylesheet" href="estilos.css?v=101">
 </head>
 <body>
 
@@ -1274,36 +1274,48 @@
         <section class="config-bloque">
           <div class="res-cab">
             <div>
-              <h2>Resultados de Venta</h2>
+              <h2><svg class="ico-titulo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>Resultados de Venta</h2>
               <p class="suave">Qué productos preguntan tus clientes y cuánto vendes. Una venta cuenta cuando tú la confirmas.</p>
             </div>
             <div class="res-filtros" role="group" aria-label="Periodo">
-              <button type="button" class="boton pequeno res-filtro activo" data-periodo="hoy" aria-pressed="true">Hoy</button>
-              <button type="button" class="boton pequeno res-filtro" data-periodo="7d" aria-pressed="false">Últimos 7 días</button>
-              <button type="button" class="boton pequeno res-filtro" data-periodo="mes" aria-pressed="false">Este mes</button>
+              <button type="button" class="boton pequeno res-filtro activo" data-periodo="hoy" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Hoy</button>
+              <button type="button" class="boton pequeno res-filtro" data-periodo="7d" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M12 6v6l4 2"/></svg>Últimos 7 días</button>
+              <button type="button" class="boton pequeno res-filtro" data-periodo="mes" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Este mes</button>
             </div>
           </div>
           <p class="pequeno suave" id="resAviso" role="status"></p>
           <div class="res-tarjetas">
             <div class="res-tarjeta" title="Productos distintos por los que preguntaron">
-              <span class="res-etiqueta">Productos consultados</span>
-              <strong class="res-cifra" id="resConsultados">—</strong>
-              <span class="res-nota">Productos distintos por los que preguntaron</span>
+              <span class="res-icono tono-azul"><svg class="ico-tarjeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg></span>
+              <span class="res-texto">
+                <span class="res-etiqueta">Productos consultados</span>
+                <strong class="res-cifra" id="resConsultados">—</strong>
+                <span class="res-nota">Productos distintos por los que preguntaron</span>
+              </span>
             </div>
             <div class="res-tarjeta" title="Dijeron con claridad que lo quieren">
-              <span class="res-etiqueta">Clientes listos para comprar</span>
-              <strong class="res-cifra" id="resListos">—</strong>
-              <span class="res-nota">Dijeron con claridad que lo quieren</span>
+              <span class="res-icono tono-ambar"><svg class="ico-tarjeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></span>
+              <span class="res-texto">
+                <span class="res-etiqueta">Clientes listos para comprar</span>
+                <strong class="res-cifra" id="resListos">—</strong>
+                <span class="res-nota">Dijeron con claridad que lo quieren</span>
+              </span>
             </div>
             <div class="res-tarjeta" title="Ventas que tú confirmaste">
-              <span class="res-etiqueta">Pedidos confirmados</span>
-              <strong class="res-cifra" id="resConfirmados">—</strong>
-              <span class="res-nota">Ventas que tú confirmaste</span>
+              <span class="res-icono tono-verde"><svg class="ico-tarjeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span>
+              <span class="res-texto">
+                <span class="res-etiqueta">Pedidos confirmados</span>
+                <strong class="res-cifra" id="resConfirmados">—</strong>
+                <span class="res-nota">Ventas que tú confirmaste</span>
+              </span>
             </div>
             <div class="res-tarjeta" title="Suma de los pedidos confirmados">
-              <span class="res-etiqueta">Ventas estimadas</span>
-              <strong class="res-cifra" id="resVentas">—</strong>
-              <span class="res-nota">Suma de los pedidos confirmados</span>
+              <span class="res-icono tono-esmeralda"><svg class="ico-tarjeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h20v12H2z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M6 12h.01"/><path d="M18 12h.01"/></svg></span>
+              <span class="res-texto">
+                <span class="res-etiqueta">Ventas estimadas</span>
+                <strong class="res-cifra" id="resVentas">—</strong>
+                <span class="res-nota">Suma de los pedidos confirmados</span>
+              </span>
             </div>
           </div>
         </section>
@@ -1311,12 +1323,12 @@
         <section class="config-bloque">
           <div class="res-cab">
             <div>
-              <h2>Pedidos por atender <span class="res-n" id="resPendientesN"></span></h2>
+              <h2><svg class="ico-titulo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/></svg>Pedidos por atender <span class="res-n" id="resPendientesN"></span></h2>
               <p class="suave pequeno">El agente anota aquí lo que el cliente quiere comprar. Revisa el pedido, comprueba el pago y confírmalo: el agente nunca confirma una venta.</p>
             </div>
-            <button class="boton primario" type="button" id="resMarcarVenta">Marcar venta</button>
+            <button class="boton primario" type="button" id="resMarcarVenta"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Marcar venta</button>
           </div>
-          <p class="suave" id="resPendientesVacio" hidden>No hay pedidos esperando.</p>
+          <p class="suave res-vacio" id="resPendientesVacio" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>No hay pedidos esperando.</p>
           <div class="res-lista" id="resPendientes"></div>
         </section>
 
@@ -1371,14 +1383,14 @@
         </section>
 
         <section class="config-bloque">
-          <h2>Lo más consultado</h2>
-          <p class="suave" id="resRankingVacio" hidden>Todavía no hay consultas en este periodo.</p>
+          <h2><svg class="ico-titulo ico-llama" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.4 1-3 0 1.4 1 2.5 2.5 2.5z"/></svg>Lo más consultado</h2>
+          <p class="suave res-vacio" id="resRankingVacio" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>Todavía no hay consultas en este periodo.</p>
           <ol class="res-ranking" id="resRanking"></ol>
         </section>
 
         <section class="config-bloque">
-          <h2>Ventas confirmadas</h2>
-          <p class="suave" id="resVentasVacio" hidden>Todavía no has confirmado ventas.</p>
+          <h2><svg class="ico-titulo ico-verde" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Ventas confirmadas</h2>
+          <p class="suave res-vacio" id="resVentasVacio" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>Todavía no has confirmado ventas.</p>
           <div class="res-lista" id="resVentasLista"></div>
         </section>
       </div>
@@ -1700,6 +1712,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=100"></script>
+<script src="app.js?v=101"></script>
 </body>
 </html>
