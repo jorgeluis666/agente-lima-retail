@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=98">
+<link rel="stylesheet" href="estilos.css?v=99">
 </head>
 <body>
 
@@ -1528,7 +1528,7 @@
         <!-- Solo Super Admin (la función lo vuelve a comprobar). Cambia cómo habla el Asistente de Configuración de
              todos los negocios; lo que puede tocar lo fija el código. -->
         <section class="admin-prompt" id="adminPrompt">
-          <h3 class="admin-sub">Asistente de Configuración (Prompt Maestro)</h3>
+          <h3 class="admin-sub admin-prompt-titulo">Asistente de Configuración (Prompt Maestro) <span class="chip-ia">IA <svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg></span></h3>
           <p class="suave pequeno">Es el texto que guía al asistente que entrevista a los dueños y les configura el agente. Cada
             «Guardar» crea una versión nueva y la deja activa, sin desplegar nada; puedes volver a una anterior. Solo cambia
             <b>cómo habla y pregunta</b>: lo que puede modificar y las validaciones están en el código.</p>
@@ -1548,8 +1548,13 @@
           <div class="acciones-linea">
             <button type="button" class="boton primario" id="promptGuardar">Guardar como versión nueva</button>
             <button type="button" class="boton" id="promptFabrica">Cargar el texto de fábrica</button>
+            <button type="button" class="boton ia" id="promptSugerir"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg> Sugerir mejora</button>
             <span class="suave pequeno" id="promptCuenta"></span>
           </div>
+          <label class="admin-prompt-campo" id="promptIndicacionCampo">Indicación para la IA (opcional)
+            <input type="text" id="promptIndicacion" maxlength="500" placeholder="Ej.: hazlo más corto, o que pregunte menos">
+          </label>
+          <div id="promptSugerencia" class="ac-propuesta prompt-sugerencia" hidden></div>
           <h4 class="admin-sub">Versiones</h4>
           <div id="promptVersiones" class="admin-lista"></div>
         </section>
@@ -1694,6 +1699,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=98"></script>
+<script src="app.js?v=99"></script>
 </body>
 </html>

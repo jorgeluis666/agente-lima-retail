@@ -5352,6 +5352,61 @@
     }
   });
 
+  // ── «Sugerir mejora» del Prompt Maestro ───────────────────────────────
+  // La IA solo propone. «Usar esta propuesta» la pasa al editor sin guardar; guardar sigue siendo el botón de
+  // siempre, con su nota y su versión. El texto propuesto se pinta con textContent como todo lo demás.
+  function pintarSugerenciaPrompt(r) {
+    const caja = $("promptSugerencia");
+    caja.hidden = false;
+    caja.replaceChildren();
+    caja.append(nodo("h4", "ac-titulo", "Propuesta de mejora de la IA"));
+    caja.append(nodo("p", "ac-prop-sub", "Esto es lo que cambiaría. No se guarda nada hasta que la uses y pulses «Guardar como versión nueva»."));
+    const lista = document.createElement("ul");
+    lista.className = "prompt-cambios";
+    for (const c of r.cambios || []) lista.append(nodo("li", null, c));
+    caja.append(lista);
+    for (const a of r.avisos || []) caja.append(nodo("div", "ac-aviso", a));
+    const texto = document.createElement("textarea");
+    texto.className = "prompt-propuesto";
+    texto.readOnly = true;
+    texto.rows = 10;
+    texto.value = r.prompt;
+    caja.append(texto);
+    const usar = nodo("button", "boton primario", "Usar esta propuesta");
+    const descartar = nodo("button", "boton sin-marco", "Descartar");
+    usar.type = descartar.type = "button";
+    usar.addEventListener("click", () => {
+      $("promptTexto").value = r.prompt;
+      if (!$("promptNota").value.trim()) $("promptNota").value = "Mejora sugerida por IA";
+      cuentaPrompt();
+      caja.hidden = true;
+      estadoPrompt("Puse la propuesta en el editor. Aún no se guardó: revísala y pulsa «Guardar como versión nueva».");
+      $("promptTexto").focus();
+    });
+    descartar.addEventListener("click", () => { caja.hidden = true; });
+    const acciones = nodo("div", "ac-acciones");
+    acciones.append(usar, descartar);
+    caja.append(acciones);
+  }
+  $("promptSugerir").addEventListener("click", async () => {
+    const boton = $("promptSugerir");
+    boton.disabled = true;
+    $("promptSugerencia").hidden = true;
+    estadoPrompt("Pensando una mejora… puede tardar unos segundos.");
+    try {
+      const r = await llamarAdmin("prompt_sugerir", null, {
+        clave: promptDatos.clave, prompt: $("promptTexto").value, modelo: $("promptModelo").value,
+        indicacion: $("promptIndicacion").value.trim(),
+      });
+      estadoPrompt("");
+      pintarSugerenciaPrompt(r);
+    } catch (e) {
+      estadoPrompt("No se pudo sugerir: " + mensajeDeError(e), true);
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   async function cargarCupones() {
     const aviso = $("cuponAdmAviso");
     try {
@@ -5451,9 +5506,12 @@
     }
   });
 
-  function tarjetaKpi(nombre, cifra, pie) {
+  function tarjetaKpi(nombre, cifra, pie, icono) {
     const t = nodo("div", "admin-kpi");
-    t.appendChild(nodo("div", "admin-kpi-nombre", nombre));
+    const nom = nodo("div", "admin-kpi-nombre");
+    if (icono) nom.append(nodo("span", "admin-kpi-icono", icono), " ");
+    nom.append(nombre);
+    t.appendChild(nom);
     t.appendChild(nodo("div", "admin-kpi-cifra", cifra));
     t.appendChild(nodo("div", "admin-kpi-pie", pie));
     return t;
@@ -5471,14 +5529,14 @@
           ? " · " + solesAdmin(k.costo_pen)
           : " · sin tipo de cambio para soles");
       cajaKpis.appendChild(tarjetaKpi("Ingreso mensual activo", solesAdmin(k.ingreso_mensual_pen),
-        "Sin contar a Lima Retail"));
+        "Sin contar a Lima Retail", "💰"));
       cajaKpis.appendChild(tarjetaKpi("Clientes",
         k.activos + " activos · " + k.en_prueba + " en prueba",
-        k.por_vencer + " vencen en 3 días o menos"));
+        k.por_vencer + " vencen en 3 días o menos", "👥"));
       cajaKpis.appendChild(tarjetaKpi("Consumo del ciclo", miles(k.tokens_usados) + " tokens",
-        "Costo de la API: " + costo));
+        "Costo de la API: " + costo, "⚡"));
       cajaKpis.appendChild(tarjetaKpi("Alertas", String(k.con_error + k.saldo_bajo),
-        k.con_error + " con error esta semana · " + k.saldo_bajo + " con menos del 10 % de tokens"));
+        k.con_error + " con error esta semana · " + k.saldo_bajo + " con menos del 10 % de tokens", "⚠️"));
     }
 
     const cajaFiltros = $("adminFiltros");
