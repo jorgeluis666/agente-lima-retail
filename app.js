@@ -755,7 +755,7 @@
     agente:   {vista: "vistaAgente",   titulo: "Bandeja de entrada"},
     agenda:   {vista: "vistaAgenda",   titulo: "Agenda",            cargar: () => cargarAgenda()},
     productos:  {vista: "vistaProductos",  titulo: "Mis Productos", cargar: () => cargarProductos()},
-    resultados: {vista: "vistaResultados", titulo: "Resultados de Venta", cargar: () => cargarVentas()},
+    resultados: {vista: "vistaResultados", titulo: "Ventas", cargar: () => cargarVentas()},
     anuncios:   {vista: "vistaAnuncios",   titulo: "Anuncios", cargar: () => cargarAnuncios()},
     mejora:   {vista: "vistaMejora",   titulo: "Mejora tu Agente",  cargar: () => cargarConfig()},
     usuarios: {vista: "vistaUsuarios", titulo: "Usuarios y Claves", cargar: () => cargarUsuarios()},
@@ -3511,7 +3511,7 @@
   function textoDelCambio(modo, previo) {
     const queSeOculta = modo === "ecommerce"
       ? "Se oculta la Agenda y el agente deja de ofrecer horarios."
-      : "Se ocultan Mis Productos, Resultados de Venta y Anuncios y el agente deja de hablar de productos.";
+      : "Se ocultan Mis Productos, Ventas y Anuncios y el agente deja de hablar de productos.";
     const pendientes = [];
     if (previo.citas_futuras > 0) {
       pendientes.push(previo.citas_futuras + (previo.citas_futuras === 1 ? " cita agendada" : " citas agendadas"));
