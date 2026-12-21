@@ -2575,6 +2575,8 @@
       fila.appendChild(nodo("div", "ac-cambio-nombre", c.etiqueta));
       fila.appendChild(nodo("div", "ac-antes suave pequeno", "Antes: " + c.antes));
       fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
+      // Un dato de pago equivocado desvía dinero: se marca para que se lea con calma antes de aplicar.
+      if (c.sensible) fila.appendChild(nodo("div", "ac-aviso", "Revisa bien este dato antes de aplicar."));
       caja.appendChild(fila);
     }
     const acciones = nodo("div", "acciones-linea");
