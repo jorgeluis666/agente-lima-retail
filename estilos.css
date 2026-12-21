@@ -578,7 +578,7 @@ a { color: var(--azul); }
 .regla-fila input[type="text"] { flex: 1; min-width: 0; margin-top: 0; }
 .reglas-anadir { margin-top: 8px; }
 .momento.tema .regla-grupo { margin-top: 12px; }
-.momento.tema .tema-audio { margin-top: 12px; }
+.momento.tema .tema-audio, .momento-cuerpo > .tema-audio { margin-top: 12px; }
 .momento.tema .tema-audio audio { display: block; width: 100%; max-width: 420px; margin: 6px 0; }
 /* Tarjetas plegables: «Productos y venta», «Cobro y pago» y cada tema. Cerradas, solo cabecera con etiquetas. */
 .momento-cabeza { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; cursor: pointer; list-style: none; padding-right: 26px; position: relative; }

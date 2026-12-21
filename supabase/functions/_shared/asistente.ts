@@ -125,6 +125,8 @@ export type Contexto = {
   reglasModulos?: ReglasPorModulo;
   // Temas propios del negocio y los que activó este mensaje (ver temasActivados en _compartido/modulos.js).
   temas?: Tema[];
+  // Notas de voz de los momentos fijos (SQL 410): las usa _shared/audio.ts.
+  audiosMomentos?: Record<string, { ruta: string; nombre: string | null }>;
   temasActivos?: Tema[];
   // Notas de voz de este mensaje: las que salieron y las que no se pudieron enviar (por nombre de tema).
   audiosTurno?: { enviados: string[]; fallidos: string[] };

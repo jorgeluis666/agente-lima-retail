@@ -23,7 +23,23 @@ export function tipoDeAudio(bytes) {
 /** La ruta del audio es de este negocio y no sale de su carpeta. */
 export function rutaDeAudioValida(ruta, tenantId) {
   const r = String(ruta ?? '');
-  return !!tenantId && r.startsWith(String(tenantId) + '/temas/') && !r.includes('..') && r.length <= 200;
+  const carpeta = (c) => r.startsWith(String(tenantId) + '/' + c + '/');
+  return !!tenantId && (carpeta('temas') || carpeta('momentos')) && !r.includes('..') && r.length <= 200;
+}
+
+/** Los momentos fijos del agente que pueden llevar nota de voz, con el nombre que se le dice al modelo. */
+export const MOMENTOS_CON_AUDIO = { catalogo: 'Productos y venta', cobro: 'Cobro y pago' };
+
+/**
+ * ¿Toca mandar el audio de este momento? Una sola vez por conversación: queda apuntado en `enviados` como
+ * «momento:cobro». Devuelve { clave, nombre, ruta } o null.
+ */
+export function audioDeMomentoPendiente(momento, audios, enviados) {
+  const a = audios && typeof audios === 'object' ? audios[momento] : null;
+  if (!a || !a.ruta || !MOMENTOS_CON_AUDIO[momento]) return null;
+  const clave = 'momento:' + momento;
+  if (Array.isArray(enviados) && enviados.includes(clave)) return null;
+  return { clave, nombre: MOMENTOS_CON_AUDIO[momento], ruta: a.ruta };
 }
 
 /** Temas con nota de voz que aún no se mandaron en esta conversación. */

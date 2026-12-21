@@ -1603,6 +1603,7 @@
     }
 
     await guardarCriterios();
+    if (reglasNuevas && audiosMomentosDisponible) await guardarAudiosMomentos();
     if (reglasNuevas) await guardarReglasModulos(reglasNuevas);
     if (temasNuevos) await guardarTemas(temasNuevos);
   }
@@ -1632,9 +1633,13 @@
   // «Siempre» y «nunca» por momento del agente (SQL 320). Solo los momentos que el agente carga hoy:
   // venta y cobro. Sin la tabla (SQL sin correr) el paso se esconde y no se guarda nada.
   const MOMENTOS = [
-    {clave: "catalogo", pref: "momCatalogo", nombre: "Productos y venta"},
-    {clave: "cobro", pref: "momCobro", nombre: "Cobro y pago"},
+    {clave: "catalogo", pref: "momCatalogo", nombre: "Productos y venta",
+      audio: "Tu agente manda este audio después de la primera respuesta en que muestra productos, una sola vez por conversación."},
+    {clave: "cobro", pref: "momCobro", nombre: "Cobro y pago",
+      audio: "Cuando el cliente pregunta cómo pagar o por los medios de pago, tu agente le manda este audio antes de contestar, una sola vez por conversación."},
   ];
+  // Notas de voz de estos dos momentos (SQL 410). Sin la tabla, el bloque de audio no aparece.
+  let audiosMomentosDisponible = false;
   const TOPE_REGLAS = 10;
 
   // Etiquetas pequeñas en la cabecera de cada tarjeta plegada: se ve de un vistazo qué tiene cada una.
@@ -1718,18 +1723,26 @@
   let audiosPorBorrar = [];
   const extensionDe = (nombre) => (String(nombre).split(".").pop() || "").toLowerCase();
 
-  async function ponerReproductor(caja) {
-    const zona = caja.querySelector(".tema-audio-estado");
+  // El audio cambió: se actualizan las etiquetas de la cabecera de su tarjeta (tema o momento fijo).
+  function avisarAudio(caja) {
+    if (!document.contains(caja)) return;
+    if (caja.dataset.momento) ponerCuentaMomentos(); else ponerCuentaTemas();
+  }
+
+  // `dentro`: el bloque de audio, cuando todavía no se ha puesto dentro de la tarjeta (al armarla).
+  async function ponerReproductor(caja, dentro) {
+    const raiz = dentro || caja;
+    const zona = raiz.querySelector(".tema-audio-estado");
     const ruta = caja.dataset.audioRuta || "";
     zona.textContent = "";
-    caja.querySelector(".tema-audio-quitar").hidden = !ruta;
+    raiz.querySelector(".tema-audio-quitar").hidden = !ruta;
     if (!ruta) {
       zona.appendChild(nodo("span", "suave pequeno", "Sin audio: tu agente solo contestará con texto."));
-      if (document.contains(caja)) ponerCuentaTemas();
+      avisarAudio(caja);
       return;
     }
     zona.appendChild(nodo("span", "suave pequeno", "Audio activo: " + (caja.dataset.audioNombre || "Nota de voz") + " "));
-    if (document.contains(caja)) ponerCuentaTemas();
+    avisarAudio(caja);
     const {data} = await db.storage.from(BUCKET_AUDIOS).createSignedUrl(ruta, 3600);
     if (data?.signedUrl && caja.dataset.audioRuta === ruta) {
       const a = nodo("audio");
@@ -1752,7 +1765,7 @@
   async function subirAudio(caja, nota, cuerpo, mime, extension, nombre) {
     if (cuerpo.size > TOPE_AUDIO) { nota.textContent = "El audio pesa más de 4 MB. Graba uno más corto."; return; }
     nota.textContent = "Subiendo…";
-    const ruta = cuenta.tenant_id + "/temas/" + crypto.randomUUID() + "." + extension;
+    const ruta = cuenta.tenant_id + "/" + (caja.dataset.carpeta || "temas") + "/" + crypto.randomUUID() + "." + extension;
     const r = await db.storage.from(BUCKET_AUDIOS).upload(ruta, cuerpo, {contentType: mime, upsert: false});
     if (r.error) { nota.textContent = "No se pudo subir: " + mensajeDeError(r.error); return; }
     soltarAudioSinGuardar(caja);
@@ -1762,14 +1775,15 @@
     ponerReproductor(caja);
   }
 
-  function filaAudio(caja, t) {
+  // `texto`: la frase de cuándo se envía (cambia entre un tema y un momento fijo).
+  function filaAudio(caja, t, texto) {
     caja.dataset.audioRuta = t?.audio_ruta || "";
     caja.dataset.audioNombre = t?.audio_nombre || "";
     caja.dataset.audioOriginal = t?.audio_ruta || "";
     const bloque = nodo("div", "campo-ancho tema-audio");
     bloque.appendChild(nodo("span", "regla-rotulo", "Respuesta en audio (opcional)"));
-    bloque.appendChild(nodo("small", "suave", "Cuando el cliente use una de las palabras de este tema, tu agente le manda este audio, una sola vez por conversación. " +
-      "Sin audio, solo contesta con texto. Grábalo aquí con el micrófono o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
+    bloque.appendChild(nodo("small", "suave", (texto || "Cuando el cliente use una de las palabras de este tema, tu agente le manda este audio, una sola vez por conversación.") +
+      " Sin audio, solo contesta con texto. Grábalo aquí con el micrófono o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
     const estado = nodo("div", "tema-audio-estado");
     const elegir = nodo("input");
     elegir.type = "file";
@@ -1862,7 +1876,7 @@
     const acciones = nodo("div", "tema-audio-acciones");
     acciones.append(grabar, subir, detener, descartar, reloj, quitar);
     bloque.append(estado, acciones, nota);
-    ponerReproductor(caja);
+    ponerReproductor(caja, bloque);
     return bloque;
   }
 
@@ -2052,6 +2066,18 @@
           reglasFilas.filter((f) => f.modulo === m.clave && f.tipo === tipo).map((f) => f.texto));
       }
     }
+    const ra = await db.from("lr_agente_momentos_audios").select("momento, audio_ruta, audio_nombre");
+    audiosMomentosDisponible = !ra.error;
+    for (const m of MOMENTOS) {
+      const tarjeta = $(m.pref + "Chips").closest("details");
+      tarjeta.querySelector(".tema-audio")?.remove();
+      tarjeta.dataset.momento = m.clave;
+      tarjeta.dataset.carpeta = "momentos";
+      tarjeta.dataset.audioRuta = "";
+      if (!audiosMomentosDisponible) continue;
+      const fila = (ra.data || []).find((f) => f.momento === m.clave);
+      tarjeta.querySelector(".momento-cuerpo").insertBefore(filaAudio(tarjeta, fila, m.audio), $(m.pref + "Cuenta"));
+    }
     const activos = modulosDisponible2() && Array.isArray(configFila.modulos_activos) ? configFila.modulos_activos : null;
     $("momCobroActivoCaja").hidden = !(activos && reglasDisponible);
     $("cfgModuloCobro").checked = !activos || activos.includes("cobro");
@@ -2071,6 +2097,8 @@
       c.classList.toggle("malo", usadas > TOPE_REGLAS);
       const chips = [[usadas ? cuantas(usadas, "regla", "reglas") : "Sin reglas", usadas ? "" : "gris"]];
       if (m.clave === "cobro" && !$("momCobroActivoCaja").hidden && !$("cfgModuloCobro").checked) chips.push(["Apagado", "malo"]);
+      const tarjeta = $(m.pref + "Chips").closest("details");
+      if (tarjeta.querySelector(".tema-audio")) chips.push(tarjeta.dataset.audioRuta ? ["Con audio", "verde"] : ["Sin audio", "gris"]);
       ponerChips($(m.pref + "Chips"), chips);
     }
   }
@@ -2104,6 +2132,24 @@
       }
     }
     return salida;
+  }
+
+  // El audio de cada momento: se guarda o se borra la fila y después se borran los archivos que ya no sirven.
+  // Va antes de guardar las reglas, porque guardar las reglas vuelve a cargar y a pintar estas tarjetas.
+  async function guardarAudiosMomentos() {
+    for (const m of MOMENTOS) {
+      const tarjeta = $(m.pref + "Chips").closest("details");
+      const ruta = tarjeta.dataset.audioRuta || "";
+      const r = ruta
+        ? await db.from("lr_agente_momentos_audios").upsert(
+          {tenant_id: cuenta.tenant_id, momento: m.clave, audio_ruta: ruta, audio_nombre: tarjeta.dataset.audioNombre || null},
+          {onConflict: "tenant_id,momento"})
+        : await db.from("lr_agente_momentos_audios").delete().eq("tenant_id", cuenta.tenant_id).eq("momento", m.clave);
+      if (r.error) throw r.error;
+    }
+    const sobran = audiosPorBorrar.filter((ruta) => ruta.includes("/momentos/"));
+    audiosPorBorrar = audiosPorBorrar.filter((ruta) => !ruta.includes("/momentos/"));
+    if (sobran.length) await db.storage.from(BUCKET_AUDIOS).remove(sobran);
   }
 
   // Solo toca lo que cambió: borra las reglas que ya no están e inserta las nuevas. Las de otros momentos
