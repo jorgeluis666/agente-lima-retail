@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=121">
+<link rel="stylesheet" href="estilos.css?v=122">
 </head>
 <body>
 
@@ -153,16 +153,6 @@
         <a class="lateral-sitio" href="https://www.limaretail.com" target="_blank"
            rel="noopener noreferrer">www.limaretail.com</a>
       </div>
-      <!-- El mismo botón que el menú de LR Suite: minimiza el panel a una franja de iconos. -->
-      <button class="lateral-toggle" id="lateralToggle" type="button" aria-controls="lateralNav"
-              aria-expanded="true" aria-label="Minimizar panel" title="Minimizar panel">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-          <path d="M9 4v16"></path>
-          <path class="lateral-toggle-flecha" d="m16 9-3 3 3 3"></path>
-        </svg>
-      </button>
     </div>
 
     <nav id="lateralNav">
@@ -305,6 +295,17 @@
 
   <main class="principal">
     <header class="superior">
+      <!-- El mismo botón que el menú de LR Suite, pero en la barra de arriba del panel derecho, a la izquierda del título:
+           minimiza el menú a una franja de iconos. -->
+      <button class="lateral-toggle" id="lateralToggle" type="button" aria-controls="lateralNav"
+              aria-expanded="true" aria-label="Minimizar panel" title="Minimizar panel">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <path d="M9 4v16"></path>
+          <path class="lateral-toggle-flecha" d="m16 9-3 3 3 3"></path>
+        </svg>
+      </button>
       <div class="superior-titulo">
         <h1 id="tituloBandeja">Bandeja de entrada</h1>
         <p class="suave pequeno superior-resumen" id="resumenFila">
@@ -1757,6 +1758,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=121"></script>
+<script src="app.js?v=122"></script>
 </body>
 </html>

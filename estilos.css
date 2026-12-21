@@ -1402,7 +1402,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 
 /* ── El panel lateral, minimizable (como el de LR Suite) ──────────────────────────
    Solo con ancho de escritorio: debajo de 860 px el panel ya es una barra de arriba. */
-.lateral-toggle { margin-left: auto; flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+.lateral-toggle { margin: 0; flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
   border: 1px solid var(--borde); border-radius: 9px; background: #fff; color: #52647d; cursor: pointer;
   transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .lateral-toggle:hover { border-color: #bfdbfe; background: #f8fbff; color: var(--azul); }
@@ -1875,3 +1875,7 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .criterio-voz .ac-sugerencias { margin-top: 14px; }
 /* Las reglas de los campos de la configuración pisaban el relleno de esta caja: sin él el texto pasaba por debajo de los íconos. */
 #vistaMejora .criterio-voz .ac-form .ac-caja textarea { padding: 10px 124px 10px 18px; margin: 0; border: 0; min-height: 0; max-height: 7em; }
+
+/* El nombre del panel va siempre en una sola línea, y el botón de minimizar vive en la barra de arriba del panel derecho. */
+.lateral-nombre { white-space: nowrap; }
+.superior > .lateral-toggle { align-self: center; }
