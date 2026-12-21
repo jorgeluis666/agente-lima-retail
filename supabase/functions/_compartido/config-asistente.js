@@ -97,6 +97,9 @@ export function validarCambio(campo, valor) {
  * Valida la lista de cambios de una propuesta. `disponibles`: los campos que esta cuenta puede guardar (las columnas
  * que existen en su fila de configuración); un campo que falta se rechaza con un mensaje claro.
  * → {ok:true, cambios:[{campo, valor}]} o {ok:false, errores:[texto]}
+ * @param {unknown} lista
+ * @param {Set<string> | null} [disponibles]
+ * @returns {any}
  */
 export function validarCambios(lista, disponibles = null) {
   if (!Array.isArray(lista) || !lista.length) return { ok: false, errores: ['La propuesta no trae ningún cambio.'] };
@@ -152,8 +155,14 @@ export function vistaDeCambios(cambios, actual) {
   }));
 }
 
-/** Lo que hay guardado hoy, por campo, a partir de las filas de configuración y de estándares. */
+/**
+ * Lo que hay guardado hoy, por campo, a partir de las filas de configuración y de estándares.
+ * @param {Record<string, unknown> | null} config
+ * @param {Record<string, unknown> | null} estandares
+ * @returns {Record<string, unknown>}
+ */
 export function leerActual(config, estandares) {
+  /** @type {Record<string, unknown>} */
   const salida = {};
   for (const [campo, d] of Object.entries(CAMPOS_CONFIG)) {
     const fila = d.tabla === 'config' ? config : estandares;
@@ -162,7 +171,12 @@ export function leerActual(config, estandares) {
   return salida;
 }
 
-/** Los campos que esta cuenta puede guardar: los que existen como columna en lo que ya se leyó. */
+/**
+ * Los campos que esta cuenta puede guardar: los que existen como columna en lo que ya se leyó.
+ * @param {Record<string, unknown> | null} config
+ * @param {Record<string, unknown> | null} estandares
+ * @returns {Set<string>}
+ */
 export function camposDisponibles(config, estandares) {
   const hay = (fila, campo) => !fila || Object.prototype.hasOwnProperty.call(fila, campo);
   return new Set(Object.entries(CAMPOS_CONFIG)
