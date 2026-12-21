@@ -1026,6 +1026,7 @@
 
   async function cargarConfig() {
     notaConfig("Cargando…");
+    formSinGuardar = false;
     try {
       const [cfg, est, cri] = await Promise.all([
         db.from("lr_suite_agenda_config").select("*").maybeSingle(),
@@ -2525,7 +2526,149 @@
   // lo que se guarda: sigue siendo un formulario y un «Guardar», porque un campo escondido sigue
   // en el formulario y se envía igual. WhatsApp es el único que no es un campo —está fuera del
   // formulario y no se guarda—, y por eso mientras se mira se esconde también el «Guardar».
+  // ── Asistente de Configuración (chat) ───────────────────────────────────────────────────────────
+  // Conversa, propone y, solo con «Aplicar», cambia la configuración. Todo lo que muestra viene del servidor y se
+  // pinta con textContent. «Reiniciar chat» borra solo el chat y la propuesta pendiente, nunca la configuración.
+  let acChat = {turnos: [], pendiente: null};
+  let acOcupado = false;
+  let acCargado = false;
+  let acOp = null;
+  let formSinGuardar = false;
+  $("formConfig").addEventListener("input", () => { formSinGuardar = true; });
+
+  async function llamarConfigIA(cuerpo) {
+    const {data: {session}} = await db.auth.getSession();
+    const r = await fetch(cfg.url + "/functions/v1/asistente-configuracion", {
+      method: "POST",
+      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+      body: JSON.stringify(cuerpo),
+    });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(datos.error || "No se pudo completar.");
+    return datos;
+  }
+
+  function notaAsistenteConfig(texto, malo) {
+    const n = $("acNota");
+    n.className = "pequeno" + (malo ? " aviso malo" : "");
+    n.textContent = texto;
+  }
+
+  function pintarAsistenteConfig() {
+    const hilo = $("acHilo");
+    hilo.replaceChildren();
+    if (!acChat.turnos.length) {
+      hilo.appendChild(nodo("div", "ac-msg ac-asistente",
+        "¡Hola! Cuéntame qué quieres cambiar o mejorar en cómo atiende tu agente y te lo dejo listo para que lo apruebes."));
+    }
+    for (const t of acChat.turnos) hilo.appendChild(nodo("div", "ac-msg " + (t.rol === "usuario" ? "ac-usuario" : "ac-asistente"), t.texto));
+    hilo.scrollTop = hilo.scrollHeight;
+
+    const caja = $("acPropuesta");
+    const p = acChat.pendiente;
+    caja.hidden = !p;
+    if (!p) return;
+    caja.replaceChildren();
+    caja.appendChild(nodo("h3", "ac-titulo", "Esto es lo que voy a cambiar"));
+    for (const c of p.vista) {
+      const fila = nodo("div", "ac-cambio");
+      fila.appendChild(nodo("div", "ac-cambio-nombre", c.etiqueta));
+      fila.appendChild(nodo("div", "ac-antes suave pequeno", "Antes: " + c.antes));
+      fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
+      caja.appendChild(fila);
+    }
+    const acciones = nodo("div", "acciones-linea");
+    const aplicar = nodo("button", "boton primario", p.estado === "aplicando" ? "Aplicando…" : "Aplicar");
+    const descartar = nodo("button", "boton", "Descartar");
+    aplicar.type = descartar.type = "button";
+    aplicar.disabled = acOcupado || p.estado === "aplicando";
+    descartar.disabled = acOcupado;
+    aplicar.addEventListener("click", () => aplicarAsistenteConfig(p.id));
+    descartar.addEventListener("click", () => accionAsistenteConfig("descartar"));
+    acciones.append(aplicar, descartar);
+    caja.appendChild(acciones);
+  }
+
+  function fijarOcupadoAsistente(ocupado) {
+    acOcupado = ocupado;
+    $("acEnviar").disabled = ocupado;
+    $("acReiniciar").disabled = ocupado;
+  }
+
+  async function abrirAsistenteConfig() {
+    if (acCargado) return;
+    try {
+      acChat = await llamarConfigIA({accion: "estado"});
+      acCargado = true;
+    } catch (e) {
+      notaAsistenteConfig("No se pudo abrir el chat: " + mensajeDeError(e), true);
+    }
+    pintarAsistenteConfig();
+  }
+
+  async function accionAsistenteConfig(accion) {
+    fijarOcupadoAsistente(true);
+    notaAsistenteConfig("");
+    try {
+      acChat = await llamarConfigIA({accion});
+      acOp = null;
+    } catch (e) {
+      notaAsistenteConfig(mensajeDeError(e), true);
+    } finally {
+      fijarOcupadoAsistente(false);
+      pintarAsistenteConfig();
+    }
+  }
+
+  async function aplicarAsistenteConfig(id) {
+    if (formSinGuardar && !confirm("Tienes cambios sin guardar en las otras pestañas. Si aplicas, esos cambios se descartan. ¿Seguir?")) return;
+    fijarOcupadoAsistente(true);
+    notaAsistenteConfig("Aplicando…");
+    try {
+      const r = await llamarConfigIA({accion: "aplicar", pendiente_id: id});
+      acChat = {turnos: r.turnos, pendiente: r.pendiente};
+      notaAsistenteConfig("");
+      await cargarConfig();
+      formSinGuardar = false;
+    } catch (e) {
+      notaAsistenteConfig(mensajeDeError(e), true);
+    } finally {
+      fijarOcupadoAsistente(false);
+      pintarAsistenteConfig();
+    }
+  }
+
+  $("acForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const texto = $("acTexto").value.trim();
+    if (!texto || acOcupado) return;
+    // El mismo texto reintentado conserva su identificador: el servidor no lo cobra dos veces.
+    if (!acOp || acOp.texto !== texto) acOp = {texto, id: crypto.randomUUID()};
+    fijarOcupadoAsistente(true);
+    notaAsistenteConfig("Pensando…");
+    const pendienteTurno = {rol: "usuario", texto};
+    acChat.turnos = [...acChat.turnos, pendienteTurno];
+    pintarAsistenteConfig();
+    try {
+      acChat = await llamarConfigIA({accion: "turno", mensaje: texto, op: acOp.id});
+      $("acTexto").value = "";
+      acOp = null;
+      notaAsistenteConfig("");
+    } catch (e) {
+      acChat.turnos = acChat.turnos.filter((t) => t !== pendienteTurno);
+      notaAsistenteConfig(mensajeDeError(e), true);
+    } finally {
+      fijarOcupadoAsistente(false);
+      pintarAsistenteConfig();
+    }
+  });
+  $("acTexto").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("acForm").requestSubmit(); }
+  });
+  $("acReiniciar").addEventListener("click", () => accionAsistenteConfig("reiniciar"));
+
   const PASOS_CONFIG = {
+    asistente: ["Asistente de Configuración", "Cuéntame qué quieres cambiar y lo dejo listo. Tú decides si se aplica."],
     identidad: ["Identidad", "Si el agente contesta y quién dice ser."],
     instrucciones: ["Instrucciones", "Cómo habla: el saludo, el tono y lo que siempre o nunca dice."],
     momentos: ["Reglas por tema", "Lo que quieres que el agente haga siempre y nunca en cada momento: venta y cobro."],
@@ -2546,8 +2689,9 @@
     for (const bloque of $("vistaMejora").querySelectorAll("[data-paso]")) {
       bloque.hidden = bloque.dataset.paso !== paso;
     }
-    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad" || paso === "diagnostico";
+    $("formConfig").hidden = paso === "whatsapp" || paso === "modalidad" || paso === "diagnostico" || paso === "asistente";
     if (paso === "diagnostico") cargarDiagnostico();
+    if (paso === "asistente") abrirAsistenteConfig();
     $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
     $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
   }
@@ -2555,7 +2699,7 @@
   for (const b of document.querySelectorAll("[data-ir-paso]")) {
     b.addEventListener("click", () => verPasoConfig(b.dataset.irPaso));
   }
-  verPasoConfig("identidad");
+  verPasoConfig("asistente");
 
   // ── Ver lo que el agente lee ahora ──────────────────────
   //

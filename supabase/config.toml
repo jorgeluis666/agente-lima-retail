@@ -47,6 +47,11 @@ verify_jwt = true
 [functions.asistente-campo-ia]
 verify_jwt = true
 
+# El chat de configuración: solo con sesión. El negocio y el permiso salen del JWT, y lo que se aplica se escribe
+# con la sesión del dueño (seguridad por filas).
+[functions.asistente-configuracion]
+verify_jwt = true
+
 # Los pedidos de la tienda: registrar, corregir, confirmar y anular. Solo con sesión; el negocio, el
 # usuario y el permiso salen del JWT, y el total de una venta lo calcula la base.
 [functions.gestionar-pedidos]

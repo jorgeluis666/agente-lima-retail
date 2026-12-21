@@ -72,6 +72,7 @@ on:
           - cambiar-modo
           - asistente-catalogo
           - asistente-campo-ia
+          - asistente-configuracion
           - gestionar-pedidos
           - mi-negocio
           - vista-previa-prompt
@@ -125,7 +126,7 @@ jobs:
       # nadie los veía justamente porque allí tampoco se comprueban.
       - name: Comprobar los tipos
         working-directory: supabase/functions
-        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts asistente-campo-ia/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts vista-previa-prompt/index.ts anuncios-meta/index.ts vincular-whatsapp/index.ts
+        run: deno check webhook-whatsapp/index.ts webhook-mercadopago/index.ts crear-suscripcion/index.ts verificar-suscripcion/index.ts conectar-whatsapp/index.ts send-auth-email/index.ts conectar-google/index.ts admin-acciones/index.ts asistente-campo-ia/index.ts asistente-configuracion/index.ts enviar-seguimientos/index.ts canjear-cupon/index.ts cambiar-modo/index.ts asistente-catalogo/index.ts gestionar-pedidos/index.ts mi-negocio/index.ts vista-previa-prompt/index.ts anuncios-meta/index.ts vincular-whatsapp/index.ts
 
       - name: Comprobar el token
         env:
@@ -182,6 +183,7 @@ jobs:
           desplegar_modo() { supabase functions deploy cambiar-modo --remote="$REF" --yes; }
           desplegar_catalogo() { supabase functions deploy asistente-catalogo --remote="$REF" --yes; }
           desplegar_campo_ia() { supabase functions deploy asistente-campo-ia --remote="$REF" --yes; }
+          desplegar_config() { supabase functions deploy asistente-configuracion --remote="$REF" --yes; }
           desplegar_pedidos() { supabase functions deploy gestionar-pedidos --remote="$REF" --yes; }
           desplegar_negocio() { supabase functions deploy mi-negocio --remote="$REF" --yes; }
           desplegar_vistaprevia() { supabase functions deploy vista-previa-prompt --remote="$REF" --yes; }
@@ -204,6 +206,7 @@ jobs:
             cambiar-modo)          desplegar_modo ;;
             asistente-catalogo)    desplegar_catalogo ;;
             asistente-campo-ia)    desplegar_campo_ia ;;
+            asistente-configuracion) desplegar_config ;;
             gestionar-pedidos)     desplegar_pedidos ;;
             mi-negocio)            desplegar_negocio ;;
             vista-previa-prompt)   desplegar_vistaprevia ;;
@@ -244,6 +247,7 @@ jobs:
               cambiar-modo:401) ;;
               asistente-catalogo:401) ;;
               asistente-campo-ia:401) ;;
+              asistente-configuracion:401) ;;
               gestionar-pedidos:401) ;;
               mi-negocio:401) ;;
               vista-previa-prompt:401) ;;
@@ -259,6 +263,7 @@ jobs:
               gestionar-pedidos:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-catalogo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               asistente-campo-ia:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
+              asistente-configuracion:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               cambiar-modo:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               canjear-cupon:200) echo "Responde sin sesión: se desplegó sin verificación de JWT."; return 1 ;;
               # Pública a propósito (la llama pg_cron), pero sin el secreto de Vault contesta 401. Un 200
@@ -291,6 +296,7 @@ jobs:
             cambiar-modo)          mirar cambiar-modo ;;
             asistente-catalogo)    mirar asistente-catalogo ;;
             asistente-campo-ia)    mirar asistente-campo-ia ;;
+            asistente-configuracion) mirar asistente-configuracion ;;
             gestionar-pedidos)     mirar gestionar-pedidos ;;
             mi-negocio)            mirar mi-negocio ;;
             vista-previa-prompt)   mirar vista-previa-prompt ;;
