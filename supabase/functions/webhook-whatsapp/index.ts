@@ -373,7 +373,7 @@ async function atender(
   let waMessageId: string | null = null;
   // Si la respuesta nombra dos o más modelos con foto, se muestran en carrusel (una tarjeta por modelo). Si no se
   // puede, sale la lista o el texto de siempre.
-  const nombrados = normal && !linkPago && !ctx.fotosEnviadas && config.botones_automaticos !== false
+  const nombrados = normal && !linkPago && !ctx.fotosEnviadas && config.usar_botones
     ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
   let carruselEnviado = false;
   if (nombrados.length >= 2) {
