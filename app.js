@@ -952,7 +952,8 @@
         cajaFranjas.appendChild(franja(par[0], par[1]));
       }
 
-      const anadir = nodo("button", "boton pequeno", "Añadir franja");
+      const anadir = nodo("button", "boton pequeno");
+      anadir.append(iconoSvg(TRAZO_MAS, 14), "Añadir franja");
       anadir.type = "button";
       anadir.addEventListener("click", () => cajaFranjas.appendChild(franja("15:00", "19:00")));
 
@@ -994,7 +995,10 @@
       return l;
     };
 
-    const quitar = nodo("button", "boton pequeno", "Quitar");
+    const quitar = nodo("button", "boton pequeno sin-marco quitar-icono");
+    quitar.append(iconoSvg(TRAZO_PAPELERA, 18));
+    quitar.title = "Quitar esta pregunta";
+    quitar.setAttribute("aria-label", "Quitar esta pregunta");
     quitar.type = "button";
     quitar.addEventListener("click", () => caja.remove());
 
@@ -1015,8 +1019,13 @@
     const caja = $("cfgCriterios");
     caja.textContent = "";
     if (!filas.length) {
-      caja.appendChild(nodo("p", "criterios-vacio",
-        "Todavía no hay ninguna. Añade las preguntas que te hacen siempre."));
+      // Un vacío con ilustración: invita a dictar la primera o a escribirla, en vez de un texto gris suelto.
+      const vacio = nodo("div", "criterios-vacio vacio-grande");
+      const dibujo = nodo("span", "vacio-ilustracion");
+      dibujo.append(iconoSvg(TRAZO_BURBUJA, 34));
+      vacio.append(dibujo, nodo("p", "vacio-titulo", "Aún no tienes preguntas"),
+        nodo("p", "vacio-texto", "Dicta la primera con tu voz o añádela a mano."));
+      caja.appendChild(vacio);
       return;
     }
     for (const c of filas) caja.appendChild(filaCriterio(c));
@@ -1031,6 +1040,7 @@
   async function cargarConfig() {
     notaConfig("Cargando…");
     formSinGuardar = false;
+    $("avisoCambios").hidden = true;
     try {
       const [cfg, est, cri] = await Promise.all([
         db.from("lr_suite_agenda_config").select("*").maybeSingle(),
@@ -1606,6 +1616,7 @@
     try {
       await guardarConfigCompleta();
       notaConfig("Guardado.", "bueno");
+      $("avisoCambios").hidden = true;
     } catch (err) {
       notaConfig("No se pudo guardar: " + mensajeDeError(err), "malo");
     } finally {
@@ -2608,7 +2619,7 @@
   let acCargado = false;
   let acOp = null;
   let formSinGuardar = false;
-  $("formConfig").addEventListener("input", () => { formSinGuardar = true; });
+  $("formConfig").addEventListener("input", () => { formSinGuardar = true; $("avisoCambios").hidden = false; });
 
   async function llamarConfigIA(cuerpo) {
     const {data: {session}} = await db.auth.getSession();
@@ -3815,6 +3826,8 @@
     return svg;
   }
   const TRAZO_LAPIZ = ["M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"];
+  const TRAZO_MAS = ["M12 5v14", "M5 12h14"];
+  const TRAZO_BURBUJA = ["M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z", "M8 10h8", "M8 14h5"];
   const TRAZO_PAPELERA = ["M3 6h18", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6", "M10 11v6", "M14 11v6", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"];
 
   function botonLapiz(clase, texto, etiqueta, alClick) {

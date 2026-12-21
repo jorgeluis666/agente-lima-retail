@@ -969,7 +969,6 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .criterio-voz textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
 /* Botones grandes del dictado: mínimo 44 px también en el escritorio (el alto sigue saliendo de .boton). */
 .boton-grande { --boton-alto: 44px; padding-left: 20px; padding-right: 20px; }
-.cv-subir { display: inline-flex; align-items: center; margin: 10px 0 14px; cursor: pointer; }
 .cv-entendi { margin: 0 0 8px; padding: 8px 10px; background: var(--azul-suave); border-radius: 8px; white-space: pre-wrap; }
 .ac-form textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
 .ia-caja { margin: 6px 0 4px; }
@@ -1612,6 +1611,32 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .prompt-sugerencia:not([hidden]) { padding: 18px; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box; }
 .prompt-cambios { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
 .prompt-propuesto { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; background: #f0fdf4; border: 1px solid var(--borde-suave); border-radius: 10px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--texto-pequeno); line-height: 1.55; resize: vertical; }
+
+/* ── Afinación de criterio: dictado, zona de audio, vacío, tarjetas y barra Guardar ── */
+svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-align: -4px; }
+.pequeno > svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+#vistaMejora .cv-subir { display: flex; flex-direction: row; align-items: center; gap: 14px; margin: 12px 0 16px; padding: 16px 18px; border: 2px dashed #cbd5e1; border-radius: 14px; background: var(--fondo); color: var(--tinta); cursor: pointer; }
+.cv-subir:hover, .cv-subir:focus-within { border-color: var(--azul); background: var(--azul-suave); }
+#vistaMejora .cv-subir[hidden] { display: none; }
+.cv-subir.deshabilitado { opacity: .5; cursor: not-allowed; }
+.cv-subir .ico-grande { width: 28px; height: 28px; color: var(--azul); flex: none; }
+.cv-subir-texto { display: flex; flex-direction: column; gap: 2px; }
+.cv-subir-texto b { font-weight: 600; }
+.cv-subir-texto small { color: var(--suave); font-size: var(--texto-pequeno); }
+.criterio-voz textarea#cvTexto { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; line-height: 1.5; }
+.criterio-voz textarea#cvTexto:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px var(--azul-suave); }
+.criterios-vacio.vacio-grande { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; text-align: center; border: 1px dashed var(--borde); border-radius: 14px; background: var(--fondo); }
+.vacio-ilustracion { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 6px; border-radius: 50%; background: var(--azul-suave); color: var(--azul); }
+.vacio-titulo { margin: 0; font-weight: 600; color: var(--tinta); font-size: var(--texto); }
+.vacio-texto { margin: 0; color: var(--suave); font-size: var(--texto-pequeno); }
+.criterio { padding: 14px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.criterio textarea { background: var(--fondo); }
+.quitar-icono { color: var(--suave); grid-column: 3; justify-self: end; }
+.quitar-icono:hover:not(:disabled) { color: var(--rojo); }
+/* La barra de Guardar acompaña al desplazarse, en todos los pasos de Mejora (el formulario es uno solo). */
+#vistaMejora .config-pie { bottom: 12px; z-index: 5; margin-top: 18px; padding: 12px 16px; background: #fff; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 -4px 16px rgba(15, 23, 42, .06); }
+.cambios-aviso { color: #9a3412; font-weight: 500; }
+.cambios-aviso[hidden] { display: none; }
 
 @media (max-width: 860px) {
   :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }

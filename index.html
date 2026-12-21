@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=99">
+<link rel="stylesheet" href="estilos.css?v=100">
 </head>
 <body>
 
@@ -978,16 +978,16 @@
             los criterios y te muestro lo que voy a cambiar; no se guarda nada hasta que pulses <b>Aplicar cambios</b>.
             El audio no se guarda: solo se usa para pasarlo a texto.</p>
           <div class="acciones-linea">
-            <button type="button" class="boton primario boton-grande" id="cvGrabar" hidden>Grabar indicación (Audio)</button>
-            <button type="button" class="boton primario boton-grande" id="cvDetener" hidden>Detener y procesar</button>
+            <button type="button" class="boton primario boton-grande" id="cvGrabar" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>Grabar indicación (Audio)</button>
+            <button type="button" class="boton primario boton-grande" id="cvDetener" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>Detener y procesar</button>
             <button type="button" class="boton boton-grande" id="cvCancelar" hidden>Cancelar</button>
             <span class="pequeno" id="cvReloj" role="timer" hidden></span>
           </div>
-          <label class="boton boton-grande cv-subir" id="cvSubir">Subir un audio
+          <label class="cv-subir" id="cvSubir"><svg class="ico-grande" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg><span class="cv-subir-texto"><b>Subir un audio</b><small>MP3, M4A, WAV u OGG</small></span>
             <input type="file" id="cvArchivo" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*" hidden>
           </label>
           <label class="campo-ancho" for="cvTexto">O escribe tu indicación</label>
-          <textarea id="cvTexto" rows="3" maxlength="1500" placeholder="Ej.: Cuando pregunten por envíos a provincia, diles que salen por Shalom y que pagan el envío al recoger"></textarea>
+          <textarea id="cvTexto" rows="3" maxlength="1500" placeholder="Ej.: Cuando pregunten por envíos a provincia, diles que salen por una agencia de transporte y que pagan el envío al recoger"></textarea>
           <div class="acciones-linea">
             <button type="button" class="boton" id="cvProcesar">Procesar lo escrito</button>
           </div>
@@ -1001,11 +1001,12 @@
             que dé. Es lo que más cambia cómo contesta: una respuesta escrita aquí la usa tal cual,
             en vez de deducirla.</p>
           <div id="cfgCriterios" class="criterios"></div>
-          <button type="button" class="boton" id="botonAnadirCriterio">Añadir una pregunta</button>
+          <button type="button" class="boton" id="botonAnadirCriterio"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Añadir una pregunta</button>
         </section>
 
         <div class="config-pie">
           <button type="submit" class="boton primario" id="botonGuardarConfig">Guardar</button>
+          <span class="pequeno cambios-aviso" id="avisoCambios" hidden>Tienes cambios sin guardar</span>
           <span class="pequeno" id="notaConfig"></span>
         </div>
       </form>
@@ -1699,6 +1700,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=99"></script>
+<script src="app.js?v=100"></script>
 </body>
 </html>
