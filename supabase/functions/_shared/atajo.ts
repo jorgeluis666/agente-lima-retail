@@ -8,6 +8,7 @@ import { anotar } from "./base.ts";
 import { enviarPayload, enviarTexto } from "./whatsapp.ts";
 import { guardarEstadoIA, guardarMensajePropio, historial } from "./datos.ts";
 import { enviarFotoProducto, type ContextoComercio } from "./comercio.ts";
+import { enviarCarrusel } from "./carrusel.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import { elegirModelos, esAfirmacionCorta, opcionesDeModelos, vigente } from "../_compartido/estadoconv.js";
 import { debePreguntarNombre, preguntaDeNombre } from "../_compartido/nombre.js";
@@ -115,6 +116,27 @@ export async function atajoDeFotos(
       accion: ctx.config.accion_si_foto, ms: { total: Date.now() - inicio },
     }, waId, cliente.tenantId);
     return true;
+  }
+
+  // Dos o más modelos: un solo carrusel (una tarjeta por modelo, con foto, nombre, precio y «Me interesa») en vez de
+  // varias fotos sueltas. Es lo mismo que ya hace el agente cuando nombra varios modelos. Si no se puede (botones
+  // apagados, prueba, sin fotos, Meta lo rechaza) salen las fotos una por una, como siempre.
+  if (elegidos.length >= 2 && ctx.config.usar_botones) {
+    const cuerpoCarrusel = "Ahí los tienes. ¿Cuál te gusta más?";
+    const idCarrusel = await enviarCarrusel(ctx, cuerpoCarrusel, elegidos.slice(0, 10), (Array.isArray(estado?.vistos) ? estado!.vistos : []) as Record<string, any>[]);
+    if (idCarrusel !== null) {
+      await guardar(cuerpoCarrusel, idCarrusel || null);
+      await guardarEstadoIA(cliente, waId, {
+        ...(estado ?? {}),
+        fase: "eligiendo",
+        modelos: modelos.length ? modelos : elegidos,
+        at: new Date().toISOString(),
+      });
+      await anotar("info", "webhook", "atajo de fotos", {
+        fotos: 0, carrusel: Math.min(elegidos.length, 10), via: botonId ? "boton" : "texto", ms: { total: Date.now() - inicio },
+      }, waId, cliente.tenantId);
+      return true;
+    }
   }
 
   let enviadas = 0;
