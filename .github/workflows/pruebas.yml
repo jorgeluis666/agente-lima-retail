@@ -1,0 +1,23 @@
+name: Pruebas
+
+# Corre las pruebas del sitio y las del instalador de la base en cada PR y en cada cambio de main.
+# No despliega nada ni toca ninguna base: el instalador se prueba en una base en memoria (PGlite).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:instalador
