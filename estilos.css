@@ -298,6 +298,7 @@ a { color: var(--azul); }
 .disposicion { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 
 .lateral {
+  --verde-wa: #1da851; --verde-wa-oscuro: #178a42;   /* el verde de WhatsApp, un poco más hondo para que el texto blanco se lea */
   background: #fff; border-right: 1px solid var(--borde);
   padding: 18px 16px; display: flex; flex-direction: column;
 }
@@ -424,6 +425,7 @@ a { color: var(--azul); }
   .lateral .marca { margin: 0; }
   .lateral-pie { margin: 0 0 0 auto; padding: 0; border: 0; }
   .lateral-pie > div { display: none; }
+  .soporte-menu { width: auto; margin: 0; }
   .bandeja { grid-template-columns: 1fr; }
   .hilo { border-top: 1px solid var(--borde); }
 }
@@ -778,11 +780,12 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 
 /* La ayuda por WhatsApp vive en el menú lateral, encima de los datos de la cuenta. */
 .soporte-menu {
-  display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px; padding: 10px 12px;
-  background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; text-decoration: none;
+  display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box;
+  width: calc(100% + 16px); margin: 0 -8px 12px; padding: 12px 16px;
+  background: var(--verde-wa); border-color: var(--verde-wa); color: #fff; font-weight: 600; text-decoration: none;
   text-align: left; line-height: 1.2;
 }
-.soporte-menu:hover { background: var(--azul-oscuro); border-color: var(--azul-oscuro); color: #fff; }
+.soporte-menu:hover { background: var(--verde-wa-oscuro); border-color: var(--verde-wa-oscuro); color: #fff; }
 .soporte-menu small { display: block; font-weight: 400; font-size: 11px; opacity: .85; }
 .soporte-menu svg { flex: none; }
 .soporte-menu[hidden] { display: none; }
