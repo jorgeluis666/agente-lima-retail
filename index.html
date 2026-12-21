@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=88">
+<link rel="stylesheet" href="estilos.css?v=89">
 </head>
 <body>
 
@@ -622,7 +622,8 @@
       <div class="agente-config">
         <nav class="paso-nav" aria-label="Configuración del agente">
           <div class="paso-nav-titulo">Configuración</div>
-          <button type="button" class="paso activo" data-ir-paso="identidad">Identidad</button>
+          <button type="button" class="paso activo" data-ir-paso="asistente">✨ Asistente</button>
+          <button type="button" class="paso" data-ir-paso="identidad">Identidad</button>
           <button type="button" class="paso" data-ir-paso="instrucciones">Instrucciones</button>
           <button type="button" class="paso" data-ir-paso="cobro" id="pasoCobroBoton" hidden>Cómo cobras</button>
           <button type="button" class="paso" data-ir-paso="momentos" id="pasoMomentosBoton" hidden>Reglas por tema</button>
@@ -1012,6 +1013,26 @@
           </div>
         </div>
         <p class="pequeno" id="modoAviso" role="status"></p>
+      </section>
+
+      <!-- El chat que configura el agente por ti. No guarda nada solo: propone, y tú pulsas «Aplicar». Va fuera del
+           formulario (no usa su «Guardar»). Todo el texto se pinta con textContent. -->
+      <section class="config-bloque ac" id="bloqueAsistenteConfig" data-paso="asistente">
+        <h2>Cuéntame qué quieres cambiar</h2>
+        <p class="suave pequeno">Escríbelo como se lo dirías a una persona: «nunca digas gratis», «atiendo de lunes a sábado de 9 a 7»,
+          «escríbele a quien me deje en visto a las 2 horas». Te propongo el cambio y solo se aplica cuando tú pulsas
+          <b>Aplicar</b>.</p>
+        <div id="acHilo" class="ac-hilo" role="log" aria-live="polite" aria-label="Conversación con el asistente"></div>
+        <div id="acPropuesta" class="ac-propuesta" hidden></div>
+        <p class="pequeno" id="acNota" role="status"></p>
+        <form id="acForm" class="ac-form" autocomplete="off">
+          <label class="solo-lectores" for="acTexto">Qué quieres cambiar</label>
+          <textarea id="acTexto" rows="2" maxlength="1500" placeholder="Ej.: Nunca digas la palabra gratis"></textarea>
+          <div class="acciones-linea">
+            <button type="submit" class="boton primario" id="acEnviar">Enviar</button>
+            <button type="button" class="boton" id="acReiniciar">Reiniciar chat</button>
+          </div>
+        </form>
       </section>
 
       <section class="config-bloque" id="bloqueWhatsApp" data-paso="whatsapp" hidden>
@@ -1624,6 +1645,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=88"></script>
+<script src="app.js?v=89"></script>
 </body>
 </html>
