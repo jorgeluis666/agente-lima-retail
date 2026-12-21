@@ -1283,7 +1283,7 @@
   async function cargarDiagnostico() {
     if (!cuenta) return;
     $("diagNota").textContent = "Cargando…";
-    const r = await db.rpc("lr_agente_mis_respuestas", {p_tenant: cuenta.tenant_id, p_limite: 100});
+    const r = await db.rpc("lr_agente_mis_respuestas", {p_tenant: cuenta.tenant_id, p_limite: 200});
     if (r.error) {
       $("diagNota").textContent = "No se pudo cargar: " + mensajeDeError(r.error);
       return;
@@ -1292,7 +1292,74 @@
     pintarDiagnostico();
   }
 
+  // Las fases que se miden, en el orden en que ocurren, y los tramos del «previo».
+  const DIAG_FASES = [["previo", "Previo (lecturas)"], ["modelo", "Modelo"], ["herramientas", "Herramientas (catálogo y fotos)"],
+    ["revisor", "Revisor"], ["envio", "Envío"], ["total", "Total"]];
+  const DIAG_TRAMOS = {conversacion: "abrir la conversación", config: "configuración", plan: "plan y tokens", descarga: "descargar el adjunto",
+    voz: "voz a texto", adjunto: "guardar el adjunto", guardar: "guardar el mensaje", lecturas: "lecturas del negocio", modo: "modalidad",
+    atajos: "atajos", audios: "notas de voz de temas", catalogo: "catálogo y cobro", historial: "historial"};
+
+  // Promedio por fase de un grupo de respuestas (solo las que pasaron por el modelo) y cuántas salieron en 8 s o menos.
+  function diagPromedios(filas) {
+    const r = {n: filas.length, rapidas: filas.filter((f) => Number(f.ms?.total) <= 8000).length};
+    for (const [k] of DIAG_FASES) {
+      const v = filas.map((f) => Number(f.ms?.[k])).filter((x) => Number.isFinite(x));
+      r[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    }
+    return r;
+  }
+
+  // Compara las 50 respuestas más nuevas con las 50 anteriores: así se ve si un cambio movió cada fase.
+  function pintarDiagResumen() {
+    const caja = $("diagResumen");
+    caja.textContent = "";
+    const modelo = diagFilas.filter((f) => f.evento === "respondido" && f.ms && Number.isFinite(Number(f.ms.total)));
+    const nuevas = modelo.slice(0, 50);
+    const viejas = modelo.slice(50, 100);
+    if (nuevas.length < 5) {
+      caja.appendChild(nodo("p", "pequeno suave", "El resumen aparece cuando haya al menos 5 respuestas con modelo."));
+      return;
+    }
+    const a = diagPromedios(nuevas);
+    const b = viejas.length >= 5 ? diagPromedios(viejas) : null;
+    const tabla = nodo("table");
+    tabla.appendChild(nodo("caption", "pequeno suave",
+      "Promedio por fase. Compara las " + a.n + " respuestas más nuevas con las " + (b ? b.n + " anteriores" : "anteriores (todavía no hay suficientes)") + "."));
+    const cab = nodo("tr");
+    for (const t of ["Fase", "Últimas " + a.n, b ? "Anteriores " + b.n : "Anteriores", "Cambio"]) cab.appendChild(nodo("th", "", t));
+    tabla.appendChild(nodo("thead")).appendChild(cab);
+    const cuerpo = nodo("tbody");
+    for (const [k, nombre] of DIAG_FASES) {
+      const fila = nodo("tr");
+      fila.append(nodo("td", "", nombre), nodo("td", "", tiempo(a[k])), nodo("td", "", b ? tiempo(b[k]) : "—"));
+      const d = b && a[k] != null && b[k] != null ? a[k] - b[k] : null;
+      fila.appendChild(nodo("td", "", d == null ? "—" : (d <= -50 ? "−" : d >= 50 ? "+" : "") + (Math.abs(d) < 50 ? "igual" : tiempo(Math.abs(d)))));
+      (k === "total" ? tabla.appendChild(nodo("tfoot")) : cuerpo).appendChild(fila);
+    }
+    const pct = (x) => Math.round((x.rapidas / x.n) * 100) + " %";
+    const rapidas = nodo("tr");
+    rapidas.append(nodo("td", "", "Respuestas en 8 s o menos"), nodo("td", "", pct(a)), nodo("td", "", b ? pct(b) : "—"), nodo("td", "", ""));
+    cuerpo.appendChild(rapidas);
+    tabla.insertBefore(cuerpo, tabla.querySelector("tfoot"));
+    caja.appendChild(tabla);
+  }
+
+  // Lo que más pesa dentro de cada fase, en una línea: «Previo: catálogo y cobro 2.1 s · lecturas del negocio 1.3 s».
+  function diagDetalle(m) {
+    const lineas = [];
+    const tramos = Object.entries(m.previo_detalle || {}).filter(([, v]) => Number(v) >= 100).sort((x, y) => y[1] - x[1]).slice(0, 4);
+    if (tramos.length) lineas.push("Previo: " + tramos.map(([k, v]) => (DIAG_TRAMOS[k] || String(k)) + " " + tiempo(v)).join(" · "));
+    if (m.vueltas) lineas.push("Modelo: " + m.vueltas + (m.vueltas === 1 ? " llamada" : " llamadas"));
+    if (Array.isArray(m.herramientas_detalle) && m.herramientas_detalle.length) {
+      lineas.push("Herramientas: " + m.herramientas_detalle.map((h) => String(h.n) + " " + tiempo(h.ms)).join(" · "));
+    }
+    if (m.revisor_omitido) lineas.push("Revisor: se saltó (respuesta de conversación)");
+    else if (m.revisor_llamadas) lineas.push("Revisor: " + m.revisor_llamadas + (m.revisor_llamadas === 1 ? " llamada" : " llamadas"));
+    return lineas;
+  }
+
   function pintarDiagnostico() {
+    pintarDiagResumen();
     const caja = $("diagLista");
     caja.textContent = "";
     const filas = diagFilas.filter((f) => diagFiltro === "todas" || (f.etiquetas || []).includes(diagFiltro));
@@ -1319,6 +1386,9 @@
           ? "Previo " + tiempo(m.previo) + " · Modelo " + tiempo(m.modelo) + " · Herramientas (catálogo y fotos) " +
             tiempo(m.herramientas) + " · Revisor " + tiempo(m.revisor) + " · Envío " + tiempo(m.envio)
           : "Atajo: sin modelo ni revisor"));
+      if (f.evento === "respondido") {
+        for (const linea of diagDetalle(m)) fila.appendChild(nodo("div", "diag-desglose suave pequeno", linea));
+      }
       if (Array.isArray(f.modulos)) {
         fila.appendChild(nodo("div", "diag-desglose suave pequeno",
           "Instrucciones: " + f.modulos.map((x) => x === "cobro" ? "cobro" : x === "catalogo" ? "catálogo" :

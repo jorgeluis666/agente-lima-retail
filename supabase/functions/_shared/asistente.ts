@@ -172,7 +172,15 @@ export type Contexto = {
   contextoWa?: string;
   // Cuánto tardó cada parte de este mensaje, en milisegundos: lo que se anota en la bitácora para
   // ver dónde se va el tiempo (modelo, herramientas con base de datos, revisor).
-  ms?: { modelo: number; herramientas: number; revisor: number };
+  ms?: {
+    modelo: number; herramientas: number; revisor: number;
+    // Solo para ver dónde se va el tiempo (Diagnóstico): cuántas veces se llamó al modelo en este mensaje,
+    // cuánto tardó cada herramienta, y si el revisor se llamó o se saltó. No cambian lo que se responde.
+    vueltas?: number;
+    herramientas_detalle?: { n: string; ms: number }[];
+    revisor_llamadas?: number;
+    revisor_omitido?: boolean;
+  };
   // Solo en negocios que venden (ver comercio.ts): los precios reales del catálogo y los que se
   // dijeron en este turno, cuántas fotos salieron y qué vio el modelo de cada producto.
   catalogoPrecios?: Set<string>;
@@ -1483,7 +1491,9 @@ async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise
     thinking: { type: "adaptive" },
     output_config: { effort: "low" },
   } as any)) as Anthropic.Message;
-  (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).modelo += Date.now() - desde;
+  const msModelo = (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 });
+  msModelo.modelo += Date.now() - desde;
+  msModelo.vueltas = (msModelo.vueltas ?? 0) + 1;
 
   // Cada vuelta del bucle de herramientas es una llamada que se paga, así que cada una deja su
   // fila. Aquí no hay usuario de la agencia: del otro lado escribe un prospecto, y el registro lo
@@ -1634,14 +1644,14 @@ export async function redactar(
       const desdeHerramienta = Date.now();
       try {
         const salida = await ejecutar(ctx, uso.name, (uso.input ?? {}) as Record<string, any>);
-        (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).herramientas += Date.now() - desdeHerramienta;
+        anotarHerramienta(ctx, uso.name, Date.now() - desdeHerramienta);
         resultados.push({
           type: "tool_result",
           tool_use_id: uso.id,
           content: JSON.stringify(salida),
         });
       } catch (error) {
-        (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).herramientas += Date.now() - desdeHerramienta;
+        anotarHerramienta(ctx, uso.name, Date.now() - desdeHerramienta);
         await anotarDe(ctx)("error", "claude", `herramienta ${uso.name} falló`, { error: String(error) });
         resultados.push({
           type: "tool_result",
@@ -2103,8 +2113,18 @@ async function revisarMidiendo(ctx: Contexto, borrador: string, previos: Mensaje
   try {
     return await revisar(borrador, ctx, previos);
   } finally {
-    (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).revisor += Date.now() - desde;
+    const m = (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 });
+    m.revisor += Date.now() - desde;
+    m.revisor_llamadas = (m.revisor_llamadas ?? 0) + 1;
   }
+}
+
+/** Suma lo que tardó una herramienta al total y la deja en el detalle (tope de 12 para no engordar la bitácora). */
+function anotarHerramienta(ctx: Contexto, nombre: string, ms: number) {
+  const m = (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 });
+  m.herramientas += ms;
+  const lista = (m.herramientas_detalle ??= []);
+  if (lista.length < 12) lista.push({ n: String(nombre).slice(0, 40), ms });
 }
 
 export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resultado> {
@@ -2118,6 +2138,7 @@ export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resu
   // comprobar. Esos salen directos; las reglas duras de arriba siguen mirándolos todos. Lo que
   // menciona precio, stock, envío, pago o una confirmación sí pasa por el revisor.
   const hayQueRevisar = !esComercio(ctx) || revisionNecesaria(primero);
+  if (primero && !hayQueRevisar) (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).revisor_omitido = true;
   const observaciones = [
     ...reglasDuras(primero, ctx),
     ...(primero && hayQueRevisar ? await revisarMidiendo(ctx, primero, previos) : []),
