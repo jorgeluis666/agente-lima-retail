@@ -402,3 +402,7 @@ test('panel: la caja del Asistente se vacía al enviar y recupera el texto si fa
   assert.match(app, /\$\("acTexto"\)\.value = "";\s+fijarOcupadoAsistente\(true\);\s+notaAsistenteConfig\("Pensando…"\)/);
   assert.match(app, /\$\("acTexto"\)\.value = texto;\s+notaAsistenteConfig\(mensajeDeError\(e\), true\)/);
 });
+
+test('panel: los errores de varios audios no terminan en «..»', () => {
+  assert.match(leer('../app.js'), /fallos\.map\(\(f\) => f\.replace\(\/\[\.\\s\]\+\$\/, ""\)\)\.join\("; "\) \+ "\."/);
+});
