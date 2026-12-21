@@ -37,8 +37,8 @@ window.LR_AGENTE_CONFIG = {
     appId: "3806828459457916",
     configId: "1912109973553271",
     // Configuración de «Facebook Login for Business» con el permiso ads_read (solo lectura de anuncios).
-    // Mientras esté vacío se pide el permiso directamente, que sirve a quienes tienen rol en la app.
-    adsConfigId: "",
+    // «Anuncios solo lectura» (token de usuario, solo ads_read). Es un identificador público.
+    adsConfigId: "2603224440190825",
   },
 
   // El cliente OAuth de Google con el que cada cliente autoriza SU propia cuenta. El identificador
