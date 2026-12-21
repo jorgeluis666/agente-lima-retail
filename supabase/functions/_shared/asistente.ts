@@ -812,11 +812,14 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
     description:
       "Busca en el catálogo del negocio lo que el cliente nombra («polo azul», «gorra»). Devuelve el precio " +
       "vigente y los datos registrados. Úsala SIEMPRE antes de decir un precio, una talla o si hay un producto: " +
-      "no los digas de memoria. Pasa solo las palabras del producto, no la frase entera.",
+      "no los digas de memoria. Pasa solo las palabras del producto, no la frase entera. Si el cliente pregunta qué " +
+      "tienes, cuáles hay o pide ver lo disponible («zapatillas», «qué modelos tienes»), pasa ver_catalogo=true: " +
+      "te devuelve lo disponible y tú nombras cada modelo con su precio.",
     input_schema: {
       type: "object",
       properties: {
         consulta: { type: "string", description: "palabras del producto, p. ej. «polo azul»; vacío si solo filtras por uso, pisada o tonalidad" },
+        ver_catalogo: { type: "boolean", description: "true si el cliente quiere ver lo que hay sin nombrar un producto en concreto" },
         uso: { type: "string", enum: ["deportiva", "vestir"], description: "solo calzado: si busca deportivas o de vestir" },
         pisada: { type: "string", enum: ["neutra", "pronador", "supinador"], description: "solo si el cliente dijo su tipo de pisada" },
         tonalidad: { type: "string", enum: ["oscura", "clara"], description: "p. ej. «oscura» si pide negras o descarta las blancas y no hay en su talla" },
