@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=125">
+<link rel="stylesheet" href="estilos.css?v=126">
 </head>
 <body>
 
@@ -770,27 +770,32 @@
               <textarea id="cfgTono" rows="2" maxlength="400"
                 placeholder="Cercano y directo, de tú, sin tecnicismos."></textarea>
             </label>
+            <!-- Siempre, Nunca y «Cuándo te pasa»: una casilla por regla (app.js `enlazarListaDeReglas`). El textarea oculto
+                 sigue siendo el valor que se guarda y que leen la IA y el asistente. -->
             <label class="campo-ancho">Siempre
-              <textarea id="cfgSiempre" rows="3"
-                placeholder="Una frase por línea."></textarea>
-              <small class="suave">Una por línea.</small>
+              <textarea id="cfgSiempre" class="lista-oculta" rows="3" tabindex="-1"></textarea>
             </label>
+            <div class="campo-ancho reglas-lista" id="cfgSiempreFilas" data-campo-ia="regla_siempre"
+              data-ejemplo="Ej.: Saluda por su nombre."></div>
+            <small class="suave campo-ancho">Una regla por casilla. «+ Añadir regla» suma otra.</small>
             <label class="campo-ancho">Nunca
-              <textarea id="cfgNunca" rows="3"
-                placeholder="Una frase por línea."></textarea>
-              <small class="suave">Una por línea. Aquí van los precios que no quieras que dé por
-                chat, las promesas que no puedes cumplir y lo que sea delicado.</small>
+              <textarea id="cfgNunca" class="lista-oculta" rows="3" tabindex="-1"></textarea>
             </label>
+            <div class="campo-ancho reglas-lista" id="cfgNuncaFilas" data-campo-ia="regla_nunca"
+              data-ejemplo="Ej.: Prometer una fecha de entrega."></div>
+            <small class="suave campo-ancho">Una regla por casilla. Aquí van los precios que no quieras que dé por
+              chat, las promesas que no puedes cumplir y lo que sea delicado.</small>
             <label class="campo-ancho">Qué dice cuando no sabe
               <input type="text" id="cfgRespuestaSegura" maxlength="200">
               <small class="suave">Mejor esto que inventarse una respuesta.</small>
             </label>
             <label class="campo-ancho">Cuándo te pasa la conversación
-              <textarea id="cfgDerivarSi" rows="3"
-                placeholder="Una situación por línea: reclamos, urgencias…"></textarea>
-              <small class="suave">Una por línea. La conversación te llega marcada y el agente se
-                calla.</small>
+              <textarea id="cfgDerivarSi" class="lista-oculta" rows="3" tabindex="-1"></textarea>
             </label>
+            <div class="campo-ancho reglas-lista" id="cfgDerivarSiFilas" data-campo-ia="regla_derivar"
+              data-ejemplo="Ej.: Reclamos o devoluciones."></div>
+            <small class="suave campo-ancho">Una situación por casilla. La conversación te llega marcada y el agente se
+              calla.</small>
           </div>
         </div>
         </details>
@@ -1779,6 +1784,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=125"></script>
+<script src="app.js?v=126"></script>
 </body>
 </html>

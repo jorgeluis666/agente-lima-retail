@@ -11,7 +11,7 @@ const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8').replace(/\
 
 test('lista cerrada de campos: solo claves propias, cada una con guía y largo', () => {
   assert.deepEqual(Object.keys(CAMPOS_IA).sort(),
-    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'descripcion_producto', 'entrega_producto', 'motivo_cita', 'nombre_producto', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tema_palabras', 'tono']);
+    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'descripcion_producto', 'entrega_producto', 'motivo_cita', 'nombre_producto', 'nunca', 'regla_derivar', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tema_palabras', 'tono']);
   for (const [k, d] of Object.entries(CAMPOS_IA)) {
     assert.ok(d.etiqueta && d.guia && d.max >= 100 && d.max <= 600, k);
     assert.ok(campoIAValido(k));

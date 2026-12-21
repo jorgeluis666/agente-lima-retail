@@ -1897,3 +1897,8 @@ details.config-bloque[data-paso="criterio"] {
 .doc-archivo .doc-estado { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .doc-subir { display: inline-flex; align-items: center; cursor: pointer; margin: 0; font-weight: 500; }
 .doc-subir input { display: none; }
+
+/* Siempre, Nunca y «Cuándo te pasa»: el texto va oculto y las reglas se editan en casillas, una por fila. */
+.lista-oculta { display: none !important; }
+.reglas-lista { margin-top: -6px; }
+.campos > small.campo-ancho { margin-top: -4px; }

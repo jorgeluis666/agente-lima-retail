@@ -153,7 +153,7 @@
     saludo: ["casual", "calido", "corto", "formal"], tono: ["casual", "consultivo", "directo"],
     servicios: ["corto", "claro"], siempre: ["estandar", "claro", "corto"], nunca: ["estandar", "claro", "corto"],
     respuesta_segura: ["calido", "corto"], derivar: ["claro", "corto"], regla_siempre: ["claro", "corto", "casual"],
-    regla_nunca: ["claro", "corto"], tema_palabras: ["mas", "menos"], criterio: ["casual", "calido", "corto"],
+    regla_derivar: ["claro", "corto"], regla_nunca: ["claro", "corto"], tema_palabras: ["mas", "menos"], criterio: ["casual", "calido", "corto"],
     cobro_abono: ["claro", "corto"], cobro_otros: ["claro", "corto"], nombre_producto: ["corto", "claro"],
     descripcion_producto: ["corto", "claro", "calido"], entrega_producto: ["claro", "corto"], motivo_cita: ["calido", "corto"],
   };
@@ -1857,6 +1857,8 @@
     if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList?.contains("mom-chip-audio")) { ev.preventDefault(); irAlAudio(ev.target); }
   });
 
+  const LISTAS_DE_REGLAS = ["cfgSiempre", "cfgNunca", "cfgDerivarSi"];
+
   // Una casilla por regla, con «Quitar» y «+ Añadir regla»: el dueño ve que puede sumar más y no tiene que
   // saber que se separan con un salto de línea. Cada lista es un div que emite «input» al cambiar, así
   // que quien contaba lo escrito en un textarea sigue escuchando lo mismo.
@@ -1894,7 +1896,7 @@
       const momento = MOMENTOS.find((m) => cont.id.startsWith(m.pref));
       const siempre = cont.classList.contains("tema-siempre") || /Siempre$/.test(cont.id);
       adjuntarBotonIA(campo, {
-        campo: siempre ? "regla_siempre" : "regla_nunca",
+        campo: cont.dataset.campoIa || (siempre ? "regla_siempre" : "regla_nunca"),
         despuesDe: quitar,
         contexto: () => tema
           ? "Tema: " + (tema.querySelector(".tema-nombre")?.value.trim() || "(sin nombre)")
@@ -6004,7 +6006,7 @@
     // `despuesDe`: dónde se pone el botón cuando el campo está en una fila que no debe romperse (reglas).
     campo.dataset.ia = opciones.campo;
     // Una regla «Siempre» o «Nunca» va en una sola fila (campo, botón de IA y Quitar): sus pastillas salen dentro de la tarjeta.
-    const compacta = opciones.campo === "regla_siempre" || opciones.campo === "regla_nunca";
+    const compacta = opciones.campo === "regla_siempre" || opciones.campo === "regla_nunca" || opciones.campo === "regla_derivar";
     const caja = nodo("div", "ia-caja" + (compacta ? " ia-compacta" : ""));
     const fila = nodo("div", "ia-fila");
     const boton = nodo("button", "boton pequeno ia-boton");
@@ -6151,7 +6153,28 @@
     ["cfgNegocioServicios", "servicios"], ["cfgTono", "tono"], ["cfgSaludo", "saludo"], ["cfgSiempre", "siempre"],
     ["cfgNunca", "nunca"], ["cfgRespuestaSegura", "respuesta_segura"], ["cfgDerivarSi", "derivar"],
     ["cfgMotivoReunion", "motivo_cita"], ["cfgCobroAbono", "cobro_abono"], ["cfgCobroOtros", "cobro_otros"],
-  ]) adjuntarBotonIA($(id), {campo: clave});
+  ]) adjuntarBotonIA($(id), {campo: clave, ...(LISTAS_DE_REGLAS.includes(id) ? {despuesDe: $(id + "Filas")} : {})});
+
+  // Siempre, Nunca y «Cuándo te pasa»: una casilla por regla, como en «Reglas por tema». El textarea (oculto) sigue
+  // siendo el valor: lo que se guarda, lo que lee la IA de campo y lo que escribe el asistente. Cada vez que algo le
+  // pone un valor, las casillas se vuelven a pintar; cada vez que se escribe en una casilla, el textarea se actualiza.
+  function enlazarListaDeReglas(id) {
+    const ta = $(id), cont = $(id + "Filas");
+    if (!ta || !cont) return;
+    const original = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+    const pintar = () => montarReglas(cont, lineas(original.get.call(ta)));
+    Object.defineProperty(ta, "value", {
+      configurable: true,
+      get() { return original.get.call(this); },
+      set(v) { original.set.call(this, v); pintar(); },
+    });
+    cont.addEventListener("input", () => {
+      original.set.call(ta, reglasDe(cont).join("\n"));
+      ta.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    pintar();
+  }
+  for (const id of LISTAS_DE_REGLAS) enlazarListaDeReglas(id);
 
   // ── Prompt Maestro del Asistente de Configuración (Super Admin) ─────────────────────────────────
   let promptDatos = {versiones: [], activa: null, fabrica: null, modelos: [], clave: "asistente_configuracion", claves: []};
