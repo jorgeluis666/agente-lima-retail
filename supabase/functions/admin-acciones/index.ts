@@ -21,6 +21,13 @@ import { planPorClave } from "../_compartido/planes.js";
 import { calcularKpis } from "../_compartido/admin.js";
 import { CODIGO_VALIDO, generarCodigo, normalizarCodigo } from "../_compartido/cupones.js";
 import { anotar } from "../_shared/base.ts";
+import {
+  CLAVE_PROMPT,
+  MODELOS_CONFIG,
+  MODELO_POR_DEFECTO,
+  PROMPT_DE_FABRICA,
+  validarPromptConfig,
+} from "../_compartido/asistente-config.js";
 
 const GRAFO = "https://graph.facebook.com/v21.0";
 const registrar = (...partes: unknown[]) => console.log("[admin-acciones]", ...partes);
@@ -99,6 +106,71 @@ Deno.serve(async (peticion) => {
         Number.isFinite(tc) && tc > 0 ? tc : null,
       );
       return responder({ ok: true, ...resultado });
+    }
+
+    // ── El Prompt Maestro del Asistente de Configuración ───────────────────────────
+    //
+    // Global (no es de ninguna cuenta), así que se resuelve antes de pedir `tenant_id`. Solo cambia cómo habla
+    // y pregunta el asistente: lo que puede tocar lo fija el código. Cada cambio queda en la bitácora.
+    if (accion === "prompt_config_leer") {
+      const { data: filas, error } = await db.from("lr_agente_prompt_versiones")
+        .select("version, modelo, nota, activa, creado_at, creado_por")
+        .eq("clave", CLAVE_PROMPT).order("version", { ascending: false }).limit(30);
+      if (error) throw error;
+      const { data: activa, error: e2 } = await db.from("lr_agente_prompt_versiones")
+        .select("version, prompt, modelo, nota, creado_at").eq("clave", CLAVE_PROMPT).eq("activa", true).maybeSingle();
+      if (e2) throw e2;
+      return responder({
+        ok: true,
+        versiones: filas ?? [],
+        activa: activa ?? null,
+        fabrica: { prompt: PROMPT_DE_FABRICA, modelo: MODELO_POR_DEFECTO },
+        modelos: MODELOS_CONFIG,
+      });
+    }
+
+    if (accion === "prompt_config_ver") {
+      const version = Number(payload.version);
+      if (!Number.isInteger(version) || version < 1) return responder({ error: "Esa versión no es válida." }, 400);
+      const { data, error } = await db.from("lr_agente_prompt_versiones")
+        .select("version, prompt, modelo, nota, activa, creado_at")
+        .eq("clave", CLAVE_PROMPT).eq("version", version).maybeSingle();
+      if (error) throw error;
+      if (!data) return responder({ error: "No existe esa versión." }, 404);
+      return responder({ ok: true, version: data });
+    }
+
+    if (accion === "prompt_config_guardar") {
+      const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
+      const modelo = typeof payload.modelo === "string" ? payload.modelo : "";
+      const notaVersion = typeof payload.nota === "string" ? payload.nota.trim() : "";
+      const motivo = validarPromptConfig(prompt, modelo, notaVersion);
+      if (motivo) return responder({ error: motivo }, 400);
+      const { data: version, error } = await db.rpc("lr_agente_guardar_prompt", {
+        p_clave: CLAVE_PROMPT, p_prompt: prompt, p_modelo: modelo, p_nota: notaVersion || null, p_user: adminId,
+      });
+      if (error) throw error;
+      await db.from("lr_agente_admin_logs").insert({
+        admin_user_id: adminId, admin_email: adminCorreo, accion: "prompt_config_guardar",
+        detalle: { version, modelo, largo: prompt.length }, nota: notaVersion || null,
+      });
+      registrar("prompt maestro guardado por", adminCorreo, "| versión", version, "|", modelo);
+      return responder({ ok: true, version });
+    }
+
+    if (accion === "prompt_config_activar") {
+      const version = Number(payload.version);
+      if (!Number.isInteger(version) || version < 1) return responder({ error: "Esa versión no es válida." }, 400);
+      const { error } = await db.rpc("lr_agente_activar_prompt", { p_clave: CLAVE_PROMPT, p_version: version });
+      if (error) {
+        if (esMensajeDeLaBase(error)) return responder({ error: error.message }, 400);
+        throw error;
+      }
+      await db.from("lr_agente_admin_logs").insert({
+        admin_user_id: adminId, admin_email: adminCorreo, accion: "prompt_config_activar", detalle: { version },
+      });
+      registrar("prompt maestro: versión", version, "activada por", adminCorreo);
+      return responder({ ok: true, version });
     }
 
     // ── Los cupones de cortesía ────────────────────────────────────────────

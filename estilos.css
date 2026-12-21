@@ -910,6 +910,17 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .cupon p { margin: 8px 0 0; }
 
 /* Cupones en el Super Admin: una tarjeta con el formulario y, debajo, la lista. */
+.admin-prompt { margin-top: 28px; padding: 18px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.admin-prompt .admin-sub { margin-top: 0; }
+.admin-prompt h4.admin-sub { margin-top: 18px; }
+.admin-prompt-campo { display: block; margin: 12px 0; }
+.admin-prompt-campo select, .admin-prompt-campo input, .admin-prompt-campo textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: var(--campo-texto);
+}
+.admin-prompt-campo textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--campo-texto); line-height: 1.45; resize: vertical; }
+.admin-prompt-version { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--borde-suave); }
+.admin-prompt-version .admin-prompt-info { flex: 1; min-width: 0; }
+.admin-prompt-version.activa { background: var(--azul-suave); border-radius: 8px; padding: 8px 10px; }
 .admin-cupones { margin-top: 28px; padding: 18px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
 .admin-cupones .admin-sub { margin-top: 0; }
 .admin-cupon-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
