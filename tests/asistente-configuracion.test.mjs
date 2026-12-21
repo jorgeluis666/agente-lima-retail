@@ -396,3 +396,9 @@ test('asistente: con mensajes largos no se corta la propuesta y, si falla, dice 
   assert.match(ts, /Mándamelos en partes/);
   assert.match(ts, /No pude dejar listos los cambios: /);
 });
+
+test('panel: la caja del Asistente se vacía al enviar y recupera el texto si falla', () => {
+  const app = leer('../app.js');
+  assert.match(app, /\$\("acTexto"\)\.value = "";\s+fijarOcupadoAsistente\(true\);\s+notaAsistenteConfig\("Pensando…"\)/);
+  assert.match(app, /\$\("acTexto"\)\.value = texto;\s+notaAsistenteConfig\(mensajeDeError\(e\), true\)/);
+});
