@@ -89,15 +89,26 @@ async function atender(
   // donde salga esta función (hay muchos `return`).
   reserva: { id: string | null },
 ) {
+  // «Previo» es una suma de pasos en fila. Cada `marca` guarda cuánto tardó el tramo desde la anterior, para que
+  // Diagnóstico enseñe cuál de ellos es el lento. Solo mide: no cambia lo que se hace ni su orden.
+  const subPrevio: Record<string, number> = {};
+  let ultimaMarca = inicio;
+  const marca = (nombre: string) => {
+    const t = Date.now();
+    subPrevio[nombre] = (subPrevio[nombre] ?? 0) + (t - ultimaMarca);
+    ultimaMarca = t;
+  };
   const conversacion = await abrirConversacion(cliente, entrante.waId, entrante.nombre);
   // Si llegó desde un anuncio, se anota de cuál (sirve para contar ventas por anuncio).
   if (entrante.anuncio) await registrarOrigenAnuncio(cliente, entrante.waId, entrante.anuncio);
+  marca("conversacion");
 
   // La configuración se lee aquí arriba y no abajo con las demás, y el motivo es el dinero: si el
   // negocio tiene el bot apagado o la conversación la lleva una persona, no hay que transcribir su
   // nota de voz, y transcribir cuesta. En LR Suite esto daba igual porque la factura era nuestra.
   const config = await leerConfig(cliente);
   const atiende = config.bot_activo && conversacion.estado !== "humano";
+  marca("config");
 
   // Y la doble llave. Se pregunta solo si el bot iba a contestar: si el negocio lo tiene apagado,
   // no se le gasta un lead del plan por un mensaje que nadie iba a responder.
@@ -106,6 +117,7 @@ async function atender(
     : { ok: false as const };
   reserva.id = permiso.reserva_id ?? null;
   const puedeIA = atiende && permiso.ok;
+  marca("plan");
 
   // Lo que vino sin ser texto. Una imagen o un sticker los mira el modelo; lo demás —una nota de
   // voz, un video, un PDF— se reconoce, se dice qué llegó y lo ve una persona.
@@ -124,6 +136,7 @@ async function atender(
   if (entrante.media) {
     const nombre = entrante.media.archivo || "";
     const bajada = await descargarMediaBytes(cliente, entrante.media.id);
+    marca("descarga");
     if (bajada) {
       const mime = bajada.mime || entrante.media.mime;
       adjunto = {
@@ -148,6 +161,7 @@ async function atender(
         // esto se queda en null y la nota de voz se deriva al equipo como siempre. Callarse es
         // mejor que contestar a lo que no se entendió.
         const dicho = await transcribir(bajada.bytes, mime, cliente.tenantId, entrante.waId);
+        marca("voz");
         if (dicho) {
           entrante.texto = dicho;
           transcrito = true;
@@ -191,6 +205,7 @@ async function atender(
 
   if (!entrante.texto) return;
 
+  marca("adjunto");
   // Idempotencia: Meta reintenta el mismo webhook y no se contesta dos veces lo mismo.
   const nuevo = await guardarMensajeCliente(
     cliente,
@@ -206,6 +221,7 @@ async function atender(
     return;
   }
   await corrida("asistente-webhook", "ok", inicio, { mensaje: "texto" }, null, cliente.tenantId);
+  marca("guardar");
 
   // El asistente calla si el negocio lo apagó o si alguien del equipo tomó la conversación. En LR
   // Suite había además un segundo interruptor, el del catálogo de «Agentes IA»; aquí no se porta,
@@ -243,6 +259,7 @@ async function atender(
     leerTemas(cliente),
     config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
   ]);
+  marca("lecturas");
 
   // Prueba controlada. Con números en la lista, el asistente solo contesta a esos; a los demás
   // les guarda el mensaje y marca la conversación para que la vea una persona. Es el escalón que
@@ -278,6 +295,7 @@ async function atender(
     // Se vuelve a leer en cada mensaje: nada de la modalidad anterior viaja en el contexto.
     modo: await leerModo(cliente),
   };
+  marca("modo");
 
   // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
   // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
@@ -286,8 +304,10 @@ async function atender(
   if (ctx.modo === "ecommerce" && await atajoDeNombre(ctx as any, estadoPrevio)) return;
   if (typeof estadoPrevio.nombre_cliente === "string" && estadoPrevio.nombre_cliente) ctx.nombreCliente = estadoPrevio.nombre_cliente;
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
+  marca("atajos");
   // Nota de voz del tema que el cliente acaba de nombrar: sale antes de la respuesta, una vez por conversación.
   if (ctx.modo === "ecommerce") await enviarAudiosDeTemas(ctx as any, entrante.texto, estadoPrevio);
+  marca("audios");
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
   // estándares los acepta como verdaderos y no frena una respuesta correcta.
@@ -301,7 +321,9 @@ async function atender(
     }
   }
 
+  marca("catalogo");
   const todos = await historial(cliente, entrante.waId, 20);
+  marca("historial");
   const msPrevio = Date.now() - inicio;
   // El modelo ve solo los últimos mensajes (4 a 12, por defecto 6): menos texto que leer y menos que
   // pagar. Lo que importa del resto va en el estado de la conversación.
@@ -402,10 +424,18 @@ async function atender(
     // herramientas (catálogo y envío de fotos), el revisor y el envío. Con esto se ve el cuello de botella.
     ms: {
       previo: msPrevio,
+      // Cada tramo de «previo» (conversación, config, plan, descarga, voz, adjunto, guardar, lecturas, modo, atajos,
+      // audios, catálogo, historial). Si alguno sobra o falta, la suma no es exacta: es solo para ver proporciones.
+      previo_detalle: subPrevio,
       modelo: ctx.ms?.modelo ?? 0,
       herramientas: ctx.ms?.herramientas ?? 0,
       revisor: ctx.ms?.revisor ?? 0,
       envio: msEnvio,
+      // Cuántas veces se llamó al modelo y al revisor, y cuánto tardó cada herramienta.
+      vueltas: ctx.ms?.vueltas ?? 0,
+      revisor_llamadas: ctx.ms?.revisor_llamadas ?? 0,
+      ...(ctx.ms?.revisor_omitido ? { revisor_omitido: true } : {}),
+      ...(ctx.ms?.herramientas_detalle?.length ? { herramientas_detalle: ctx.ms.herramientas_detalle } : {}),
       total: Date.now() - inicio,
     },
     // Qué módulos del prompt llevó este mensaje y cuántos caracteres tuvo el prompt. Sin «prompt por
