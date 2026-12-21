@@ -3146,7 +3146,8 @@
         const previo = $("acTexto").value.trim();
         $("acTexto").value = [previo, ...textos].filter(Boolean).join("\n\n");
       }
-      if (fallos.length) notaAsistenteConfig((textos.length ? "Pasé " + textos.length + ", pero " : "") + fallos.join("; ") + ".", true);
+      // Cada motivo puede traer ya su punto final: se quita para no escribir «..».
+      if (fallos.length) notaAsistenteConfig((textos.length ? "Pasé " + textos.length + ", pero " : "") + fallos.map((f) => f.replace(/[.\s]+$/, "")).join("; ") + ".", true);
       else notaAsistenteConfig("Revisa el texto y pulsa Enviar.");
     } finally {
       fijarOcupadoAsistente(false);
