@@ -913,6 +913,12 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .admin-prompt { margin-top: 28px; padding: 18px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
 .admin-prompt .admin-sub { margin-top: 0; }
 .admin-prompt h4.admin-sub { margin-top: 18px; }
+.ia-caja { margin: 6px 0 4px; }
+.ia-propuesta { margin-top: 8px; padding: 12px; background: var(--azul-suave); border: 1px solid var(--borde); border-radius: 10px; }
+.ia-propuesta .ia-texto { margin: 0 0 10px; white-space: pre-wrap; }
+.ia-propuesta.ia-error { background: #fff4f4; }
+.ia-propuesta.ia-error .ia-texto { margin: 0; color: var(--rojo); }
+.ia-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-prompt-campo { display: block; margin: 12px 0; }
 .admin-prompt-campo select, .admin-prompt-campo input, .admin-prompt-campo textarea {
   display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: var(--campo-texto);

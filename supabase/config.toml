@@ -43,6 +43,10 @@ verify_jwt = true
 [functions.asistente-catalogo]
 verify_jwt = true
 
+# El botón «Sugerir con IA» de los campos de texto: solo con sesión. El negocio y el permiso salen del JWT.
+[functions.asistente-campo-ia]
+verify_jwt = true
+
 # Los pedidos de la tienda: registrar, corregir, confirmar y anular. Solo con sesión; el negocio, el
 # usuario y el permiso salen del JWT, y el total de una venta lo calcula la base.
 [functions.gestionar-pedidos]

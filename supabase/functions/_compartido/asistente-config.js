@@ -6,6 +6,13 @@
 // escrito desde Super Admin no le da poderes nuevos.
 
 export const CLAVE_PROMPT = 'asistente_configuracion';
+export const CLAVE_PROMPT_CAMPO = 'asistente_campo';
+// Los prompts maestros que Super Admin puede editar, con el modelo con que arrancan.
+export const CLAVES_PROMPT = [
+  { clave: CLAVE_PROMPT, nombre: 'Asistente de Configuración (chat)' },
+  { clave: CLAVE_PROMPT_CAMPO, nombre: 'Sugerir con IA (campos de texto)' },
+];
+export const claveDePromptValida = (c) => CLAVES_PROMPT.some((k) => k.clave === c);
 export const LARGO_PROMPT = { min: 200, max: 12000 };
 export const LARGO_NOTA = 300;
 
@@ -31,6 +38,27 @@ Cómo trabajas:
 5. Usa solo lo que el dueño te contó y lo que ya está configurado. No inventes precios, horarios, medios de pago ni políticas. Si algo no se puede hacer desde aquí, dilo con claridad y explica dónde lo puede ajustar él mismo.
 6. Cuida al cliente final: ninguna regla debe prometer lo que el negocio no cumple ni engañar a quien compra.
 7. Mensajes breves. Sin markdown: nada de asteriscos ni almohadillas. Puedes usar guiones al inicio de línea para listar.`;
+
+export const MODELO_CAMPO_POR_DEFECTO = 'claude-haiku-5-5';
+
+// El de fábrica del botón «Sugerir con IA». Sin comillas invertidas aquí dentro.
+export const PROMPT_DE_FABRICA_CAMPO = `Escribes textos cortos para el panel de un negocio que atiende a sus clientes por WhatsApp con un agente de IA. Quien te pide ayuda es el dueño: una persona ocupada y poco técnica. Redactas en español de Perú, con palabras de todos los días, frases cortas y trato cercano y respetuoso.
+
+Reglas:
+1. Devuelve SOLO el texto final, listo para pegar en el campo. Sin título, sin explicaciones, sin comillas alrededor, sin markdown (nada de asteriscos ni almohadillas).
+2. Si el campo ya tiene texto, mejóralo: conserva su intención y sus datos, corrige y aclara. No agregues condiciones que el dueño no puso.
+3. Si el campo está vacío, propón un texto sencillo y razonable para el tipo de negocio que se te indica.
+4. Usa únicamente los datos que recibes. No inventes precios, horarios, medios de pago, garantías ni promesas. Si falta algo, deja el texto general en vez de inventarlo.
+5. Respeta el largo y el formato que pide cada campo.
+6. Nada que engañe o presione al cliente final.`;
+
+export function promptVigenteDe(clave, fila) {
+  if (clave !== CLAVE_PROMPT_CAMPO) return promptVigente(fila);
+  if (fila && !validarPromptConfig(fila.prompt, fila.modelo, null)) {
+    return { prompt: String(fila.prompt), modelo: String(fila.modelo), version: Number(fila.version) || null, defabrica: false };
+  }
+  return { prompt: PROMPT_DE_FABRICA_CAMPO, modelo: MODELO_CAMPO_POR_DEFECTO, version: null, defabrica: true };
+}
 
 /** Devuelve el motivo si el prompt o el modelo no sirven, o null si están bien. */
 export function validarPromptConfig(prompt, modelo, nota) {

@@ -33,6 +33,8 @@ export type Agente =
   | "voz"
   // El asistente que ayuda al dueño a cargar su catálogo desde Mis Productos. Habla con Anthropic.
   | "catalogo"
+  // El botón «Sugerir con IA» de los campos de texto del panel. Habla con Anthropic.
+  | "campo"
   // El asistente privado del dueño, «Mi negocio». Habla con Anthropic.
   | "negocio";
 
