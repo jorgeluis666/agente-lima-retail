@@ -263,10 +263,11 @@ async function crearColumna(tenant: string, entrada: Record<string, any>, existe
     console.error("[asistente-catalogo] columna", errEsc);
     return { ok: false, nota: "No se pudo guardar la columna. Pídele que lo intente de nuevo." };
   }
-  const conDato = contarConDato(existentes, r.columna.key);
+  const columna = (r as any).columna as { key: string; label: string };
+  const conDato = contarConDato(existentes, columna.key);
   return {
     ok: true,
-    columna: r.columna.label,
+    columna: columna.label,
     ya_existia: !!(r as any).ya_existia,
     productos_con_dato: conDato,
     productos_en_total: existentes.length,
