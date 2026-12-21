@@ -377,3 +377,14 @@ test('panel: el Asistente acepta dictado y audio subido, los pasa a texto y no l
   assert.match(app, /Revisa el texto y pulsa Enviar/);
   assert.equal(app.match(/getUserMedia\(\{audio: true\}\)/g).length, 1, 'un solo punto de acceso al micrófono');
 });
+
+test('panel: varios audios al Asistente, de uno en uno, y el servidor acepta mensajes de hasta 6000 caracteres', () => {
+  const html = leer('../index.html');
+  assert.match(html, /id="acArchivo" accept="[^"]*" multiple hidden/);
+  assert.match(html, /id="acTexto" rows="2" maxlength="6000"/);
+  const app = leer('../app.js');
+  assert.match(app, /const MAX_AUDIOS_ASISTENTE = 6/);
+  assert.match(app, /async function acDeAudios\(blobs\)/);
+  assert.match(app, /"Audio " \+ \(i \+ 1\) \+ ": " \+ t/);
+  assert.match(leer('../supabase/functions/_compartido/config-asistente.js'), /export const MAX_MENSAJE = 6000/);
+});

@@ -11,7 +11,8 @@ import { tipoDeAudio } from './audio.js';
 export const RESERVA_CONFIG = 5000;
 export const RESERVA_TRANSCRIPCION = 1500;   // antes de pasar un audio a texto
 export const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // el mismo tope que las notas de voz de los temas
-export const MAX_MENSAJE = 1500;
+// 6000: alcanza para varios audios de ejemplo pasados a texto de una vez (unos 5 de un minuto).
+export const MAX_MENSAJE = 6000;
 export const MAX_TURNOS_MODELO = 20;
 export const MAX_TURNOS_GUARDADOS = 30;
 export const MAX_CAMBIOS = 12;

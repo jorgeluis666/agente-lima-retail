@@ -3119,19 +3119,33 @@
   // en la caja para corregirlo y solo se envía cuando pulsas Enviar. El audio no se guarda.
   let acGrabadora = null;
   let acDescartada = false;
-  async function acDeAudio(blob) {
-    if (blob.size > TOPE_AUDIO) { notaAsistenteConfig("El audio pesa más de 4 MB. Graba uno más corto.", true); return; }
+  const MAX_AUDIOS_ASISTENTE = 6;
+  // Pasa uno o varios audios a texto, de uno en uno, y los deja juntos en la caja (con «Audio N:» si son varios).
+  async function acDeAudio(blob) { return acDeAudios([blob]); }
+  async function acDeAudios(blobs) {
+    const varios = blobs.length > 1;
+    const textos = [];
+    const fallos = [];
     fijarOcupadoAsistente(true);
-    notaAsistenteConfig("Pasando tu voz a texto…");
     try {
-      const r = await llamarConfigIA({accion: "transcribir_criterios", audio: await cvABase64(blob), op: crypto.randomUUID()});
-      const texto = String(r.texto || "").trim();
-      if (!texto) { notaAsistenteConfig("No se entendió el audio. Prueba de nuevo, más cerca del micrófono.", true); return; }
-      const previo = $("acTexto").value.trim();
-      $("acTexto").value = previo ? previo + " " + texto : texto;
-      notaAsistenteConfig("Revisa el texto y pulsa Enviar.");
-    } catch (e) {
-      notaAsistenteConfig(mensajeDeError(e), true);
+      for (let i = 0; i < blobs.length; i++) {
+        const cual = varios ? "Audio " + (i + 1) + " de " + blobs.length : "tu voz";
+        if (blobs[i].size > TOPE_AUDIO) { fallos.push(cual + " pesa más de 4 MB"); continue; }
+        notaAsistenteConfig("Pasando " + cual + " a texto…");
+        try {
+          const r = await llamarConfigIA({accion: "transcribir_criterios", audio: await cvABase64(blobs[i]), op: crypto.randomUUID()});
+          const t = String(r.texto || "").trim();
+          if (t) textos.push(varios ? "Audio " + (i + 1) + ": " + t : t); else fallos.push(cual + " no se entendió");
+        } catch (e) {
+          fallos.push(cual + ": " + mensajeDeError(e));
+        }
+      }
+      if (textos.length) {
+        const previo = $("acTexto").value.trim();
+        $("acTexto").value = [previo, ...textos].filter(Boolean).join("\n\n");
+      }
+      if (fallos.length) notaAsistenteConfig((textos.length ? "Pasé " + textos.length + ", pero " : "") + fallos.join("; ") + ".", true);
+      else notaAsistenteConfig("Revisa el texto y pulsa Enviar.");
     } finally {
       fijarOcupadoAsistente(false);
     }
@@ -3186,11 +3200,13 @@
     if (!acOcupado) acGrabar();
   });
   $("acArchivo").addEventListener("change", async () => {
-    const f = $("acArchivo").files?.[0];
+    const todos = [...($("acArchivo").files || [])];
     $("acArchivo").value = "";
-    if (!f || acOcupado) return;
-    if (f.size < 1000) { notaAsistenteConfig("El archivo está vacío o casi vacío.", true); return; }
-    await acDeAudio(f);
+    if (!todos.length || acOcupado) return;
+    const buenos = todos.filter((f) => f.size >= 1000).slice(0, MAX_AUDIOS_ASISTENTE);
+    if (!buenos.length) { notaAsistenteConfig("Los archivos están vacíos o casi vacíos.", true); return; }
+    if (todos.length > MAX_AUDIOS_ASISTENTE) notaAsistenteConfig("Máximo " + MAX_AUDIOS_ASISTENTE + " audios a la vez: tomé los primeros.", true);
+    await acDeAudios(buenos);
   });
 
   const PASOS_CONFIG = {

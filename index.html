@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=110">
+<link rel="stylesheet" href="estilos.css?v=111">
 </head>
 <body>
 
@@ -669,8 +669,8 @@
         <form id="acForm" class="ac-form" autocomplete="off">
           <label class="solo-lectores" for="acTexto">Qué quieres cambiar</label>
           <div class="ac-caja">
-            <textarea id="acTexto" rows="2" maxlength="1500" placeholder="Ej.: Nunca digas la palabra gratis"></textarea>
-            <label class="ac-icono ac-clip" id="acClip" title="Subir un audio" hidden><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><input type="file" id="acArchivo" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*" hidden></label>
+            <textarea id="acTexto" rows="2" maxlength="6000" placeholder="Ej.: Nunca digas la palabra gratis"></textarea>
+            <label class="ac-icono ac-clip" id="acClip" title="Subir uno o varios audios" hidden><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><input type="file" id="acArchivo" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*" multiple hidden></label>
             <button type="button" class="ac-icono ac-mic" id="acMic" title="Dictar con tu voz" aria-label="Dictar con tu voz" hidden><svg class="icono ico-mic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><svg class="icono ico-alto" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button>
             <button type="submit" class="ac-icono" id="acEnviarIcono" title="Enviar" aria-label="Enviar"><svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
           </div>
@@ -1733,6 +1733,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=110"></script>
+<script src="app.js?v=111"></script>
 </body>
 </html>
