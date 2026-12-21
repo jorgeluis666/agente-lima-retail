@@ -308,7 +308,9 @@
       error ? "malo" : "bueno");
   });
 
-  $("botonSalir").addEventListener("click", async () => { await db.auth.signOut(); });
+  for (const id of ["botonSalir", "botonSalirBarra"]) {
+    $(id).addEventListener("click", async () => { await db.auth.signOut(); });
+  }
 
   // ── Los dos pasos: plan y número ────────────────────────────────────────
 
@@ -782,7 +784,7 @@
     }
     $("tituloBandeja").textContent = MODULOS[cual].titulo;
     // El resumen de la bandeja solo tiene sentido sobre la bandeja.
-    $("resumenBandeja").hidden = cual !== "agente";
+    $("resumenFila").hidden = cual !== "agente";
     vistaActual = cual;
     ponerBotonActualizar();
 
@@ -2665,6 +2667,9 @@
   function fijarOcupadoAsistente(ocupado) {
     acOcupado = ocupado;
     $("acEnviar").disabled = ocupado;
+    $("acEnviarIcono").disabled = ocupado;
+    $("acTexto").disabled = ocupado;
+    if (!ocupado) $("acTexto").focus();
     $("acReiniciar").disabled = ocupado;
   }
 
@@ -5867,8 +5872,10 @@
     const n = conversaciones.length;
     const atencion = conversaciones.filter((c) => c.atencion).length;
     const partes = [n === 1 ? "1 conversación" : `${n} conversaciones`];
-    if (atencion) partes.push(`${atencion} requieren atención`);
-    $("resumenBandeja").textContent = partes.join(" · ");
+    // La atención va en su pastilla, no en el texto: es lo único de la línea que pide hacer algo.
+    $("resumenBandeja").textContent = partes[0] + (atencion ? " ·" : "");
+    $("resumenAtencion").hidden = !atencion;
+    $("resumenAtencionTexto").textContent = atencion === 1 ? "1 requiere atención" : `${atencion} requieren atención`;
   }
 
   function pintarLista() {
