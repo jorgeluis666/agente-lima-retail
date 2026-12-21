@@ -100,7 +100,7 @@ test('conexiones: ajuste apagado por defecto, herramienta solo con el ajuste y e
   const asis = leer('../supabase/functions/_shared/asistente.ts');
   assert.match(asis, /formatoActivo\(ctx\) \? \[HERRAMIENTA_FORMATO\] : \[\]/);
   assert.match(asis, /if \(nombre === "elegir_formato"\)/);
-  assert.deepEqual(FORMATOS, ['texto', 'botones', 'lista', 'carrusel', 'audio_solo']);
+  assert.deepEqual(FORMATOS, ['texto', 'botones', 'lista', 'carrusel', 'audio_solo', 'ubicacion', 'documento']);
   const web = leer('../supabase/functions/webhook-whatsapp/index.ts');
   assert.match(web, /config\.formato_ia === true && ctx\.formatoPedido/);
   const app = leer('../app.js');

@@ -1288,6 +1288,124 @@
   }
   $("cfgFormatoIA").addEventListener("change", () => { $("cfgFormatoCriterioCaja").hidden = !$("cfgFormatoIA").checked; });
 
+  // Ubicación de la tienda y PDF para mandar con el Formato inteligente (SQL 440). Los PDF se suben al elegirlos, a la
+  // carpeta del negocio; solo quedan en la configuración al pulsar «Guardar», y los que se dejan de usar se borran después.
+  const BUCKET_DOCUMENTOS = "documentos-agente";
+  const TOPE_DOC = 5 * 1024 * 1024;
+  const MAX_DOCS = 5;
+  let docsPorBorrar = [];
+  let docsGuardados = [];
+  const ubiDocDisponible = () => !!configFila && Object.hasOwn(configFila, "documentos_ia");
+
+  function docsNota(texto, malo) { const n = $("cfgDocsNota"); n.className = "suave" + (malo ? " malo" : ""); n.textContent = texto; }
+
+  // Quita un archivo: si ya estaba guardado en la configuración se borra al guardar; si se subió hace un momento, ya.
+  function soltarDoc(ruta) {
+    if (!ruta) return;
+    if (docsGuardados.includes(ruta)) docsPorBorrar.push(ruta);
+    else db.storage.from(BUCKET_DOCUMENTOS).remove([ruta]);
+  }
+
+  function filaDoc(d) {
+    const fila = nodo("div", "doc-fila");
+    fila.dataset.ruta = d?.ruta || "";
+    fila.dataset.archivo = d?.archivo || "";
+    const nombre = nodo("input", "doc-nombre");
+    nombre.type = "text"; nombre.maxLength = 80; nombre.placeholder = "Nombre. Ej.: Tabla de tallas"; nombre.value = d?.nombre || "";
+    nombre.setAttribute("aria-label", "Nombre del documento");
+    const cuando = nodo("input", "doc-cuando");
+    cuando.type = "text"; cuando.maxLength = 160; cuando.placeholder = "Cuándo enviarlo. Ej.: Si preguntan por tallas"; cuando.value = d?.cuando || "";
+    cuando.setAttribute("aria-label", "Cuándo enviar el documento");
+    const estado = nodo("span", "suave pequeno doc-estado");
+    const pintarEstado = () => { estado.textContent = fila.dataset.ruta ? "Archivo: " + (fila.dataset.archivo || "documento.pdf") : "Sin archivo todavía."; };
+    pintarEstado();
+    const elegir = nodo("input");
+    elegir.type = "file"; elegir.accept = ".pdf,application/pdf";
+    const subir = nodo("label", "boton pequeno doc-subir", "Subir PDF ");
+    subir.append(elegir);
+    elegir.addEventListener("change", async () => {
+      const f = elegir.files?.[0];
+      elegir.value = "";
+      if (!f) return;
+      if (!/\.pdf$/i.test(f.name)) { docsNota("Ese archivo no es un PDF.", true); return; }
+      if (f.size > TOPE_DOC) { docsNota("El PDF pesa más de 5 MB. Comprímelo y vuelve a subirlo.", true); return; }
+      if (f.size < 100) { docsNota("El archivo está vacío.", true); return; }
+      docsNota("Subiendo…");
+      const ruta = cuenta.tenant_id + "/docs/" + crypto.randomUUID() + ".pdf";
+      const r = await db.storage.from(BUCKET_DOCUMENTOS).upload(ruta, f, {contentType: "application/pdf", upsert: false});
+      if (r.error) { docsNota("No se pudo subir: " + mensajeDeError(r.error), true); return; }
+      soltarDoc(fila.dataset.ruta);
+      fila.dataset.ruta = ruta;
+      fila.dataset.archivo = f.name.slice(0, 120);
+      if (!nombre.value.trim()) nombre.value = f.name.replace(/\.pdf$/i, "").slice(0, 80);
+      pintarEstado();
+      docsNota("Listo. Pulsa «Guardar» para dejarlo en tu agente.");
+      $("cfgDocs").dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    const quitar = nodo("button", "boton pequeno", "Quitar");
+    quitar.type = "button";
+    quitar.addEventListener("click", () => {
+      soltarDoc(fila.dataset.ruta);
+      fila.remove();
+      $("botonAnadirDoc").hidden = false;
+      docsNota("");
+      $("cfgDocs").dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    const lineaArchivo = nodo("div", "doc-archivo");
+    lineaArchivo.append(estado, subir, quitar);
+    fila.append(nombre, cuando, lineaArchivo);
+    return fila;
+  }
+
+  function ponerUbiDocs() {
+    const ver = modoActual() === "ecommerce" && ubiDocDisponible();
+    $("bloqueUbiDocs").hidden = !ver;
+    if (!ver) return;
+    $("cfgUbiNombre").value = configFila.ubicacion_nombre || "";
+    $("cfgUbiDireccion").value = configFila.ubicacion_direccion || "";
+    const lat = configFila.ubicacion_lat, lng = configFila.ubicacion_lng;
+    $("cfgUbiCoords").value = lat != null && lng != null ? Number(lat) + ", " + Number(lng) : "";
+    const docs = Array.isArray(configFila.documentos_ia) ? configFila.documentos_ia : [];
+    docsGuardados = docs.map((d) => d.ruta).filter(Boolean);
+    docsPorBorrar = [];
+    $("cfgDocs").replaceChildren(...docs.slice(0, MAX_DOCS).map(filaDoc));
+    $("botonAnadirDoc").hidden = docs.length >= MAX_DOCS;
+    docsNota("");
+  }
+  $("botonAnadirDoc").addEventListener("click", () => {
+    if ($("cfgDocs").children.length >= MAX_DOCS) return;
+    const f = filaDoc(null);
+    $("cfgDocs").appendChild(f);
+    $("botonAnadirDoc").hidden = $("cfgDocs").children.length >= MAX_DOCS;
+    f.querySelector(".doc-nombre").focus();
+  });
+
+  // «-12.046400, -77.042800» (así lo da Google Maps). Vacío = sin ubicación. Lanza si hay algo pero no son dos números válidos.
+  function leerCoordenadas() {
+    const texto = $("cfgUbiCoords").value.trim();
+    if (!texto) return {lat: null, lng: null};
+    const n = texto.match(/-?\d+(?:\.\d+)?/g) || [];
+    const lat = Number(n[0]), lng = Number(n[1]);
+    if (n.length !== 2 || !(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180)) {
+      throw new Error("Las coordenadas deben ser dos números, como los da Google Maps: -12.046400, -77.042800.");
+    }
+    return {lat, lng};
+  }
+
+  function leerDocs() {
+    const docs = [];
+    for (const f of $("cfgDocs").children) {
+      const nombre = f.querySelector(".doc-nombre").value.replace(/\s+/g, " ").trim().slice(0, 80);
+      const cuando = f.querySelector(".doc-cuando").value.replace(/\s+/g, " ").trim().slice(0, 160);
+      const ruta = f.dataset.ruta || "";
+      if (!nombre && !ruta) continue;
+      if (!nombre || !ruta) throw new Error("Cada documento necesita un nombre y su archivo PDF.");
+      if (docs.some((d) => d.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error("Dos documentos tienen el mismo nombre: «" + nombre + "».");
+      docs.push({nombre, cuando, ruta, archivo: f.dataset.archivo || ""});
+    }
+    return docs;
+  }
+
   function ponerVelocidad(c) {
     $("cfgUsarBotones").checked = c.usar_botones !== false;
     $("cfgUmbralLista").value = String(Math.min(6, Math.max(2, Number(c.umbral_lista) || 4)));
@@ -1300,6 +1418,7 @@
     ponerInterruptorModulos();
     ponerNombre();
     ponerFormatoIA();
+    ponerUbiDocs();
     const ver = modoActual() === "ecommerce" && velocidadDisponible();
     $("pasoVelocidadBoton").hidden = !ver;
     $("pasoDiagnosticoBoton").hidden = !ver;
@@ -1596,6 +1715,16 @@
       campos.formato_ia = $("cfgFormatoIA").checked;
       campos.formato_criterio = $("cfgFormatoCriterio").value.replace(/\s+/g, " ").trim().slice(0, 600);
     }
+    let docsNuevos = null;
+    if (!$("bloqueUbiDocs").hidden) {
+      const {lat, lng} = leerCoordenadas();
+      docsNuevos = leerDocs();
+      campos.ubicacion_nombre = $("cfgUbiNombre").value.replace(/\s+/g, " ").trim().slice(0, 120);
+      campos.ubicacion_direccion = $("cfgUbiDireccion").value.replace(/\s+/g, " ").trim().slice(0, 300);
+      campos.ubicacion_lat = lat;
+      campos.ubicacion_lng = lng;
+      campos.documentos_ia = docsNuevos;
+    }
     if (!$("bloqueNombre").hidden) {
       campos.pedir_nombre = $("cfgPedirNombre").checked;
       campos.pregunta_nombre = $("cfgPreguntaNombre").value.trim() || null;
@@ -1622,6 +1751,15 @@
         .select().maybeSingle();
       if (r.error) throw r.error;
       configFila = r.data;
+    }
+
+    // Los PDF que ya no se usan se borran de verdad solo ahora que la configuración quedó guardada.
+    if (docsNuevos) {
+      const quedan = docsNuevos.map((d) => d.ruta);
+      const sobran = docsPorBorrar.filter((ruta) => !quedan.includes(ruta));
+      if (sobran.length) await db.storage.from(BUCKET_DOCUMENTOS).remove(sobran);
+      docsPorBorrar = [];
+      docsGuardados = quedan;
     }
 
     const camposEst = {

@@ -2,6 +2,7 @@
 import { anotar, db, lista } from "./base.ts";
 import type { Cliente } from "./cliente.ts";
 import { limpiarCobro } from "../_compartido/cobro.js";
+import { documentosDe, ubicacionDe } from "../_compartido/ubidoc.js";
 
 export type TipoReunion = {
   id: string;
@@ -70,6 +71,9 @@ export type Config = {
   // «Formato inteligente» (SQL 430): la IA propone el formato de la respuesta. Apagado por defecto.
   formato_ia?: boolean;
   formato_criterio?: string;
+  // Ubicación de la tienda y PDF para mandar con el Formato inteligente (SQL 440). Sin datos: no se ofrecen.
+  ubicacion?: { nombre: string; direccion: string; lat: number; lng: number } | null;
+  documentos?: { nombre: string; cuando: string; ruta: string; archivo: string }[];
   // Qué módulos tiene encendidos el negocio. «cobro» apagado: el agente no lo carga ni ofrece el link de pago.
   modulos_activos?: string[];
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
@@ -225,6 +229,8 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     pregunta_nombre: typeof fila.pregunta_nombre === "string" ? fila.pregunta_nombre.slice(0, 200) : null,
     formato_ia: fila.formato_ia === true,
     formato_criterio: typeof fila.formato_criterio === "string" ? fila.formato_criterio.slice(0, 600) : "",
+    ubicacion: ubicacionDe(fila),
+    documentos: documentosDe(fila.documentos_ia, cliente.tenantId),
     modulos_activos: Array.isArray(fila.modulos_activos)
       ? fila.modulos_activos.map(String)
       : ["catalogo", "cobro", "pedido", "humano"],

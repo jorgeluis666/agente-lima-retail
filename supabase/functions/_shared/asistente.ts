@@ -200,7 +200,7 @@ export type Contexto = {
   promptChars?: number;
   // «Formato inteligente»: lo que se sabe de WhatsApp en este turno y lo que el modelo pidió con elegir_formato.
   formatoDatos?: { tipoEntrada: string; desdeAnuncio: boolean; usadosAntes: string[] };
-  formatoPedido?: { formato: string; motivo: string };
+  formatoPedido?: { formato: string; motivo: string; documento?: string };
 };
 
 // Lo único que el asistente de un negocio que vende productos puede hacer con la agenda: nada.
@@ -233,6 +233,8 @@ function bloqueFormatoIA(ctx: Contexto): string {
     usarBotones: ctx.config.usar_botones,
     audioYaEnviado: (ctx.audiosTurno?.enviados.length ?? 0) > 0,
     criterio: ctx.config.formato_criterio,
+    ubicacion: !!ctx.config.ubicacion,
+    documentos: (ctx.config.documentos ?? []).map((d) => ({ nombre: d.nombre, cuando: d.cuando })),
   }) + "\n";
 }
 
@@ -825,13 +827,14 @@ function herramientas(ctx: Contexto): Anthropic.Tool[] {
 const HERRAMIENTA_FORMATO: Anthropic.Tool = {
   name: "elegir_formato",
   description:
-    "Elige en qué formato de WhatsApp sale tu respuesta: texto, botones, lista, carrusel o audio_solo. Llámala una vez, " +
+    "Elige en qué formato de WhatsApp sale tu respuesta: texto, botones, lista, carrusel, audio_solo, ubicacion o documento. Llámala una vez, " +
     "antes de dar tu texto final, con una razón corta. El sistema comprueba que se pueda; si no, sale como texto.",
   input_schema: {
     type: "object",
     properties: {
       formato: { type: "string", enum: [...FORMATOS] },
       motivo: { type: "string", description: "por qué este formato, en pocas palabras" },
+      documento: { type: "string", description: "solo con formato documento: el nombre EXACTO del documento de la lista" },
     },
     required: ["formato"],
   },
@@ -1435,7 +1438,11 @@ async function correrHerramienta(ctx: Contexto, nombre: string, entrada: Record<
     if (!formatoActivo(ctx)) return { ok: false, motivo: "no_disponible_en_este_negocio" };
     const formato = String(entrada.formato ?? "");
     if (!(FORMATOS as string[]).includes(formato)) return { ok: false, nota: "Formato no válido. Elige uno de la lista o sigue con texto." };
-    ctx.formatoPedido = { formato, motivo: String(entrada.motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 160) };
+    ctx.formatoPedido = {
+      formato,
+      motivo: String(entrada.motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+      ...(formato === "documento" ? { documento: String(entrada.documento ?? "").trim().slice(0, 80) } : {}),
+    };
     return { ok: true, nota: "Anotado. Escribe ahora tu respuesta; el formato lo arma el sistema." };
   }
   if (NOMBRES_DE_COMERCIO.includes(nombre)) {
