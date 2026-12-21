@@ -533,11 +533,18 @@ a { color: var(--azul); }
 .interruptor span { min-width: 0; }
 
 /* ── Horario ───────────────────────────────────────────────────────────── */
-.horario { display: flex; flex-direction: column; gap: 6px; }
-.horario-dia { display: grid; grid-template-columns: 110px auto 1fr; gap: 10px; align-items: center; }
+.horario { display: flex; flex-direction: column; }
+/* Tres columnas con medida fija para lo que importa: el día, sus horas (todas en una línea; si el día tiene mañana y
+   tarde, una franja debajo de la otra) y el botón pegado a ellas. Antes la columna de horas se encogía al mínimo y
+   las dos horas quedaban una encima de la otra. */
+.horario-dia { display: grid; grid-template-columns: 130px max-content 1fr; gap: 8px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borde-suave); }
+.horario-dia:first-child { border-top: 0; padding-top: 2px; }
+.horario-dia .franjas { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.horario-dia .franja { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .horario-dia label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .horario-dia input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--azul); }
 .horario-dia input[type="time"] {
+  width: 124px; margin: 0;
   font: inherit; font-size: var(--campo-texto); padding: 5px 8px;
   border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--tinta);
 }
@@ -603,6 +610,7 @@ a { color: var(--azul); }
   .campos, .campos-cuatro { grid-template-columns: 1fr; }
   .criterio { grid-template-columns: 1fr; }
   .horario-dia { grid-template-columns: 1fr; }
+  .horario-dia input[type="time"] { width: 112px; }
 }
 
 
