@@ -1808,7 +1808,7 @@
     zona.textContent = "";
     raiz.querySelector(".tema-audio-quitar").hidden = !ruta;
     if (!ruta) {
-      zona.appendChild(nodo("span", "suave pequeno", "Sin audio: tu agente solo contestará con texto."));
+      // Sin audio no se escribe nada: la etiqueta «Sin audio» de la tarjeta y el texto de arriba ya lo dicen.
       avisarAudio(caja);
       return;
     }
@@ -1854,13 +1854,15 @@
     const bloque = nodo("div", "campo-ancho tema-audio");
     bloque.appendChild(nodo("span", "regla-rotulo", "Respuesta en audio (opcional)"));
     bloque.appendChild(nodo("small", "suave", (texto || "Cuando el cliente use una de las palabras de este tema, tu agente le manda este audio, una sola vez por conversación.") +
-      " Sin audio, solo contesta con texto. Grábalo aquí con el micrófono o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
+      " Sin audio, solo contesta con texto."));
     const estado = nodo("div", "tema-audio-estado");
     const elegir = nodo("input");
     elegir.type = "file";
     elegir.accept = ".opus,.ogg,.m4a,.mp3,.aac,.amr,audio/*";
     elegir.className = "tema-audio-archivo";
-    const subir = nodo("label", "boton pequeno tema-audio-subir", "Subir un archivo ");
+    const subir = nodo("label", "boton pequeno tema-audio-subir", "Subir archivo");
+    subir.title = "Formatos: .opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB";
+    subir.prepend(iconoSvg(["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"], 16));
     subir.append(elegir);
     const quitar = nodo("button", "boton pequeno tema-audio-quitar", "Quitar el audio");
     quitar.type = "button";
@@ -1872,8 +1874,10 @@
     });
     const nota = nodo("small", "suave tema-audio-nota");
     nota.setAttribute("role", "status");
-    const grabar = nodo("button", "boton pequeno tema-audio-grabar", "Grabar una nota de voz");
+    const grabar = nodo("button", "boton pequeno tema-audio-grabar", "Grabar nota de voz");
     grabar.type = "button";
+    grabar.title = "Graba con el micrófono (hasta 2 minutos)";
+    grabar.prepend(iconoSvg(["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"], 16));
     grabar.hidden = !formatoDeGrabacion();
     const detener = nodo("button", "boton pequeno primario", "Detener y usar");
     detener.type = "button";
