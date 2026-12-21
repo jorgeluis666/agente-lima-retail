@@ -1979,6 +1979,12 @@
       nodo("small", "suave tema-cuenta"),
       quitar);
     caja.append(cabeza, cuerpo);
+    // «Sugerir con IA» para las palabras que activan el tema: parte del nombre y de las reglas que ya tiene.
+    adjuntarBotonIA(palabras, {
+      campo: "tema_palabras",
+      contexto: () => "Tema: " + (nombre.value.trim() || "(sin nombre)") + ". Reglas del tema: "
+        + [...reglasDe(caja.querySelector(".tema-siempre")), ...reglasDe(caja.querySelector(".tema-nunca"))].join(" | ").slice(0, 250),
+    });
     return caja;
   }
 
@@ -2010,6 +2016,15 @@
     fila.scrollIntoView({block: "nearest", behavior: "smooth"});
   }
   $("botonAnadirTema").addEventListener("click", () => anadirTema(null));
+  // «Sugerir temas con IA»: le pide al Asistente (que ya reparte en temas) que revise lo que hay y proponga los que
+  // faltan. Es una propuesta: nada se guarda hasta que el dueño pulsa «Aplicar cambios».
+  $("botonSugerirTemas").addEventListener("click", () => {
+    $("bloqueAsistenteConfig").scrollIntoView({behavior: "smooth", block: "start"});
+    if (acOcupado) return;
+    $("acTexto").value = "Revisa mis reglas por tema y mis listas de Siempre y Nunca, y propón los temas que me falten (hasta completar 5), "
+      + "cada uno con sus palabras y sus reglas. Pasa a cada tema lo que le corresponda de Siempre y Nunca.";
+    $("acForm").requestSubmit();
+  });
 
   // Puntos de partida genéricos: se pueden cambiar por completo antes de guardar.
   const PLANTILLAS_TEMA = [
@@ -2019,6 +2034,12 @@
       siempre: ["Pregunta el distrito antes de dar plazos o costos de envío."], nunca: ["No prometas una hora exacta de entrega."]},
     {nombre: "Horarios y ubicación", palabras: ["horario", "dirección", "ubicación"],
       siempre: ["Indica el horario y la dirección de atención."], nunca: ["No confirmes visitas fuera del horario."]},
+    {nombre: "Tallas y medidas", palabras: ["talla", "medida", "probar"],
+      siempre: ["Si el cliente duda de su talla, pídele sus medidas o invítalo a probarse."], nunca: ["No asegures que una talla le queda bien sin sus medidas."]},
+    {nombre: "Colores y opciones", palabras: ["color", "oscur", "claro"],
+      siempre: ["Si no hay el color que pide en su talla, ofrece el más cercano que sí hay."], nunca: ["No digas solo «no hay»: ofrece otra opción."]},
+    {nombre: "Marcas que no vendes", palabras: ["marca"],
+      siempre: ["Si piden una marca que no vendes, ofrece las marcas que sí tienes."], nunca: ["No nombres marcas que no trabajas."]},
   ];
   for (const p of PLANTILLAS_TEMA) {
     const b = nodo("button", "boton pequeno", "+ " + p.nombre);

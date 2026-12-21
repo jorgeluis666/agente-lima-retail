@@ -11,7 +11,7 @@ const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8').replace(/\
 
 test('lista cerrada de campos: solo claves propias, cada una con guía y largo', () => {
   assert.deepEqual(Object.keys(CAMPOS_IA).sort(),
-    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'descripcion_producto', 'entrega_producto', 'motivo_cita', 'nombre_producto', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tono']);
+    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'descripcion_producto', 'entrega_producto', 'motivo_cita', 'nombre_producto', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tema_palabras', 'tono']);
   for (const [k, d] of Object.entries(CAMPOS_IA)) {
     assert.ok(d.etiqueta && d.guia && d.max >= 100 && d.max <= 600, k);
     assert.ok(campoIAValido(k));
@@ -138,4 +138,13 @@ test('etapa C: productos — la ficha la lee el servidor del borrador del usuari
   assert.match(app, /fichaId: id, despuesDe: acciones/);
   assert.match(app, /\.\.\.\(opciones\.fichaId \? \{ficha_id: opciones\.fichaId\} : \{\}\)/);
   assert.equal((app.match(/function adjuntarBotonIA\(/g) || []).length, 1);
+});
+
+test('reglas por tema: sugerencias de IA para las palabras del tema y para pedir temas nuevos', () => {
+  const app = leer('../app.js');
+  assert.match(app, /campo: "tema_palabras"/);
+  assert.match(app, /\$\("botonSugerirTemas"\)\.addEventListener\("click"/);
+  assert.match(app, /\$\("acForm"\)\.requestSubmit\(\)/);
+  assert.match(leer('../index.html'), /id="botonSugerirTemas"/);
+  assert.match(leer('../supabase/functions/_compartido/campos-ia.js'), /tema_palabras: \{ etiqueta: 'Palabras que activan un tema'/);
 });
