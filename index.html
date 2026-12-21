@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=104">
+<link rel="stylesheet" href="estilos.css?v=105">
 </head>
 <body>
 
@@ -909,12 +909,14 @@
         <section class="config-bloque" data-paso="momentos">
           <h2>Qué hace tu agente en cada momento</h2>
           <p class="suave pequeno">Tu agente atiende por momentos. Aquí escribes, para cada uno, lo que quieres
-            que haga siempre y lo que nunca debe hacer. Una regla por casilla, hasta 10 por momento.</p>
+            que haga siempre y lo que nunca debe hacer. Una regla por casilla, hasta 10 por momento. Toca una tarjeta para
+            abrirla y editarla; al escribir una regla, Enter abre la siguiente.</p>
 
-          <div class="momento">
-            <h3>Productos y venta</h3>
+          <details class="momento">
+            <summary class="momento-cabeza"><h3>Productos y venta</h3><span class="momento-chips" id="momCatalogoChips"></span></summary>
+            <div class="momento-cuerpo">
             <p class="suave pequeno">Cuando el cliente pregunta por modelos, tallas, colores o fotos. Siempre está encendido.</p>
-            <div class="campos">
+            <div class="campos reglas-par">
               <div class="campo-ancho regla-grupo">
                 <span class="regla-rotulo">Siempre</span>
                 <div class="reglas" id="momCatalogoSiempre" data-ejemplo="Ej.: Ofrece primero lo que tenemos en stock."></div>
@@ -925,17 +927,19 @@
               </div>
             </div>
             <small class="suave" id="momCatalogoCuenta"></small>
-          </div>
+            </div>
+          </details>
 
-          <div class="momento">
-            <h3>Cobro y pago</h3>
+          <details class="momento">
+            <summary class="momento-cabeza"><h3>Cobro y pago</h3><span class="momento-chips" id="momCobroChips"></span></summary>
+            <div class="momento-cuerpo">
             <p class="suave pequeno">Cuando el cliente ya eligió y pregunta cómo pagar, o habla de envío.</p>
             <label class="interruptor" id="momCobroActivoCaja" hidden>
               <input type="checkbox" id="cfgModuloCobro" checked>
               <span>El agente atiende el cobro por chat</span>
             </label>
             <p class="pequeno atencion-texto" id="momCobroAviso" hidden>Con esto apagado, a quien pregunte cómo pagar el agente no le dará tus datos de pago ni el link: pasará la consulta a una persona.</p>
-            <div class="campos">
+            <div class="campos reglas-par">
               <div class="campo-ancho regla-grupo">
                 <span class="regla-rotulo">Siempre</span>
                 <div class="reglas" id="momCobroSiempre" data-ejemplo="Ej.: Recuerda que el pedido se separa con el abono."></div>
@@ -946,7 +950,8 @@
               </div>
             </div>
             <small class="suave" id="momCobroCuenta"></small>
-          </div>
+            </div>
+          </details>
 
           <!-- Temas propios (SQL 330). Se muestra desde app.js solo si la tabla existe. -->
           <div id="zonaTemas" hidden>
@@ -956,6 +961,7 @@
               seguirá las reglas de ese tema. Basta la raíz de la palabra: «cambi» sirve para cambio y para
               cambiar. Hasta 5 temas. Evita palabras que salgan en casi todas las conversaciones, como «precio».</p>
             <div id="cfgTemas"></div>
+            <div class="plantillas-tema" id="plantillasTema"><span class="suave pequeno">Empieza con un ejemplo:</span></div>
             <button type="button" class="boton" id="botonAnadirTema">Añadir un tema</button>
             <small class="suave" id="temasNota"></small>
           </div>
@@ -1717,6 +1723,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=104"></script>
+<script src="app.js?v=105"></script>
 </body>
 </html>

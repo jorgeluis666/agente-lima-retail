@@ -1637,6 +1637,11 @@
   ];
   const TOPE_REGLAS = 10;
 
+  // Etiquetas pequeñas en la cabecera de cada tarjeta plegada: se ve de un vistazo qué tiene cada una.
+  const etiquetaMini = (texto, tono) => nodo("span", "mom-chip" + (tono ? " " + tono : ""), texto);
+  const cuantas = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+  function ponerChips(contenedor, lista) { contenedor.replaceChildren(...lista.map(([t, tono]) => etiquetaMini(t, tono))); }
+
   // Una casilla por regla, con «Quitar» y «+ Añadir regla»: el dueño ve que puede sumar más y no tiene que
   // saber que se separan con un salto de línea. Cada lista es un div que emite «input» al cambiar, así
   // que quien contaba lo escrito en un textarea sigue escuchando lo mismo.
@@ -1653,6 +1658,12 @@
       campo.maxLength = 300;
       campo.placeholder = cont.dataset.ejemplo || "";
       campo.value = texto || "";
+      // Enter en una regla ya escrita abre la siguiente casilla, sin buscar el botón.
+      campo.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (campo.value.trim() && !anadir.hidden) anadir.click();
+      });
       const quitar = nodo("button", "boton pequeno", "Quitar");
       quitar.type = "button";
       quitar.setAttribute("aria-label", "Quitar esta regla");
@@ -1713,10 +1724,12 @@
     zona.textContent = "";
     caja.querySelector(".tema-audio-quitar").hidden = !ruta;
     if (!ruta) {
-      zona.appendChild(nodo("span", "suave pequeno", "Sin nota de voz."));
+      zona.appendChild(nodo("span", "suave pequeno", "Sin audio: tu agente solo contestará con texto."));
+      if (document.contains(caja)) ponerCuentaTemas();
       return;
     }
-    zona.appendChild(nodo("span", "suave pequeno", (caja.dataset.audioNombre || "Nota de voz") + " "));
+    zona.appendChild(nodo("span", "suave pequeno", "Audio activo: " + (caja.dataset.audioNombre || "Nota de voz") + " "));
+    if (document.contains(caja)) ponerCuentaTemas();
     const {data} = await db.storage.from(BUCKET_AUDIOS).createSignedUrl(ruta, 3600);
     if (data?.signedUrl && caja.dataset.audioRuta === ruta) {
       const a = nodo("audio");
@@ -1754,15 +1767,17 @@
     caja.dataset.audioNombre = t?.audio_nombre || "";
     caja.dataset.audioOriginal = t?.audio_ruta || "";
     const bloque = nodo("div", "campo-ancho tema-audio");
-    bloque.appendChild(nodo("span", "", "Nota de voz (opcional)"));
-    bloque.appendChild(nodo("small", "suave", "Se envía una vez por conversación cuando el cliente menciona una de las palabras de este tema. " +
-      "Grábala aquí mismo con el micrófono, o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
+    bloque.appendChild(nodo("span", "regla-rotulo", "Respuesta en audio (opcional)"));
+    bloque.appendChild(nodo("small", "suave", "Cuando el cliente use una de las palabras de este tema, tu agente le manda este audio, una sola vez por conversación. " +
+      "Sin audio, solo contesta con texto. Grábalo aquí con el micrófono o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
     const estado = nodo("div", "tema-audio-estado");
     const elegir = nodo("input");
     elegir.type = "file";
     elegir.accept = ".opus,.ogg,.m4a,.mp3,.aac,.amr,audio/*";
     elegir.className = "tema-audio-archivo";
-    const quitar = nodo("button", "boton pequeno tema-audio-quitar", "Quitar la nota de voz");
+    const subir = nodo("label", "boton pequeno tema-audio-subir", "Subir un archivo ");
+    subir.append(elegir);
+    const quitar = nodo("button", "boton pequeno tema-audio-quitar", "Quitar el audio");
     quitar.type = "button";
     quitar.addEventListener("click", () => {
       soltarAudioSinGuardar(caja);
@@ -1785,7 +1800,7 @@
     let descartada = false;
     const mostrarGrabando = (si) => {
       grabar.hidden = si || !formatoDeGrabacion();
-      elegir.hidden = si;
+      subir.hidden = si;
       for (const b of [detener, descartar, reloj]) b.hidden = !si;
     };
     grabar.addEventListener("click", async () => {
@@ -1844,7 +1859,9 @@
       if (f.size < 1000) { nota.textContent = "El archivo está vacío o casi vacío."; return; }
       await subirAudio(caja, nota, f, mime, extensionDe(f.name), f.name);
     });
-    bloque.append(estado, grabar, detener, descartar, reloj, elegir, quitar, nota);
+    const acciones = nodo("div", "tema-audio-acciones");
+    acciones.append(grabar, subir, detener, descartar, reloj, quitar);
+    bloque.append(estado, acciones, nota);
     ponerReproductor(caja);
     return bloque;
   }
@@ -1859,7 +1876,8 @@
   }
 
   function filaTema(t) {
-    const caja = nodo("div", "momento tema");
+    const caja = nodo("details", "momento tema");
+    caja.open = !t?.id;
     if (t?.id) caja.dataset.id = String(t.id);
     const campo = (clase, titulo, el) => {
       const l = nodo("label", "campo-ancho", titulo);
@@ -1893,14 +1911,23 @@
       caja.remove();
       ponerCuentaTemas();
     });
-    caja.append(
+    nombre.addEventListener("input", ponerCuentaTemas);
+    palabras.addEventListener("input", ponerCuentaTemas);
+    const cabeza = nodo("summary", "momento-cabeza");
+    cabeza.append(nodo("h3", "tema-titulo"), nodo("span", "momento-chips tema-chips"));
+    const par = nodo("div", "campos reglas-par");
+    par.append(
+      lista("tema-siempre", "Siempre", "Ej.: Explica que la garantía es de 30 días.", t?.siempre),
+      lista("tema-nunca", "Nunca", "Ej.: No prometas devolver el dinero.", t?.nunca));
+    const cuerpo = nodo("div", "momento-cuerpo");
+    cuerpo.append(
       campo("tema-nombre", "Nombre del tema", nombre),
       campo("tema-palabras", "Cuándo se usa: palabras del cliente, separadas por comas", palabras),
-      lista("tema-siempre", "Siempre", "Ej.: Explica que la garantía es de 30 días.", t?.siempre),
-      lista("tema-nunca", "Nunca", "Ej.: No prometas devolver el dinero.", t?.nunca),
+      par,
       ...(audiosDisponible ? [filaAudio(caja, t)] : []),
       nodo("small", "suave tema-cuenta"),
       quitar);
+    caja.append(cabeza, cuerpo);
     return caja;
   }
 
@@ -1912,17 +1939,42 @@
       const cuenta = c.querySelector(".tema-cuenta");
       cuenta.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
       cuenta.classList.toggle("malo", usadas > TOPE_REGLAS);
+      const palabrasN = c.querySelector(".tema-palabras").value.split(",").filter((x) => x.trim()).length;
+      c.querySelector(".tema-titulo").textContent = c.querySelector(".tema-nombre").value.trim() || "Tema nuevo";
+      const chips = [[usadas ? cuantas(usadas, "regla", "reglas") : "Sin reglas", usadas ? "" : "gris"]];
+      if (palabrasN) chips.push([cuantas(palabrasN, "palabra", "palabras") + " que lo activan", "gris"]);
+      if (c.querySelector(".tema-audio")) chips.push(c.dataset.audioRuta ? ["Con audio", "verde"] : ["Sin audio", "gris"]);
+      ponerChips(c.querySelector(".tema-chips"), chips);
     }
     $("botonAnadirTema").hidden = cajas.length >= TOPE_TEMAS;
+    $("plantillasTema").hidden = cajas.length >= TOPE_TEMAS;
     $("temasNota").textContent = cajas.length ? cajas.length + " de " + TOPE_TEMAS + " temas" : "";
   }
 
-  $("botonAnadirTema").addEventListener("click", () => {
-    const fila = filaTema(null);
+  function anadirTema(base) {
+    const fila = filaTema(base || null);
     $("cfgTemas").appendChild(fila);
     ponerCuentaTemas();
     fila.querySelector("input").focus();
-  });
+    fila.scrollIntoView({block: "nearest", behavior: "smooth"});
+  }
+  $("botonAnadirTema").addEventListener("click", () => anadirTema(null));
+
+  // Puntos de partida genéricos: se pueden cambiar por completo antes de guardar.
+  const PLANTILLAS_TEMA = [
+    {nombre: "Garantía y cambios", palabras: ["garantía", "cambio", "devolución"],
+      siempre: ["Explica con claridad cuánto dura la garantía y qué cubre."], nunca: ["No prometas devolver el dinero."]},
+    {nombre: "Delivery y envíos", palabras: ["delivery", "envío", "despacho"],
+      siempre: ["Pregunta el distrito antes de dar plazos o costos de envío."], nunca: ["No prometas una hora exacta de entrega."]},
+    {nombre: "Horarios y ubicación", palabras: ["horario", "dirección", "ubicación"],
+      siempre: ["Indica el horario y la dirección de atención."], nunca: ["No confirmes visitas fuera del horario."]},
+  ];
+  for (const p of PLANTILLAS_TEMA) {
+    const b = nodo("button", "boton pequeno", "+ " + p.nombre);
+    b.type = "button";
+    b.addEventListener("click", () => anadirTema(p));
+    $("plantillasTema").appendChild(b);
+  }
 
   async function cargarTemas() {
     let r = await db.from("lr_agente_temas").select("id, nombre, palabras, siempre, nunca, orden, audio_ruta, audio_nombre")
@@ -2017,6 +2069,9 @@
       const c = $(m.pref + "Cuenta");
       c.textContent = usadas + " de " + TOPE_REGLAS + " reglas usadas";
       c.classList.toggle("malo", usadas > TOPE_REGLAS);
+      const chips = [[usadas ? cuantas(usadas, "regla", "reglas") : "Sin reglas", usadas ? "" : "gris"]];
+      if (m.clave === "cobro" && !$("momCobroActivoCaja").hidden && !$("cfgModuloCobro").checked) chips.push(["Apagado", "malo"]);
+      ponerChips($(m.pref + "Chips"), chips);
     }
   }
   for (const m of MOMENTOS) {

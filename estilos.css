@@ -580,7 +580,25 @@ a { color: var(--azul); }
 .momento.tema .regla-grupo { margin-top: 12px; }
 .momento.tema .tema-audio { margin-top: 12px; }
 .momento.tema .tema-audio audio { display: block; width: 100%; max-width: 420px; margin: 6px 0; }
-.momento.tema .tema-audio input[type=file] { display: block; margin: 6px 0; }
+/* Tarjetas plegables: «Productos y venta», «Cobro y pago» y cada tema. Cerradas, solo cabecera con etiquetas. */
+.momento-cabeza { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; cursor: pointer; list-style: none; padding-right: 26px; position: relative; }
+.momento-cabeza::-webkit-details-marker { display: none; }
+.momento-cabeza::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-135deg); }
+.momento-cabeza h3 { margin: 0; }
+.momento-cuerpo { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.momento-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.mom-chip { padding: 2px 9px; border-radius: 999px; background: #e0ebff; color: #1d4ed8; font-size: var(--texto-pequeno); font-weight: 500; }
+.mom-chip.gris { background: #f1f5f9; color: var(--suave); }
+.mom-chip.verde { background: #dcfce7; color: #15803d; }
+.mom-chip.malo { background: #fee2e2; color: #b91c1c; }
+.reglas-par { margin-top: 12px; }
+.plantillas-tema { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.tema-audio { padding: 12px 14px; border: 1px dashed var(--borde); border-radius: 10px; background: #f8fafc; }
+.tema-audio-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.tema-audio-subir { display: inline-flex; align-items: center; cursor: pointer; margin: 0; }
+.tema-audio-subir input { display: none; }
+.tema-audio-subir[hidden] { display: none; }
 #botonAnadirTema { margin-top: 12px; }
 .atencion-texto { color: #9a3412; margin: 4px 0 8px; }
 .criterio {
