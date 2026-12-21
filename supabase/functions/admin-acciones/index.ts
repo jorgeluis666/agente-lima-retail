@@ -23,9 +23,14 @@ import { CODIGO_VALIDO, generarCodigo, normalizarCodigo } from "../_compartido/c
 import { anotar } from "../_shared/base.ts";
 import {
   CLAVE_PROMPT,
+  CLAVE_PROMPT_CAMPO,
+  CLAVES_PROMPT,
+  claveDePromptValida,
+  MODELO_CAMPO_POR_DEFECTO,
   MODELOS_CONFIG,
   MODELO_POR_DEFECTO,
   PROMPT_DE_FABRICA,
+  PROMPT_DE_FABRICA_CAMPO,
   validarPromptConfig,
 } from "../_compartido/asistente-config.js";
 
@@ -112,19 +117,29 @@ Deno.serve(async (peticion) => {
     //
     // Global (no es de ninguna cuenta), así que se resuelve antes de pedir `tenant_id`. Solo cambia cómo habla
     // y pregunta el asistente: lo que puede tocar lo fija el código. Cada cambio queda en la bitácora.
+    // Hay más de un prompt maestro (el del chat y el del botón «Sugerir con IA»): `payload.clave` dice cuál.
+    // Sin clave se entiende el del chat. Una clave que no esté en la lista se rechaza.
+    const clavePrompt = payload.clave === undefined ? CLAVE_PROMPT : String(payload.clave);
+    if (accion.startsWith("prompt_config_") && !claveDePromptValida(clavePrompt)) {
+      return responder({ error: "Ese prompt no existe." }, 400);
+    }
     if (accion === "prompt_config_leer") {
       const { data: filas, error } = await db.from("lr_agente_prompt_versiones")
         .select("version, modelo, nota, activa, creado_at, creado_por")
-        .eq("clave", CLAVE_PROMPT).order("version", { ascending: false }).limit(30);
+        .eq("clave", clavePrompt).order("version", { ascending: false }).limit(30);
       if (error) throw error;
       const { data: activa, error: e2 } = await db.from("lr_agente_prompt_versiones")
-        .select("version, prompt, modelo, nota, creado_at").eq("clave", CLAVE_PROMPT).eq("activa", true).maybeSingle();
+        .select("version, prompt, modelo, nota, creado_at").eq("clave", clavePrompt).eq("activa", true).maybeSingle();
       if (e2) throw e2;
       return responder({
         ok: true,
+        clave: clavePrompt,
+        claves: CLAVES_PROMPT,
         versiones: filas ?? [],
         activa: activa ?? null,
-        fabrica: { prompt: PROMPT_DE_FABRICA, modelo: MODELO_POR_DEFECTO },
+        fabrica: clavePrompt === CLAVE_PROMPT_CAMPO
+          ? { prompt: PROMPT_DE_FABRICA_CAMPO, modelo: MODELO_CAMPO_POR_DEFECTO }
+          : { prompt: PROMPT_DE_FABRICA, modelo: MODELO_POR_DEFECTO },
         modelos: MODELOS_CONFIG,
       });
     }
@@ -134,7 +149,7 @@ Deno.serve(async (peticion) => {
       if (!Number.isInteger(version) || version < 1) return responder({ error: "Esa versión no es válida." }, 400);
       const { data, error } = await db.from("lr_agente_prompt_versiones")
         .select("version, prompt, modelo, nota, activa, creado_at")
-        .eq("clave", CLAVE_PROMPT).eq("version", version).maybeSingle();
+        .eq("clave", clavePrompt).eq("version", version).maybeSingle();
       if (error) throw error;
       if (!data) return responder({ error: "No existe esa versión." }, 404);
       return responder({ ok: true, version: data });
@@ -147,12 +162,12 @@ Deno.serve(async (peticion) => {
       const motivo = validarPromptConfig(prompt, modelo, notaVersion);
       if (motivo) return responder({ error: motivo }, 400);
       const { data: version, error } = await db.rpc("lr_agente_guardar_prompt", {
-        p_clave: CLAVE_PROMPT, p_prompt: prompt, p_modelo: modelo, p_nota: notaVersion || null, p_user: adminId,
+        p_clave: clavePrompt, p_prompt: prompt, p_modelo: modelo, p_nota: notaVersion || null, p_user: adminId,
       });
       if (error) throw error;
       await db.from("lr_agente_admin_logs").insert({
         admin_user_id: adminId, admin_email: adminCorreo, accion: "prompt_config_guardar",
-        detalle: { version, modelo, largo: prompt.length }, nota: notaVersion || null,
+        detalle: { clave: clavePrompt, version, modelo, largo: prompt.length }, nota: notaVersion || null,
       });
       registrar("prompt maestro guardado por", adminCorreo, "| versión", version, "|", modelo);
       return responder({ ok: true, version });
@@ -161,13 +176,13 @@ Deno.serve(async (peticion) => {
     if (accion === "prompt_config_activar") {
       const version = Number(payload.version);
       if (!Number.isInteger(version) || version < 1) return responder({ error: "Esa versión no es válida." }, 400);
-      const { error } = await db.rpc("lr_agente_activar_prompt", { p_clave: CLAVE_PROMPT, p_version: version });
+      const { error } = await db.rpc("lr_agente_activar_prompt", { p_clave: clavePrompt, p_version: version });
       if (error) {
         if (esMensajeDeLaBase(error)) return responder({ error: error.message }, 400);
         throw error;
       }
       await db.from("lr_agente_admin_logs").insert({
-        admin_user_id: adminId, admin_email: adminCorreo, accion: "prompt_config_activar", detalle: { version },
+        admin_user_id: adminId, admin_email: adminCorreo, accion: "prompt_config_activar", detalle: { clave: clavePrompt, version },
       });
       registrar("prompt maestro: versión", version, "activada por", adminCorreo);
       return responder({ ok: true, version });

@@ -4651,8 +4651,84 @@
 
   let cuponesDatos = {cupones: [], canjes: []};
 
+  // ── «✨ Sugerir con IA» en los campos de texto ────────────────────────────────────────────────────
+  // Un solo componente para todos los campos. Vacío ofrece «Sugerir»; con texto, «Mejorar». La propuesta
+  // aparece debajo y NUNCA reemplaza lo escrito hasta que la persona pulsa «Usar sugerencia». El servidor
+  // (asistente-campo-ia) decide con qué se escribe: aquí solo se manda el campo, lo que hay escrito y un
+  // identificador de la solicitud para que un reintento no se cobre dos veces.
+  function adjuntarBotonIA(campo, opciones) {
+    if (!campo || campo.dataset.ia) return;
+    campo.dataset.ia = opciones.campo;
+    const caja = nodo("div", "ia-caja");
+    const boton = nodo("button", "boton pequeno ia-boton");
+    boton.type = "button";
+    const propuesta = nodo("div", "ia-propuesta");
+    propuesta.hidden = true;
+    caja.append(boton, propuesta);
+    (campo.closest("label") || campo).after(caja);
+
+    let solicitud = null;
+    const rotular = () => { boton.textContent = campo.value.trim() ? "✨ Mejorar con IA" : "✨ Sugerir con IA"; };
+    rotular();
+    campo.addEventListener("input", rotular);
+
+    const mostrar = (texto, esError) => {
+      propuesta.replaceChildren();
+      propuesta.hidden = false;
+      propuesta.className = "ia-propuesta" + (esError ? " ia-error" : "");
+      propuesta.appendChild(nodo("p", "ia-texto", texto));
+      return propuesta;
+    };
+    const cerrar = () => { propuesta.hidden = true; propuesta.replaceChildren(); };
+
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      boton.textContent = "Pensando…";
+      solicitud = solicitud || (crypto.randomUUID ? crypto.randomUUID() : null);
+      try {
+        const {data: {session}} = await db.auth.getSession();
+        const r = await fetch(cfg.url + "/functions/v1/asistente-campo-ia", {
+          method: "POST",
+          headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+          body: JSON.stringify({
+            campo: opciones.campo, valor_actual: campo.value.trim(), solicitud_id: solicitud,
+            contexto_extra: typeof opciones.contexto === "function" ? opciones.contexto() : (opciones.contexto || ""),
+          }),
+        });
+        const cuerpo = await r.json().catch(() => ({}));
+        if (!r.ok || !cuerpo.texto) throw new Error(cuerpo.error || "No pude preparar la sugerencia.");
+        solicitud = null;
+        const caja2 = mostrar(cuerpo.texto);
+        const fila = nodo("div", "ia-acciones");
+        const usar = nodo("button", "boton primario pequeno", "Usar sugerencia");
+        const descartar = nodo("button", "boton pequeno", "Descartar");
+        usar.type = descartar.type = "button";
+        usar.addEventListener("click", () => {
+          campo.value = cuerpo.texto;
+          campo.dispatchEvent(new Event("input", {bubbles: true}));
+          cerrar();
+        });
+        descartar.addEventListener("click", cerrar);
+        fila.append(usar, descartar);
+        caja2.appendChild(fila);
+      } catch (e) {
+        mostrar(mensajeDeError(e), true);
+      } finally {
+        boton.disabled = false;
+        rotular();
+      }
+    });
+  }
+
+  // Mejora tu Agente → Instrucciones y datos del negocio.
+  for (const [id, clave] of [
+    ["cfgNegocioServicios", "servicios"], ["cfgTono", "tono"], ["cfgSaludo", "saludo"], ["cfgSiempre", "siempre"],
+    ["cfgNunca", "nunca"], ["cfgRespuestaSegura", "respuesta_segura"], ["cfgDerivarSi", "derivar"],
+    ["cfgMotivoReunion", "motivo_cita"],
+  ]) adjuntarBotonIA($(id), {campo: clave});
+
   // ── Prompt Maestro del Asistente de Configuración (Super Admin) ─────────────────────────────────
-  let promptDatos = {versiones: [], activa: null, fabrica: null, modelos: []};
+  let promptDatos = {versiones: [], activa: null, fabrica: null, modelos: [], clave: "asistente_configuracion", claves: []};
 
   function estadoPrompt(texto, malo) {
     const p = $("promptEstado");
@@ -4666,6 +4742,13 @@
 
   function pintarPrompt() {
     const sel = $("promptModelo");
+    const selClave = $("promptClave");
+    selClave.replaceChildren(...(promptDatos.claves || []).map((k) => {
+      const o = nodo("option", "", k.nombre);
+      o.value = k.clave;
+      return o;
+    }));
+    selClave.value = promptDatos.clave;
     sel.replaceChildren(...(promptDatos.modelos || []).map((m) => {
       const o = nodo("option", "", m.nombre);
       o.value = m.id;
@@ -4708,8 +4791,11 @@
 
   async function cargarPrompt() {
     try {
-      const r = await llamarAdmin("prompt_config_leer");
-      promptDatos = {versiones: r.versiones || [], activa: r.activa || null, fabrica: r.fabrica || null, modelos: r.modelos || []};
+      const r = await llamarAdmin("prompt_config_leer", null, {clave: promptDatos.clave});
+      promptDatos = {
+        versiones: r.versiones || [], activa: r.activa || null, fabrica: r.fabrica || null, modelos: r.modelos || [],
+        clave: r.clave || promptDatos.clave, claves: r.claves || [],
+      };
       pintarPrompt();
     } catch (e) {
       estadoPrompt("No se pudo cargar: " + mensajeDeError(e), true);
@@ -4718,7 +4804,7 @@
 
   async function verVersionPrompt(numero) {
     try {
-      const r = await llamarAdmin("prompt_config_ver", null, {version: numero});
+      const r = await llamarAdmin("prompt_config_ver", null, {clave: promptDatos.clave, version: numero});
       $("promptTexto").value = r.version.prompt;
       $("promptModelo").value = r.version.modelo;
       cuentaPrompt();
@@ -4731,7 +4817,7 @@
   async function activarVersionPrompt(numero, boton) {
     boton.disabled = true;
     try {
-      await llamarAdmin("prompt_config_activar", null, {version: numero});
+      await llamarAdmin("prompt_config_activar", null, {clave: promptDatos.clave, version: numero});
       await cargarPrompt();
     } catch (e) {
       estadoPrompt("No se pudo activar: " + mensajeDeError(e), true);
@@ -4739,6 +4825,10 @@
     }
   }
 
+  $("promptClave").addEventListener("change", () => {
+    promptDatos.clave = $("promptClave").value;
+    cargarPrompt();
+  });
   $("promptTexto").addEventListener("input", cuentaPrompt);
   $("promptFabrica").addEventListener("click", () => {
     if (!promptDatos.fabrica) return;
@@ -4753,7 +4843,7 @@
     estadoPrompt("Guardando…");
     try {
       const r = await llamarAdmin("prompt_config_guardar", null, {
-        prompt: $("promptTexto").value, modelo: $("promptModelo").value, nota: $("promptNota").value.trim(),
+        clave: promptDatos.clave, prompt: $("promptTexto").value, modelo: $("promptModelo").value, nota: $("promptNota").value.trim(),
       });
       $("promptNota").value = "";
       await cargarPrompt();

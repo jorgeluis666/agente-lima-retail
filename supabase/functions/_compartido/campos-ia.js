@@ -1,0 +1,33 @@
+// Los campos de texto donde el panel ofrece «✨ Sugerir con IA». La lista es CERRADA: la función solo
+// atiende estas claves, con su guía y su largo máximo. Lo que mande el navegador fuera de esta lista se rechaza.
+// Sin dependencias: lo usan Deno y Node.
+
+export const CAMPOS_IA = {
+  saludo: { etiqueta: 'Saludo', max: 160, guia: 'La primera frase con la que el agente recibe a un cliente nuevo por WhatsApp. Una o dos frases cortas, cálidas, sin emojis en exceso. Puede nombrar al negocio. No prometas nada.' },
+  tono: { etiqueta: 'Tono', max: 300, guia: 'Cómo debe sonar el agente: describe en pocas palabras la forma de hablar (por ejemplo cercano, respetuoso, directo). Es una descripción de estilo, no un mensaje al cliente.' },
+  servicios: { etiqueta: 'Qué vende o qué ofrece el negocio', max: 500, guia: 'Una descripción breve y concreta de lo que vende o los servicios que presta, para que el agente sepa de qué habla. Solo lo que el dueño ya dijo o lo que consta en los datos; sin precios.' },
+  siempre: { etiqueta: 'Lo que el agente siempre debe hacer', max: 500, guia: 'Una lista de reglas cortas, una por línea y sin viñetas, que el agente debe cumplir siempre. Cada línea empieza con un verbo.' },
+  nunca: { etiqueta: 'Lo que el agente nunca debe hacer', max: 500, guia: 'Una lista de prohibiciones cortas, una por línea y sin viñetas. Cada línea dice claramente qué no hacer.' },
+  respuesta_segura: { etiqueta: 'Qué contesta cuando no sabe', max: 220, guia: 'La frase que dice el agente cuando no tiene la respuesta: reconoce que no lo sabe, no inventa y ofrece pasar con una persona del equipo. Una o dos frases.' },
+  derivar: { etiqueta: 'Cuándo pasa la conversación a una persona', max: 400, guia: 'Los casos en que el agente debe dejar de contestar y pasar con una persona (por ejemplo reclamos o pagos). Una lista corta, una situación por línea y sin viñetas.' },
+  motivo_cita: { etiqueta: 'Por qué conviene agendar la cita', max: 220, guia: 'Una frase breve que explica al cliente el beneficio de agendar la cita. Sin exagerar ni prometer resultados.' },
+};
+
+export const campoIAValido = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(CAMPOS_IA, c);
+export const MAX_VALOR_ACTUAL = 1500;
+export const MAX_CONTEXTO_EXTRA = 500;
+export const RESERVA_CAMPO = 1500;
+export const SOLICITUD_VALIDA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Deja el texto del modelo listo para el campo: sin markdown ni comillas envolventes, y con el tope del campo. */
+export function limpiarSugerencia(texto, max) {
+  let t = String(texto ?? '').replace(/\r/g, '').trim();
+  t = t.replace(/^```[a-z]*\n?|```$/gi, '').replace(/\*\*|__|^#+\s*/gm, '').replace(/^[-•]\s+/gm, '');
+  t = t.replace(/^["“«]\s*([\s\S]*?)\s*["”»]$/, '$1').trim();
+  if (t.length > max) {
+    const corte = t.slice(0, max);
+    const punto = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('\n'));
+    t = punto > max * 0.5 ? corte.slice(0, punto + 1).trim() : corte.trim();
+  }
+  return t;
+}

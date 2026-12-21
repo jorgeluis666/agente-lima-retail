@@ -68,7 +68,7 @@ test('admin-acciones: el prompt se lee, guarda y activa solo tras comprobar Supe
   assert.match(f, /rpc\("lr_agente_guardar_prompt"/);
   assert.match(f, /rpc\("lr_agente_activar_prompt"/);
   assert.equal((f.match(/accion: "prompt_config_(guardar|activar)"/g) || []).length, 2, 'cada cambio queda en la bitácora');
-  assert.match(f, /prompt_config_guardar[\s\S]{0,400}detalle: \{ version, modelo, largo: prompt\.length \}/, 'la bitácora no guarda el texto entero');
+  assert.match(f, /prompt_config_guardar[\s\S]{0,400}detalle: \{ clave: clavePrompt, version, modelo, largo: prompt\.length \}/, 'la bitácora no guarda el texto entero');
 });
 
 test('panel: sección en Super Admin, con textContent y las cuatro acciones; nada de innerHTML', () => {
