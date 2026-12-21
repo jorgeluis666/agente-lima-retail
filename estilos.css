@@ -1638,6 +1638,36 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 .cambios-aviso { color: #9a3412; font-weight: 500; }
 .cambios-aviso[hidden] { display: none; }
 
+/* ── Resultados de Venta: iconos y diagramación ── */
+#vistaResultados .config-bloque h2 { display: flex; align-items: center; gap: 8px; }
+.ico-titulo { width: 20px; height: 20px; flex: none; color: var(--suave); }
+.ico-titulo.ico-llama { color: #ea580c; }
+.ico-titulo.ico-verde { color: var(--verde); }
+#vistaResultados .res-filtros { gap: 0; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; background: #fff; }
+#vistaResultados .res-filtros .res-filtro { border: 0; border-radius: 0; border-right: 1px solid var(--borde); }
+#vistaResultados .res-filtros .res-filtro:last-child { border-right: 0; }
+#vistaResultados .res-tarjeta { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; }
+.res-icono { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.res-icono .ico-tarjeta { width: 22px; height: 22px; }
+.tono-azul { background: #e0ebff; color: #2563eb; }
+.tono-ambar { background: #fef3c7; color: #b45309; }
+.tono-verde { background: #dcfce7; color: #15803d; }
+.tono-esmeralda { background: #d1fae5; color: #047857; }
+.res-texto { display: flex; flex-direction: column; min-width: 0; }
+.ico-res { flex: none; vertical-align: -2px; }
+.res-cliente { display: flex; align-items: center; gap: 8px; }
+.res-cliente .ico-res { color: var(--suave); }
+.res-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.res-dato { display: inline-flex; align-items: center; gap: 5px; }
+.res-puesto { display: flex; flex-direction: column; align-items: center; gap: 0; color: var(--suave); font-size: var(--texto-pequeno); }
+.res-puesto .ico-res { color: #94a3b8; }
+.res-puesto.primero .ico-res { color: #f59e0b; fill: #fde68a; }
+.res-pedido .boton .ico-res, .res-pedido .boton svg { margin-right: 6px; }
+.res-fila { grid-template-columns: 40px 48px 1fr; }
+.res-vacio { display: flex; align-items: center; gap: 8px; }
+.res-vacio[hidden] { display: none; }
+.res-vacio svg { color: #94a3b8; }
+
 @media (max-width: 860px) {
   :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }
   /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en

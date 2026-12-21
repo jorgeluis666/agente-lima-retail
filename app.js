@@ -3826,6 +3826,32 @@
     return svg;
   }
   const TRAZO_LAPIZ = ["M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"];
+  // Iconos de «Resultados de Venta» (mismo trazo fino que el resto).
+  const TRAZO_RES = {
+    telefono: ["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"],
+    persona: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
+    check: ["M20 6L9 17l-5-5"],
+    ojo: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
+    etiqueta: ["M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z", "M7 7h.01"],
+    reloj: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 6v6l4 2"],
+    estrella: ["M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21.1 7 14.2 2 9.3l6.9-1L12 2z"],
+    consulta: ["M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"],
+    carrito: ["M9 22a1 1 0 1 0 0-2 1 1 0 0 0 0 2z", "M20 22a1 1 0 1 0 0-2 1 1 0 0 0 0 2z", "M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"],
+    caja: ["M21 8l-9-5-9 5v8l9 5 9-5V8z", "M3 8l9 5 9-5", "M12 13v8"],
+    anular: ["M3 7v6h6", "M21 17a9 9 0 0 0-15-6.7L3 13"],
+  };
+  // Un icono suelto, listo para poner junto a un texto.
+  function iconoRes(clave, tam) {
+    const s = iconoSvg(TRAZO_RES[clave], tam || 14);
+    s.setAttribute("class", "ico-res");
+    return s;
+  }
+  // Un dato pequeño con su icono: «🗨 Consultas: 2».
+  function datoRes(clave, texto) {
+    const d = nodo("span", "res-dato");
+    d.append(iconoRes(clave, 14), texto);
+    return d;
+  }
   const TRAZO_MAS = ["M12 5v14", "M5 12h14"];
   const TRAZO_BURBUJA = ["M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z", "M8 10h8", "M8 14h5"];
   const TRAZO_PAPELERA = ["M3 6h18", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6", "M10 11v6", "M14 11v6", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"];
@@ -4562,15 +4588,21 @@
     await firmarFotos(activos.map((f) => f.foto).filter(Boolean));
     $("resRanking").replaceChildren(...activos.map((f, i) => {
       const li = nodo("li", "res-fila");
-      li.append(nodo("span", "res-puesto", String(i + 1)));
+      const puesto = nodo("span", "res-puesto" + (i === 0 ? " primero" : ""));
+      puesto.append(iconoRes("estrella", 20), nodo("span", null, "#" + (i + 1)));
+      li.append(puesto);
       li.append(f.foto ? foto(f.foto, f.nombre, "res-foto") : nodo("span", "res-foto res-sin-foto", "Sin foto"));
       const t = nodo("div", "res-datos");
       t.append(
         nodo("b", null, f.nombre),
         nodo("span", "suave", solesPrecio(f.precio_pen)),
-        nodo("span", "pequeno", "Consultas: " + f.consultas + " · Quieren comprarlo: " + f.intenciones +
-          " · Vendidos: " + f.unidades + (f.unidades === 1 ? " unidad" : " unidades")),
       );
+      const metas = nodo("span", "res-meta pequeno");
+      metas.append(
+        datoRes("consulta", "Consultas: " + f.consultas),
+        datoRes("carrito", "Quieren comprarlo: " + f.intenciones),
+        datoRes("caja", "Vendidos: " + f.unidades + (f.unidades === 1 ? " unidad" : " unidades")));
+      t.append(metas);
       li.append(t);
       return li;
     }));
@@ -4609,13 +4641,14 @@
       const ls = lineas.get(p.id) || [];
       const f = nodo("div", "res-pedido");
       const t = nodo("div", "res-datos");
-      t.append(
-        nodo("b", null, p.wa_id ? "Cliente +" + p.wa_id : "Venta anotada a mano"),
-        nodo("span", null, resumenLineas(ls)),
-        nodo("span", "suave pequeno", "Total estimado " + solesPrecio(subtotalRes(ls)) + " · " + haceCuanto(p.creado_at)),
-      );
+      const cliente = nodo("b", "res-cliente", p.wa_id ? "Cliente +" + p.wa_id : "Venta anotada a mano");
+      if (p.wa_id) cliente.append(iconoRes("telefono", 14), iconoRes("persona", 14));
+      const meta = nodo("span", "res-meta suave pequeno");
+      meta.append(datoRes("etiqueta", "Total estimado " + solesPrecio(subtotalRes(ls))), datoRes("reloj", haceCuanto(p.creado_at)));
+      t.append(cliente, nodo("span", null, resumenLineas(ls)), meta);
       f.append(t);
-      const b = nodo("button", "boton", esDueno() ? "Revisar y confirmar" : "Ver pedido");
+      const b = nodo("button", "boton");
+      b.append(iconoRes(esDueno() ? "check" : "ojo", 16), esDueno() ? "Revisar y confirmar" : "Ver pedido");
       b.type = "button";
       b.addEventListener("click", () => abrirEditor(p, ls));
       f.append(b);
@@ -4627,15 +4660,18 @@
       const ls = lineas.get(p.id) || [];
       const f = nodo("div", "res-pedido");
       const t = nodo("div", "res-datos");
+      const metaV = nodo("span", "res-meta suave pequeno");
+      if (p.wa_id) metaV.append(datoRes("telefono", "Cliente +" + p.wa_id));
+      metaV.append(datoRes("reloj", new Date(p.confirmado_at).toLocaleString("es-PE", {dateStyle: "medium", timeStyle: "short"})));
       t.append(
         nodo("b", null, solesPrecio(p.total_final_pen) + " · " + (ETIQUETA_PAGO[p.metodo_pago] || "")),
         nodo("span", null, resumenLineas(ls)),
-        nodo("span", "suave pequeno", (p.wa_id ? "Cliente +" + p.wa_id + " · " : "") +
-          new Date(p.confirmado_at).toLocaleString("es-PE", {dateStyle: "medium", timeStyle: "short"})),
+        metaV,
       );
       f.append(t);
       if (esDueno()) {
-        const b = nodo("button", "boton", "Anular venta");
+        const b = nodo("button", "boton");
+        b.append(iconoRes("anular", 16), "Anular venta");
         b.type = "button";
         b.addEventListener("click", () => abrirAnular(p.id, "Vas a anular una venta de " + solesPrecio(p.total_final_pen) +
           ". Dejará de contar en tus resultados."));
