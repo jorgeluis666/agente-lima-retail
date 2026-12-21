@@ -3839,6 +3839,10 @@
     carrito: ["M9 22a1 1 0 1 0 0-2 1 1 0 0 0 0 2z", "M20 22a1 1 0 1 0 0-2 1 1 0 0 0 0 2z", "M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"],
     caja: ["M21 8l-9-5-9 5v8l9 5 9-5V8z", "M3 8l9 5 9-5", "M12 13v8"],
     anular: ["M3 7v6h6", "M21 17a9 9 0 0 0-15-6.7L3 13"],
+    billete: ["M2 6h20v12H2z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6 12h.01", "M18 12h.01"],
+    personas: ["M16 20v-1.5A3.5 3.5 0 0 0 12.5 15h-5A3.5 3.5 0 0 0 4 18.5V20", "M10 11.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z", "M19 20v-1.5a3.5 3.5 0 0 0-2.4-3.3", "M15.5 5.2a3.2 3.2 0 0 1 0 5.6"],
+    rayo: ["M13 2L3 14h9l-1 8 10-12h-9l1-8z"],
+    aviso: ["M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z", "M12 9v4", "M12 17h.01"],
   };
   // Un icono suelto, listo para poner junto a un texto.
   function iconoRes(clave, tam) {
@@ -5555,14 +5559,16 @@
     }
   });
 
-  function tarjetaKpi(nombre, cifra, pie, icono) {
+  // La misma tarjeta que en «Resultados de Venta»: el icono en un cuadro de color y, al lado, etiqueta, cifra y pie.
+  function tarjetaKpi(nombre, cifra, pie, icono, tono) {
     const t = nodo("div", "admin-kpi");
-    const nom = nodo("div", "admin-kpi-nombre");
-    if (icono) nom.append(nodo("span", "admin-kpi-icono", icono), " ");
-    nom.append(nombre);
-    t.appendChild(nom);
-    t.appendChild(nodo("div", "admin-kpi-cifra", cifra));
-    t.appendChild(nodo("div", "admin-kpi-pie", pie));
+    const cuadro = nodo("span", "res-icono tono-" + tono);
+    const dibujo = iconoSvg(TRAZO_RES[icono], 22);
+    dibujo.setAttribute("class", "ico-tarjeta");
+    cuadro.append(dibujo);
+    const texto = nodo("div", "admin-kpi-texto");
+    texto.append(nodo("div", "admin-kpi-nombre", nombre), nodo("div", "admin-kpi-cifra", cifra), nodo("div", "admin-kpi-pie", pie));
+    t.append(cuadro, texto);
     return t;
   }
 
@@ -5578,14 +5584,14 @@
           ? " · " + solesAdmin(k.costo_pen)
           : " · sin tipo de cambio para soles");
       cajaKpis.appendChild(tarjetaKpi("Ingreso mensual activo", solesAdmin(k.ingreso_mensual_pen),
-        "Sin contar a Lima Retail", "💰"));
+        "Sin contar a Lima Retail", "billete", "esmeralda"));
       cajaKpis.appendChild(tarjetaKpi("Clientes",
         k.activos + " activos · " + k.en_prueba + " en prueba",
-        k.por_vencer + " vencen en 3 días o menos", "👥"));
+        k.por_vencer + " vencen en 3 días o menos", "personas", "azul"));
       cajaKpis.appendChild(tarjetaKpi("Consumo del ciclo", miles(k.tokens_usados) + " tokens",
-        "Costo de la API: " + costo, "⚡"));
+        "Costo de la API: " + costo, "rayo", "ambar"));
       cajaKpis.appendChild(tarjetaKpi("Alertas", String(k.con_error + k.saldo_bajo),
-        k.con_error + " con error esta semana · " + k.saldo_bajo + " con menos del 10 % de tokens", "⚠️"));
+        k.con_error + " con error esta semana · " + k.saldo_bajo + " con menos del 10 % de tokens", "aviso", "rojo"));
     }
 
     const cajaFiltros = $("adminFiltros");
