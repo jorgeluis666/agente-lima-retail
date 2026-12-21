@@ -1259,6 +1259,18 @@
   }
   $("cfgPedirNombre").addEventListener("change", () => { $("cfgPreguntaNombreCaja").hidden = !$("cfgPedirNombre").checked; });
 
+  // «Formato inteligente» (SQL 430): solo en negocios que venden y si la base ya tiene las columnas.
+  const formatoDisponible = () => !!configFila && Object.hasOwn(configFila, "formato_ia");
+  function ponerFormatoIA() {
+    const ver = modoActual() === "ecommerce" && formatoDisponible();
+    $("bloqueFormatoIA").hidden = !ver;
+    if (!ver) return;
+    $("cfgFormatoIA").checked = configFila.formato_ia === true;
+    $("cfgFormatoCriterio").value = configFila.formato_criterio || "";
+    $("cfgFormatoCriterioCaja").hidden = !$("cfgFormatoIA").checked;
+  }
+  $("cfgFormatoIA").addEventListener("change", () => { $("cfgFormatoCriterioCaja").hidden = !$("cfgFormatoIA").checked; });
+
   function ponerVelocidad(c) {
     $("cfgUsarBotones").checked = c.usar_botones !== false;
     $("cfgUmbralLista").value = String(Math.min(6, Math.max(2, Number(c.umbral_lista) || 4)));
@@ -1270,6 +1282,7 @@
     ponerEstadoVelocidad();
     ponerInterruptorModulos();
     ponerNombre();
+    ponerFormatoIA();
     const ver = modoActual() === "ecommerce" && velocidadDisponible();
     $("pasoVelocidadBoton").hidden = !ver;
     $("pasoDiagnosticoBoton").hidden = !ver;
@@ -1561,6 +1574,10 @@
       if (quiere && !(monto > 0 && monto <= 99999)) throw new Error("Escribe cuántos soles se descuentan por llevar varios modelos.");
       campos.descuento_combo_pen = Math.round(monto * 100) / 100;
       campos.descuento_combo_min = Number($("cfgComboMin").value) || 2;
+    }
+    if (!$("bloqueFormatoIA").hidden) {
+      campos.formato_ia = $("cfgFormatoIA").checked;
+      campos.formato_criterio = $("cfgFormatoCriterio").value.replace(/\s+/g, " ").trim().slice(0, 600);
     }
     if (!$("bloqueNombre").hidden) {
       campos.pedir_nombre = $("cfgPedirNombre").checked;

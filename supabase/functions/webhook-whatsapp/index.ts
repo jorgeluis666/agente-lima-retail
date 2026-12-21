@@ -62,6 +62,7 @@ import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
 import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
+import { resolverFormato, sumarFormato, tipoDeEntrada } from "../_compartido/formato.js";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -304,6 +305,14 @@ async function atender(
   // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
   // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
   const estadoPrevio = (conversacion.estado_ia ?? {}) as Record<string, any>;
+  // «Formato inteligente»: lo que Meta dice de este mensaje y lo que ya se usó, para que el modelo elija el formato.
+  if (ctx.modo === "ecommerce" && config.formato_ia === true) {
+    ctx.formatoDatos = {
+      tipoEntrada: tipoDeEntrada({ media: entrante.media, botonId: entrante.botonId, texto: entrante.texto }),
+      desdeAnuncio: !!entrante.anuncio,
+      usadosAntes: Array.isArray(estadoPrevio.formatos_usados) ? estadoPrevio.formatos_usados.map(String).slice(-5) : [],
+    };
+  }
   // «Pedir el nombre primero»: la primera respuesta de una conversación nueva es solo esa pregunta.
   if (ctx.modo === "ecommerce" && await atajoDeNombre(ctx as any, estadoPrevio)) return;
   // «Me interesa» en una tarjeta del carrusel: llega como botón con el id del modelo. Para el agente es lo mismo que
@@ -358,6 +367,17 @@ async function atender(
   const normal = ctx.modo === "ecommerce" && !resultado.transferido && resultado.veredicto !== "frenado";
   const ofrecidos = normal && ofreceFotos(resultado.texto) ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
   const linkPago = normal && ctx.linkPago && resultado.texto.includes(ctx.linkPago) ? ctx.linkPago : null;
+  // «Formato inteligente»: lo que el modelo pidió, si se puede con lo que hay. Sin pedido o sin ajuste, todo sale como siempre.
+  const candidatos = normal && !linkPago && !ctx.fotosEnviadas ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  const decidido = config.formato_ia === true && ctx.formatoPedido
+    ? resolverFormato(ctx.formatoPedido.formato, {
+      usarBotones: config.usar_botones,
+      modelos: candidatos.length,
+      audioYaEnviado: (ctx.audiosTurno?.enviados.length ?? 0) > 0,
+      linkDePago: !!linkPago,
+    })
+    : null;
+  const formato = decidido?.formato ?? null;
   const armado = buildWhatsAppPayload(
     entrante.waId,
     linkPago
@@ -366,6 +386,10 @@ async function atender(
         mensaje: resultado.texto.split(linkPago).join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || "Aquí puedes pagar:",
         url_cta: { texto: "Pagar ahora", url: linkPago },
       }
+      : formato === "botones" || formato === "lista"
+      ? { mensaje: resultado.texto, tipo_sugerido: formato, opciones: opcionesDeModelos(candidatos, vistosTurno) }
+      : formato === "texto" || formato === "carrusel" || formato === "audio_solo"
+      ? { mensaje: resultado.texto, tipo_sugerido: "texto" }
       : { mensaje: resultado.texto, opciones: opcionesDeModelos(ofrecidos, vistosTurno) },
     config,
   );
@@ -373,8 +397,9 @@ async function atender(
   let waMessageId: string | null = null;
   // Si la respuesta nombra dos o más modelos con foto, se muestran en carrusel (una tarjeta por modelo). Si no se
   // puede, sale la lista o el texto de siempre.
-  const nombrados = normal && !linkPago && !ctx.fotosEnviadas && config.usar_botones
-    ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  // Con «Formato inteligente» solo sale carrusel si el modelo lo pidió y se pudo; sin el ajuste, la regla de siempre.
+  const nombrados = normal && !linkPago && !ctx.fotosEnviadas && config.usar_botones && (formato === null || formato === "carrusel")
+    ? candidatos : [];
   let carruselEnviado = false;
   if (nombrados.length >= 2) {
     const idCarrusel = await enviarCarrusel(ctx as any, resultado.texto, nombrados, vistosTurno as any);
@@ -382,6 +407,8 @@ async function atender(
   }
   if (carruselEnviado) {
     // ya salió
+  } else if (formato === "audio_solo") {
+    // La nota de voz del tema ya salió y responde todo: no se manda el texto. Queda guardado para el historial.
   } else if (armado.tipo !== "texto") {
     try {
       waMessageId = await enviarPayload(cliente, armado.payload);
@@ -412,6 +439,8 @@ async function atender(
       nombre_preguntado: estadoPrevio.nombre_preguntado === true,
       // Las notas de voz que ya salieron en esta conversación (no se repiten).
       audios_enviados: Array.isArray(estadoPrevio.audios_enviados) ? estadoPrevio.audios_enviados : [],
+      // Los formatos usados en la conversación (los últimos 5), para que el modelo no repita el mismo sin motivo.
+      formatos_usados: sumarFormato(estadoPrevio.formatos_usados, config.formato_ia === true ? (carruselEnviado ? "carrusel" : formato === "audio_solo" ? "audio_solo" : armado.tipo) : null),
       at: new Date().toISOString(),
     });
   }
@@ -448,6 +477,7 @@ async function atender(
     intentos: resultado.intentos,
     cita: resultado.citaCreada?.etiqueta ?? null,
     ...(observaciones.length ? { observaciones } : {}),
+    ...(decidido ? { formato: { pedido: ctx.formatoPedido?.formato, aplicado: formato ?? "automatico", motivo: ctx.formatoPedido?.motivo || decidido.motivo, ...(decidido.cambio ? { cambio: decidido.motivo } : {}) } } : {}),
     // Dónde se fue el tiempo, en milisegundos: lo previo (lecturas y descargas), el modelo, las
     // herramientas (catálogo y envío de fotos), el revisor y el envío. Con esto se ve el cuello de botella.
     ms: {
