@@ -70,7 +70,8 @@ test('la pantalla de planes tiene dos bloques y habla sin jerga', () => {
   assert.match(app, /Tu vendedor IA atendiendo 24\/7/);
   assert.match(app, /Tokens Lima Retail al mes/);
   assert.match(app, /clientes nuevos al mes/);
-  assert.doesNotMatch(html, />[^<]*(Webhook|Prompt|WABA|Token API)[^<]*</i);
+  // La sección «Prompt Maestro» es solo de Super Admin (interna, con ese nombre a propósito): no es lo que lee un cliente.
+  assert.doesNotMatch(html.replace(/<section class="admin-prompt"[\s\S]*?<\/section>/, ''), />[^<]*(Webhook|Prompt|WABA|Token API)[^<]*</i);
   assert.match(html, /Conectar mi WhatsApp/);
   assert.doesNotMatch(html, />Conectar con Meta</);
 });

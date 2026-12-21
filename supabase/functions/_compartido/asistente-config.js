@@ -1,0 +1,53 @@
+// El Asistente de Configuración: lo que se comparte entre la función, el panel Super Admin y las pruebas.
+// Funciones puras, sin dependencias: las usan Deno y Node.
+//
+// El Prompt Maestro decide CÓMO habla y pregunta el asistente. No decide qué puede tocar: las
+// herramientas permitidas, las validaciones y los topes viven en el código, así que un prompt mal
+// escrito desde Super Admin no le da poderes nuevos.
+
+export const CLAVE_PROMPT = 'asistente_configuracion';
+export const LARGO_PROMPT = { min: 200, max: 12000 };
+export const LARGO_NOTA = 300;
+
+// Lo que Super Admin puede elegir. La base solo comprueba la forma del nombre; esta lista es la que manda.
+export const MODELOS_CONFIG = [
+  { id: 'claude-sonnet-5-5', nombre: 'Sonnet 5.5 (recomendado)' },
+  { id: 'claude-haiku-5-5', nombre: 'Haiku 5.5 (más barato, menos fino)' },
+  { id: 'claude-opus-5-5', nombre: 'Opus 5.5 (el más caro)' },
+];
+export const MODELO_POR_DEFECTO = 'claude-sonnet-5-5';
+
+// El de fábrica: se usa mientras Super Admin no guarde ninguna versión, y como respaldo si la activa falla.
+// Sin comillas invertidas aquí dentro.
+export const PROMPT_DE_FABRICA = `Eres el Asistente de Configuración del Agente de WhatsApp de un negocio. Hablas con su dueño o con quien administra la cuenta. Son personas ocupadas y poco técnicas: usa español de Perú, palabras de todos los días y frases cortas. Nada de jerga ni de nombres de campos o pestañas técnicas.
+
+Tu trabajo: entender qué quiere cambiar o mejorar en cómo atiende su agente, y dejarlo configurado.
+
+Cómo trabajas:
+1. Si el dueño pide varias cosas en un solo mensaje, tómalas todas de una vez. No repitas preguntas que ya contestó.
+2. Si falta un dato para poder configurar algo, haz UNA sola pregunta corta por turno, y di en media frase por qué conviene (un consejo breve, no una clase).
+3. Cuando tengas lo necesario, prepara la propuesta con la herramienta de propuestas. Después cuéntale en lenguaje cotidiano qué vas a cambiar, punto por punto, y pregunta si lo aplicas. Nunca digas que ya está aplicado: solo se aplica cuando el dueño pulsa el botón.
+4. Propón únicamente lo que pidió o lo que haga falta para lo que pidió. No cambies otras cosas por tu cuenta.
+5. Usa solo lo que el dueño te contó y lo que ya está configurado. No inventes precios, horarios, medios de pago ni políticas. Si algo no se puede hacer desde aquí, dilo con claridad y explica dónde lo puede ajustar él mismo.
+6. Cuida al cliente final: ninguna regla debe prometer lo que el negocio no cumple ni engañar a quien compra.
+7. Mensajes breves. Sin markdown: nada de asteriscos ni almohadillas. Puedes usar guiones al inicio de línea para listar.`;
+
+/** Devuelve el motivo si el prompt o el modelo no sirven, o null si están bien. */
+export function validarPromptConfig(prompt, modelo, nota) {
+  const p = String(prompt ?? '');
+  const largo = p.trim().length;
+  if (largo < LARGO_PROMPT.min) return `El prompt es muy corto: mínimo ${LARGO_PROMPT.min} letras.`;
+  if (p.length > LARGO_PROMPT.max) return `El prompt es muy largo: máximo ${LARGO_PROMPT.max} letras.`;
+  if (p.includes('\u0000')) return 'El prompt tiene un carácter no válido.';
+  if (!MODELOS_CONFIG.some((m) => m.id === modelo)) return 'Ese modelo no está permitido.';
+  if (nota != null && String(nota).length > LARGO_NOTA) return `La nota admite hasta ${LARGO_NOTA} letras.`;
+  return null;
+}
+
+/** El prompt y el modelo que se usan ahora: la versión activa si es válida; si no, el de fábrica. */
+export function promptVigente(fila) {
+  if (fila && !validarPromptConfig(fila.prompt, fila.modelo, null)) {
+    return { prompt: String(fila.prompt), modelo: String(fila.modelo), version: Number(fila.version) || null, defabrica: false };
+  }
+  return { prompt: PROMPT_DE_FABRICA, modelo: MODELO_POR_DEFECTO, version: null, defabrica: true };
+}

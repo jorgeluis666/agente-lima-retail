@@ -4640,6 +4640,7 @@
       adminDatos = {kpis: r.kpis, cuentas: r.cuentas || []};
       pintarAdmin();
       cargarCupones();
+      cargarPrompt();
     } catch (e) {
       aviso.hidden = false;
       aviso.textContent = "No se pudo cargar: " + mensajeDeError(e);
@@ -4649,6 +4650,120 @@
   // ── Cupones de cortesía (Super Admin) ───────────────────────────────────────
 
   let cuponesDatos = {cupones: [], canjes: []};
+
+  // ── Prompt Maestro del Asistente de Configuración (Super Admin) ─────────────────────────────────
+  let promptDatos = {versiones: [], activa: null, fabrica: null, modelos: []};
+
+  function estadoPrompt(texto, malo) {
+    const p = $("promptEstado");
+    p.className = "pequeno" + (malo ? " aviso malo" : "");
+    p.textContent = texto;
+  }
+
+  function cuentaPrompt() {
+    $("promptCuenta").textContent = $("promptTexto").value.length + " de 12000 letras";
+  }
+
+  function pintarPrompt() {
+    const sel = $("promptModelo");
+    sel.replaceChildren(...(promptDatos.modelos || []).map((m) => {
+      const o = nodo("option", "", m.nombre);
+      o.value = m.id;
+      return o;
+    }));
+    const base = promptDatos.activa || promptDatos.fabrica;
+    if (base) {
+      $("promptTexto").value = base.prompt || "";
+      sel.value = base.modelo;
+    }
+    cuentaPrompt();
+    estadoPrompt(promptDatos.activa
+      ? "En uso: versión " + promptDatos.activa.version + " · " + (promptDatos.activa.modelo || "")
+      : "En uso: el texto de fábrica (todavía no guardaste ninguna versión).");
+    const caja = $("promptVersiones");
+    caja.textContent = "";
+    if (!promptDatos.versiones.length) {
+      caja.appendChild(nodo("p", "suave pequeno", "Aún no hay versiones guardadas."));
+      return;
+    }
+    for (const v of promptDatos.versiones) {
+      const fila = nodo("div", "admin-prompt-version" + (v.activa ? " activa" : ""));
+      const info = nodo("div", "admin-prompt-info");
+      info.appendChild(nodo("b", "", "Versión " + v.version + (v.activa ? " · en uso" : "")));
+      info.appendChild(nodo("span", "suave pequeno", " " + v.modelo + " · " + fechaLarga(v.creado_at)));
+      if (v.nota) info.appendChild(nodo("div", "suave pequeno", v.nota));
+      const ver = nodo("button", "boton pequeno", "Ver en el editor");
+      ver.type = "button";
+      ver.addEventListener("click", () => verVersionPrompt(v.version));
+      fila.append(info, ver);
+      if (!v.activa) {
+        const act = nodo("button", "boton pequeno", "Usar esta versión");
+        act.type = "button";
+        act.addEventListener("click", () => activarVersionPrompt(v.version, act));
+        fila.appendChild(act);
+      }
+      caja.appendChild(fila);
+    }
+  }
+
+  async function cargarPrompt() {
+    try {
+      const r = await llamarAdmin("prompt_config_leer");
+      promptDatos = {versiones: r.versiones || [], activa: r.activa || null, fabrica: r.fabrica || null, modelos: r.modelos || []};
+      pintarPrompt();
+    } catch (e) {
+      estadoPrompt("No se pudo cargar: " + mensajeDeError(e), true);
+    }
+  }
+
+  async function verVersionPrompt(numero) {
+    try {
+      const r = await llamarAdmin("prompt_config_ver", null, {version: numero});
+      $("promptTexto").value = r.version.prompt;
+      $("promptModelo").value = r.version.modelo;
+      cuentaPrompt();
+      estadoPrompt("Estás viendo la versión " + numero + " en el editor. Si la guardas, será una versión nueva.");
+    } catch (e) {
+      estadoPrompt("No se pudo abrir: " + mensajeDeError(e), true);
+    }
+  }
+
+  async function activarVersionPrompt(numero, boton) {
+    boton.disabled = true;
+    try {
+      await llamarAdmin("prompt_config_activar", null, {version: numero});
+      await cargarPrompt();
+    } catch (e) {
+      estadoPrompt("No se pudo activar: " + mensajeDeError(e), true);
+      boton.disabled = false;
+    }
+  }
+
+  $("promptTexto").addEventListener("input", cuentaPrompt);
+  $("promptFabrica").addEventListener("click", () => {
+    if (!promptDatos.fabrica) return;
+    $("promptTexto").value = promptDatos.fabrica.prompt;
+    $("promptModelo").value = promptDatos.fabrica.modelo;
+    cuentaPrompt();
+    estadoPrompt("Cargué el texto de fábrica en el editor. Aún no se guardó.");
+  });
+  $("promptGuardar").addEventListener("click", async () => {
+    const boton = $("promptGuardar");
+    boton.disabled = true;
+    estadoPrompt("Guardando…");
+    try {
+      const r = await llamarAdmin("prompt_config_guardar", null, {
+        prompt: $("promptTexto").value, modelo: $("promptModelo").value, nota: $("promptNota").value.trim(),
+      });
+      $("promptNota").value = "";
+      await cargarPrompt();
+      estadoPrompt("Listo: la versión " + r.version + " ya está en uso.");
+    } catch (e) {
+      estadoPrompt("No se pudo guardar: " + mensajeDeError(e), true);
+    } finally {
+      boton.disabled = false;
+    }
+  });
 
   async function cargarCupones() {
     const aviso = $("cuponAdmAviso");
