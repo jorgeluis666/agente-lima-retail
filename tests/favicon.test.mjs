@@ -12,3 +12,12 @@ test('favicon: enlaces en el head y archivos presentes', () => {
   const png = readFileSync(new URL('../favicon-32.png', import.meta.url));
   assert.equal(png.subarray(1, 4).toString(), 'PNG');
 });
+
+test('el botón «Ayuda por WhatsApp» es verde de WhatsApp y algo más ancho que las tarjetas del menú', () => {
+  const css = readFileSync(new URL('../estilos.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const bloque = css.slice(css.indexOf('.soporte-menu {\n  display'), css.indexOf('.soporte-menu:hover'));
+  assert.match(bloque, /background: var\(--verde-wa\)/);
+  assert.match(bloque, /width: calc\(100% \+ 16px\); margin: 0 -8px 12px/);
+  assert.match(css, /--verde-wa: #1da851; --verde-wa-oscuro: #178a42/);
+  assert.doesNotMatch(bloque, /var\(--azul/);
+});
