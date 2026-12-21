@@ -820,7 +820,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 /* La ayuda por WhatsApp vive en el menú lateral, encima de los datos de la cuenta. */
 .soporte-menu {
   display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box;
-  width: calc(100% + 16px); margin: 0 -8px 12px; padding: 12px 16px;
+  width: calc(100% + 16px); margin: 0 -8px 12px; padding: 18px 16px;
   background: var(--verde-wa); border-color: var(--verde-wa); color: #fff; font-weight: 600; text-decoration: none;
   text-align: left; line-height: 1.2;
 }
