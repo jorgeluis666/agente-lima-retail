@@ -27,7 +27,53 @@ export const CAMPOS_IA = {
 export const campoIAValido = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(CAMPOS_IA, c);
 export const MAX_VALOR_ACTUAL = 1500;
 export const MAX_CONTEXTO_EXTRA = 500;
-export const RESERVA_CAMPO = 1500;
+// Es solo un margen que se aparta antes de llamar al modelo (se libera al terminar): con 3 alternativas la respuesta es más larga.
+export const RESERVA_CAMPO = 4000;
+export const ALTERNATIVAS = 3;
+export const MAX_ETIQUETA = 40;
+
+// Los ajustes rápidos («pastillas») del panel: lista CERRADA, la misma que PASTILLAS_IA de app.js. El navegador manda la
+// clave y el servidor pone la instrucción: nada que escriba el navegador llega al modelo como instrucción.
+export const AJUSTES_IA = {
+  casual: 'Hazlo más casual y cercano, como se habla por chat.',
+  formal: 'Hazlo más formal y respetuoso.',
+  calido: 'Hazlo más cálido y amable.',
+  directo: 'Hazlo más directo: ve al punto.',
+  consultivo: 'Hazlo más consultivo: que asesore y pregunte antes de ofrecer.',
+  corto: 'Acórtalo: menos palabras, la misma idea.',
+  claro: 'Hazlo más claro y fácil de entender, sin cambiar lo que dice.',
+  estandar: 'Propón reglas estándar que suelen servir a un negocio como este, usando solo lo que consta en los datos; no inventes montos, plazos ni condiciones.',
+  mas: 'Añade más palabras o variantes parecidas, sin quitar las que ya hay.',
+  menos: 'Quita las palabras demasiado generales y deja las que identifican bien el tema.',
+};
+export const ajusteValido = (a) => typeof a === 'string' && Object.prototype.hasOwnProperty.call(AJUSTES_IA, a);
+
+/**
+ * Lee las alternativas que devolvió el modelo (JSON {alternativas:[{etiqueta, texto}]}). Cada texto se limpia y se recorta
+ * al tope del campo; se quitan las vacías y las repetidas. Si el modelo no devolvió JSON, no se inventa nada: lista vacía.
+ * @param {unknown} salida
+ * @param {number} max
+ * @returns {{etiqueta: string, texto: string}[]}
+ */
+export function leerAlternativas(salida, max) {
+  const crudo = String(salida ?? '');
+  const i = crudo.indexOf('{');
+  const f = crudo.lastIndexOf('}');
+  if (i < 0 || f <= i) return [];
+  let datos;
+  try { datos = JSON.parse(crudo.slice(i, f + 1)); } catch { return []; }
+  const lista = Array.isArray(datos?.alternativas) ? datos.alternativas : [];
+  const vistos = new Set();
+  const salidaFinal = [];
+  for (const a of lista) {
+    const texto = limpiarSugerencia(typeof a?.texto === 'string' ? a.texto : '', max);
+    if (!texto || vistos.has(texto.toLowerCase())) continue;
+    vistos.add(texto.toLowerCase());
+    salidaFinal.push({ etiqueta: String(a?.etiqueta ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_ETIQUETA), texto });
+    if (salidaFinal.length >= ALTERNATIVAS) break;
+  }
+  return salidaFinal;
+}
 export const SOLICITUD_VALIDA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Deja el texto del modelo listo para el campo: sin markdown ni comillas envolventes, y con el tope del campo. */

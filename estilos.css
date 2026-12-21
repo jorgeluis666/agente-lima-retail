@@ -1018,13 +1018,42 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .boton-grande { --boton-alto: 44px; padding-left: 20px; padding-right: 20px; }
 .cv-entendi { margin: 0 0 8px; padding: 8px 10px; background: var(--azul-suave); border-radius: 8px; white-space: pre-wrap; }
 .ac-form textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
-.ia-caja { margin: 6px 0 4px; }
+.ia-caja { margin: 6px 0 4px; grid-column: 1 / -1; }
 .ia-propuesta { margin-top: 8px; padding: 12px; background: var(--azul-suave); border: 1px solid var(--borde); border-radius: 10px; }
 .ia-propuesta .ia-texto { margin: 0 0 10px; white-space: pre-wrap; }
 .ia-propuesta.ia-error { background: #fff4f4; }
 .ia-propuesta.ia-error .ia-texto { margin: 0; color: var(--rojo); }
 .regla-fila .ia-caja { flex: 0 0 100%; margin: 0; }
 .ia-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+/* El botón de IA y sus pastillas de ajuste rápido. */
+.ia-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ia-pastilla {
+  padding: 4px 12px; border: 1px solid var(--borde); border-radius: 999px; background: #fff;
+  font: inherit; font-size: var(--texto-pequeno); cursor: pointer;
+}
+.ia-pastilla:hover:not(:disabled) { background: var(--violeta-suave); border-color: var(--violeta-linea); }
+.ia-pastilla:disabled { opacity: .6; cursor: default; }
+/* La tarjeta «Sugerencia de IA»: el mismo marco con degradado de las demás propuestas de la IA. */
+.ia-tarjeta:not([hidden]) {
+  margin-top: 10px; padding: 14px 16px; border: 2px solid transparent; border-radius: 16px;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
+}
+.ia-tarjeta.ia-error { background: linear-gradient(#fff4f4, #fff4f4) padding-box, linear-gradient(120deg, #fca5a5, #fecaca) border-box; }
+.ia-tarjeta.ia-error .ia-texto { margin: 0; color: var(--rojo); }
+.ia-tarjeta-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ia-tarjeta-titulo { color: var(--violeta); font-weight: 600; font-size: var(--texto-pequeno); }
+.ia-cerrar { border: 0; background: transparent; font-size: var(--subtitulo); line-height: 1; cursor: pointer; }
+.ia-sub { margin: 4px 0 10px; }
+.ia-alts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.ia-alt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; cursor: pointer; background: #fff; }
+.ia-caja label.ia-alt, .config .ia-caja label.ia-alt { display: flex; text-transform: none; letter-spacing: normal; font-weight: 400; font-size: var(--texto); margin: 0; }
+.ia-caja .ia-alt span { text-transform: none; letter-spacing: normal; font-weight: 400; font-size: var(--texto); }
+.ia-caja .ia-alt small { font-size: var(--texto-pequeno); margin-top: 0; }
+.ia-alt input[type="radio"] { width: auto; flex: 0 0 auto; margin: 3px 0 0; }
+.ia-alt.elegida { border-color: var(--azul); background: var(--azul-suave); }
+.ia-alt input { margin-top: 3px; }
+.ia-alt-cuerpo { display: flex; flex-direction: column; gap: 2px; white-space: pre-wrap; }
+.ia-tonos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .admin-prompt-campo { display: block; margin: 12px 0; }
 .admin-prompt-campo select, .admin-prompt-campo input, .admin-prompt-campo textarea {
   display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: var(--campo-texto);

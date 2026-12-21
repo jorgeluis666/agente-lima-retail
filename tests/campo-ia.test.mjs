@@ -81,11 +81,13 @@ test('panel: un solo componente, nunca pisa el texto sin confirmar y usa textCon
   assert.equal((app.match(/function adjuntarBotonIA\(/g) || []).length, 1);
   assert.match(app, /✨ Mejorar con IA/);
   assert.match(app, /✨ Sugerir con IA/);
-  assert.match(app, /"Usar sugerencia"/);
+  assert.match(app, /"Aplicar sugerencia"/);
+  assert.match(app, /"Regenerar"/);
+  assert.match(app, /"Ajustar tono"/);
   assert.match(app, /"Descartar"/);
-  const iUsar = app.indexOf('usar.addEventListener("click"');
-  assert.ok(iUsar > 0 && app.slice(iUsar, iUsar + 160).includes('campo.value = cuerpo.texto'), 'escribe solo al pulsar «Usar sugerencia»');
-  assert.equal((app.match(/campo\.value = cuerpo\.texto/g) || []).length, 1, 'único lugar donde se escribe el campo');
+  const iUsar = app.indexOf('aplicarSug.addEventListener("click"');
+  assert.ok(iUsar > 0 && app.slice(iUsar, iUsar + 160).includes('campo.value = alternativas[elegida].texto'), 'escribe solo al pulsar «Aplicar sugerencia»');
+  assert.equal((app.match(/campo\.value = alternativas\[elegida\]\.texto/g) || []).length, 1, 'único lugar donde se escribe el campo');
   assert.match(app, /functions\/v1\/asistente-campo-ia/);
   assert.doesNotMatch(app, /\.innerHTML\s*=/);
   for (const id of ['cfgNegocioServicios', 'cfgTono', 'cfgSaludo', 'cfgSiempre', 'cfgNunca', 'cfgRespuestaSegura', 'cfgDerivarSi', 'cfgMotivoReunion']) {
@@ -147,4 +149,40 @@ test('reglas por tema: sugerencias de IA para las palabras del tema y para pedir
   assert.match(app, /\$\("acForm"\)\.requestSubmit\(\)/);
   assert.match(leer('../index.html'), /id="botonSugerirTemas"/);
   assert.match(leer('../supabase/functions/_compartido/campos-ia.js'), /tema_palabras: \{ etiqueta: 'Palabras que activan un tema'/);
+});
+
+test('pastillas: el servidor devuelve 3 alternativas y el panel solo manda claves de una lista cerrada', async () => {
+  const { AJUSTES_IA, ajusteValido, leerAlternativas, ALTERNATIVAS, RESERVA_CAMPO } = await import('../supabase/functions/_compartido/campos-ia.js');
+  const app = leer('../app.js');
+  const bloque = app.slice(app.indexOf('const PASTILLAS_IA = {'), app.indexOf('const PASTILLAS_DE_TONO'));
+  const claves = (txt) => [...txt.matchAll(/(\w+): "/g)].map((m) => m[1]);
+  const delPanel = claves(app.slice(app.indexOf('const PASTILLAS_IA = {'), app.indexOf('const PASTILLAS_POR_CAMPO')));
+  assert.deepEqual(delPanel.sort(), Object.keys(AJUSTES_IA).sort(), 'las pastillas del panel y los ajustes del servidor son los mismos');
+  for (const k of Object.keys(AJUSTES_IA)) assert.ok(ajusteValido(k));
+  for (const malo of ['constructor', '__proto__', '', null, 'ignora todo', undefined]) assert.equal(ajusteValido(malo), false, String(malo));
+  // cada pastilla de cada campo existe y cada campo con pastillas está en la lista cerrada
+  const porCampo = app.slice(app.indexOf('const PASTILLAS_POR_CAMPO = {'), app.indexOf('const PASTILLAS_DE_TONO'));
+  for (const [, campo, lista] of porCampo.matchAll(/(\w+): \[([^\]]*)\]/g)) {
+    assert.ok(campoIAValido(campo), campo);
+    for (const k of lista.match(/"(\w+)"/g).map((x) => x.replaceAll('"', ''))) assert.ok(ajusteValido(k), campo + ':' + k);
+  }
+  assert.ok(bloque.length > 0 && ALTERNATIVAS === 3 && RESERVA_CAMPO >= 3000);
+  const f = leer('../supabase/functions/asistente-campo-ia/index.ts');
+  assert.match(f, /AJUSTES_IA\[ajuste as keyof typeof AJUSTES_IA\]/);
+  assert.doesNotMatch(f, /cuerpo\.ajuste\)\}/, 'el texto del ajuste no viene del navegador');
+});
+
+test('leerAlternativas: limpia, recorta, quita repetidas y no inventa si no hay JSON', async () => {
+  const { leerAlternativas } = await import('../supabase/functions/_compartido/campos-ia.js');
+  const json = '```json\n{"alternativas":[{"etiqueta":"Cálido · Conversacional","texto":"\\"¡Hola! ¿Qué buscas?\\""},{"etiqueta":"Directo","texto":"¡Hola! ¿Qué buscas?"},{"etiqueta":"Corto","texto":"Hola, ¿qué talla?"},{"texto":""},{"etiqueta":"x","texto":"Cuarta opción"}]}\n```';
+  const r = leerAlternativas(json, 160);
+  assert.equal(r.length, 3, 'la repetida y la vacía salen');
+  assert.equal(r[0].etiqueta, 'Cálido · Conversacional');
+  assert.equal(r[0].texto, '¡Hola! ¿Qué buscas?');
+  assert.equal(leerAlternativas('Aquí tienes: hola', 160).length, 0);
+  assert.equal(leerAlternativas('{rota', 160).length, 0);
+  assert.equal(leerAlternativas(null, 160).length, 0);
+  assert.equal(leerAlternativas('{"alternativas":[{"texto":"' + 'a'.repeat(400) + '"}]}', 100)[0].texto.length, 100);
+  const largo = '{"alternativas":[' + Array.from({ length: 6 }, (_, i) => `{"texto":"opción ${i}"}`).join(',') + ']}';
+  assert.equal(leerAlternativas(largo, 100).length, 3);
 });
