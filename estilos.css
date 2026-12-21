@@ -750,6 +750,7 @@ a { color: var(--azul); }
   appearance: none; display: block; width: 100%; text-align: left; border: 0; background: none;
   font: inherit; font-size: 14px; color: var(--suave); padding: 8px 10px; border-radius: 6px; cursor: pointer;
 }
+a.paso { text-decoration: none; box-sizing: border-box; }
 .paso:hover { background: var(--fondo); color: var(--tinta); }
 .paso.activo { background: var(--azul-suave); color: var(--azul-oscuro); font-weight: 500; }
 .paso:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
