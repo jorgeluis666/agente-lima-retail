@@ -1024,6 +1024,12 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .ia-propuesta.ia-error { background: #fff4f4; }
 .ia-propuesta.ia-error .ia-texto { margin: 0; color: var(--rojo); }
 .regla-fila .ia-caja { flex: 0 0 100%; margin: 0; }
+/* Una regla en una sola fila: campo, botón de IA y Quitar. La tarjeta de sugerencias baja a su propia línea. */
+.regla-fila .ia-compacta, .regla-fila .ia-compacta .ia-fila { display: contents; }
+.regla-fila .ia-compacta .ia-boton { order: 1; }
+.regla-fila > .boton { order: 2; }
+.regla-fila .ia-compacta .ia-tarjeta { order: 3; flex: 0 0 100%; }
+.ia-ajustes { margin: 8px 0 0; }
 .ia-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 /* El botón de IA y sus pastillas de ajuste rápido. */
 .ia-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
