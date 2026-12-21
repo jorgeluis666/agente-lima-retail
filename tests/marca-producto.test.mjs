@@ -40,12 +40,13 @@ test('el agente puede buscar por marca y el estado la usa', () => {
 
 test('panel: columna y campo Marca, sin repetirla entre los atributos', () => {
   const h = leer('index.html');
-  assert.match(h, /<th scope="col">Producto y descripción<\/th><th scope="col">Marca<\/th><th scope="col">Precio/);
+  assert.match(h, /<tr id="prodCabecera">/);
   const a = leer('app.js');
   assert.match(a, /clave: "marca", etiqueta: "Marca"/);
   assert.match(a, /celdaTabla\("Marca"/);
   assert.match(a, /k\.toLowerCase\(\) !== "marca"/);
-  assert.match(a, /td\.colSpan = 8/);
+  assert.match(a, /td\.colSpan = document\.querySelectorAll\("#prodCabecera th"\)\.length \|\| 8/);
+  assert.match(a, /\{key: "marca", label: "Marca"\}, \{key: "precio", label: "Precio \/ Oferta"\}/);
   assert.match(leer('supabase/functions/asistente-catalogo/index.ts'), /MARCA: pon siempre la marca en el atributo «marca»/);
   assert.match(leer('supabase/sql/300-marcas-demo.sql'), /not \(coalesce\(p\.atributos, '\{\}'::jsonb\) \? 'marca'\)/);
 });

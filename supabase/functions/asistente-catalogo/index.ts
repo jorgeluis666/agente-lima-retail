@@ -47,6 +47,7 @@ import {
   tipoDeImagen,
   validarProducto,
 } from "../_compartido/catalogo.js";
+import { agregarColumna, contarConDato, TIPOS_COLUMNA } from "../_compartido/columnas-catalogo.js";
 
 const BUCKET = "productos-catalogo";
 const MAX_VUELTAS = 3;
@@ -229,6 +230,51 @@ const HERRAMIENTA_LOTE: Anthropic.Tool = {
   },
 };
 
+const HERRAMIENTA_COLUMNA: Anthropic.Tool = {
+  name: "crear_columna_catalogo",
+  description:
+    "Crea una COLUMNA nueva en la tabla «Catálogo de Productos» del panel (por ejemplo «Uso», «Tipo de pisada»). " +
+    "Úsala cuando el dueño pida una columna: SÍ puedes crearla, no digas que no se puede. El dato de cada producto " +
+    "se sigue guardando en sus atributos (clave = el nombre en minúsculas), así que si ya existe en los productos " +
+    "aparece al instante. Cuando devuelva el resultado, confírmale en una frase cuántos productos ya muestran el dato.",
+  input_schema: {
+    type: "object",
+    properties: {
+      nombre: { type: "string", description: "cómo se llama la columna, corto (máx. 30 letras)" },
+      tipo: { type: "string", enum: TIPOS_COLUMNA, description: "texto (por defecto), numero o lista" },
+      despues_de: { type: "string", description: "nombre de la columna después de la cual va, p. ej. «Marca»; sin esto va al final" },
+    },
+    required: ["nombre"],
+  },
+};
+
+// Una columna nueva del catálogo es del NEGOCIO (va a su configuración), no del borrador. El dato de cada producto
+// ya vive en `atributos`: aquí solo se agrega la columna y se cuenta cuántos productos ya la tienen.
+async function crearColumna(tenant: string, entrada: Record<string, any>, existentes: any[]) {
+  const { data, error } = await db.from("lr_suite_agenda_config").select("columnas_catalogo").eq("tenant_id", tenant).maybeSingle();
+  if (error || !data) {
+    console.error("[asistente-catalogo] columna", error);
+    return { ok: false, nota: "Todavía no se pueden crear columnas (falta una actualización de la base o la configuración del negocio). Díselo al dueño con amabilidad." };
+  }
+  const r = agregarColumna(data.columnas_catalogo, { label: entrada?.nombre, tipo: entrada?.tipo, despues_de: entrada?.despues_de });
+  if (!r.ok) return { ok: false, nota: r.error };
+  const { error: errEsc } = await db.from("lr_suite_agenda_config").update({ columnas_catalogo: r.columnas }).eq("tenant_id", tenant);
+  if (errEsc) {
+    console.error("[asistente-catalogo] columna", errEsc);
+    return { ok: false, nota: "No se pudo guardar la columna. Pídele que lo intente de nuevo." };
+  }
+  const conDato = contarConDato(existentes, r.columna.key);
+  return {
+    ok: true,
+    columna: r.columna.label,
+    ya_existia: !!(r as any).ya_existia,
+    productos_con_dato: conDato,
+    productos_en_total: existentes.length,
+    nota: "La columna ya está en la tabla del panel (puede que tenga que tocar «Actualizar»). Confírmale al dueño en una frase " +
+      (conDato ? `y dile que ya se muestra el dato en ${conDato} de sus ${existentes.length} productos.` : "y dile que se llena cuando le des el dato de cada producto."),
+  };
+}
+
 const HERRAMIENTA_COBRO: Anthropic.Tool = {
   name: "guardar_datos_cobro",
   description:
@@ -300,6 +346,9 @@ CARGA EN LOTE (varias fichas en un mismo mensaje):
   tachado o «Precio en tiendas» y otro grande de venta), el PRECIO es el de venta, sin oferta, y el otro va en atributos
   como «Precio en tiendas». No escribas descripción: es opcional y alarga la espera. Si dice que hay stock o «último
   par», disponible = true. Atributos cortos: talla, color. Los pares que quedan van en el campo stock (un número).
+  COLUMNAS: si el dueño pide una columna nueva en la tabla del catálogo («crea una columna Uso», «agrega Tipo de pisada
+  después de Marca»), usa crear_columna_catalogo. SÍ puedes: nunca digas que no se puede crear una columna. El dato de
+  cada producto va en atributos con ese mismo nombre en minúsculas (p. ej. «uso»).
   MARCA: pon siempre la marca en el atributo «marca» (Hoka, Brooks, Saucony, On, Autry…), tal como se lee en el flyer o
   en el nombre, y deja el nombre como el modelo completo («Hoka Mach 6»). Si no se lee ninguna marca, no la inventes.
   COLOR: el color se identifica MIRANDO LA FOTO del producto y se escribe SIEMPRE en español, en palabras que entienda un
@@ -715,7 +764,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
         max_tokens: 2500,   // cargar seis fichas de una vez no cabe en 1024
         system: sistema,
         messages: mensajes,
-        tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO],
+        tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO, HERRAMIENTA_COLUMNA],
       } as any) as Anthropic.Message;
       reloj.ia += Date.now() - tModelo;
       reloj.vueltas++;
@@ -737,6 +786,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       let sinNovedad = true;
       for (const llamada of usos) {
         const salida: any = llamada.name === "guardar_datos_cobro" ? await guardarCobro(tenant, llamada.input as any)
+          : llamada.name === "crear_columna_catalogo" ? await crearColumna(tenant, llamada.input as any, existentes ?? [])
           : llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
           : llamada.name === "aplicar_a_todos" ? aplicarATodos(b, llamada.input as any)
           : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? []);
