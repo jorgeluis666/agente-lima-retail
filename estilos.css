@@ -1879,3 +1879,9 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 /* El nombre del panel va siempre en una sola línea, y el botón de minimizar vive en la barra de arriba del panel derecho. */
 .lateral-nombre { white-space: nowrap; }
 .superior > .lateral-toggle { align-self: center; }
+
+/* Las dos zonas de «Afinación de criterio» trabajan con la IA: llevan el mismo marco con degradado que el chat del Asistente. */
+details.config-bloque[data-paso="criterio"] {
+  border: 2px solid transparent; border-radius: 16px;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
+}
