@@ -1000,6 +1000,10 @@
       etiquetado("crit-respuesta", "Lo que quieres que conteste", c?.respuesta_pulida,
         "La primera consulta es gratuita y dura 30 minutos."),
       quitar);
+    adjuntarBotonIA(caja.querySelector(".crit-respuesta"), {
+      campo: "criterio",
+      contexto: () => "Pregunta del cliente: " + (caja.querySelector(".crit-pregunta")?.value.trim() || "(todavía sin escribir)"),
+    });
     return caja;
   }
 
@@ -1573,6 +1577,18 @@
       });
       fila.append(campo, quitar);
       filas.appendChild(fila);
+      // El botón de IA va dentro de la fila (se quita con ella) y debajo de la casilla: la fila admite salto de línea.
+      const tema = cont.closest(".tema");
+      const momento = MOMENTOS.find((m) => cont.id.startsWith(m.pref));
+      const siempre = cont.classList.contains("tema-siempre") || /Siempre$/.test(cont.id);
+      adjuntarBotonIA(campo, {
+        campo: siempre ? "regla_siempre" : "regla_nunca",
+        despuesDe: quitar,
+        contexto: () => tema
+          ? "Tema: " + (tema.querySelector(".tema-nombre")?.value.trim() || "(sin nombre)")
+            + ". El cliente lo activa con estas palabras: " + (tema.querySelector(".tema-palabras")?.value.trim() || "(sin definir)") + "."
+          : "Momento del agente: " + (momento?.nombre || "general") + ".",
+      });
       return campo;
     };
     anadir.addEventListener("click", () => { const c = nueva(""); avisar(); c.focus(); });
@@ -4658,6 +4674,7 @@
   // identificador de la solicitud para que un reintento no se cobre dos veces.
   function adjuntarBotonIA(campo, opciones) {
     if (!campo || campo.dataset.ia) return;
+    // `despuesDe`: dónde se pone el botón cuando el campo está en una fila que no debe romperse (reglas).
     campo.dataset.ia = opciones.campo;
     const caja = nodo("div", "ia-caja");
     const boton = nodo("button", "boton pequeno ia-boton");
@@ -4665,7 +4682,7 @@
     const propuesta = nodo("div", "ia-propuesta");
     propuesta.hidden = true;
     caja.append(boton, propuesta);
-    (campo.closest("label") || campo).after(caja);
+    (opciones.despuesDe || campo.closest("label") || campo).after(caja);
 
     let solicitud = null;
     const rotular = () => { boton.textContent = campo.value.trim() ? "✨ Mejorar con IA" : "✨ Sugerir con IA"; };
@@ -4724,7 +4741,7 @@
   for (const [id, clave] of [
     ["cfgNegocioServicios", "servicios"], ["cfgTono", "tono"], ["cfgSaludo", "saludo"], ["cfgSiempre", "siempre"],
     ["cfgNunca", "nunca"], ["cfgRespuestaSegura", "respuesta_segura"], ["cfgDerivarSi", "derivar"],
-    ["cfgMotivoReunion", "motivo_cita"],
+    ["cfgMotivoReunion", "motivo_cita"], ["cfgCobroAbono", "cobro_abono"], ["cfgCobroOtros", "cobro_otros"],
   ]) adjuntarBotonIA($(id), {campo: clave});
 
   // ── Prompt Maestro del Asistente de Configuración (Super Admin) ─────────────────────────────────

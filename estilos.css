@@ -537,7 +537,7 @@ a { color: var(--azul); }
 /* Una casilla por regla, con «Quitar» al lado y «+ Añadir regla» debajo. */
 .regla-rotulo { display: block; font-size: var(--texto-pequeno); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
 .reglas-filas { display: flex; flex-direction: column; gap: 6px; margin-top: 5px; }
-.regla-fila { display: flex; gap: 8px; align-items: center; }
+.regla-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .regla-fila input[type="text"] { flex: 1; min-width: 0; margin-top: 0; }
 .reglas-anadir { margin-top: 8px; }
 .momento.tema .regla-grupo { margin-top: 12px; }
@@ -918,6 +918,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .ia-propuesta .ia-texto { margin: 0 0 10px; white-space: pre-wrap; }
 .ia-propuesta.ia-error { background: #fff4f4; }
 .ia-propuesta.ia-error .ia-texto { margin: 0; color: var(--rojo); }
+.regla-fila .ia-caja { flex: 0 0 100%; margin: 0; }
 .ia-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-prompt-campo { display: block; margin: 12px 0; }
 .admin-prompt-campo select, .admin-prompt-campo input, .admin-prompt-campo textarea {
