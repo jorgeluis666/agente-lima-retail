@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=123">
+<link rel="stylesheet" href="estilos.css?v=124">
 </head>
 <body>
 
@@ -916,6 +916,27 @@
               <textarea id="cfgFormatoCriterio" rows="2" maxlength="600" placeholder="Si el cliente manda una nota de voz, respóndele con la nota de voz del tema cuando exista."></textarea>
             </label>
           </div>
+          <!-- Se muestra desde app.js (`ponerUbiDocs`) solo en negocios que venden y si la base ya tiene el SQL 440. -->
+          <div id="bloqueUbiDocs" class="ubidoc" hidden>
+            <h3 class="ubidoc-titulo">Ubicación y documentos para enviar</h3>
+            <p class="suave pequeno">Si cargas estos datos, la IA puede mandar el pin de tu tienda cuando preguntan dónde están, o un PDF
+              (tabla de tallas, catálogo, garantía) cuando conviene. Solo se usan con «Dejar que la IA elija el formato» encendido.</p>
+            <div class="campos">
+              <label>Nombre del lugar
+                <input type="text" id="cfgUbiNombre" maxlength="120" placeholder="Ej.: Tienda Centro">
+              </label>
+              <label>Dirección
+                <input type="text" id="cfgUbiDireccion" maxlength="300" placeholder="Ej.: Av. Principal 123, distrito">
+              </label>
+              <label class="campo-ancho">Coordenadas de Google Maps
+                <input type="text" id="cfgUbiCoords" maxlength="60" placeholder="-12.046400, -77.042800" inputmode="text">
+                <small class="suave">En Google Maps, haz clic derecho sobre tu tienda y copia los dos números que aparecen arriba. Si lo dejas vacío, no se envía ubicación.</small>
+              </label>
+            </div>
+            <div id="cfgDocs" class="ubidoc-docs"></div>
+            <button type="button" class="boton" id="botonAnadirDoc">Añadir un documento (PDF)</button>
+            <small class="suave" id="cfgDocsNota" role="status"></small>
+          </div>
         </section>
 
         <section class="config-bloque" data-paso="velocidad">
@@ -1758,6 +1779,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=123"></script>
+<script src="app.js?v=124"></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
 // «Formato inteligente»: el modelo propone en qué formato sale la respuesta (texto, botones, lista, carrusel o solo
-// la nota de voz) según lo que se sabe de WhatsApp en ese momento; el código decide si se puede y arma el mensaje.
+// la nota de voz, el pin de la tienda o un PDF) según lo que se sabe de WhatsApp en ese momento; el código decide si se puede y arma el mensaje.
 // Funciones puras, sin dependencias: las usan Deno y Node.
 //
 // El modelo NUNCA escribe el payload. Si lo que pide no cabe (un carrusel con una sola foto, botones con el ajuste
 // apagado), no se inventa nada: se devuelve `null` y la respuesta sale como hasta ahora.
 
-export const FORMATOS = ["texto", "botones", "lista", "carrusel", "audio_solo"];
+export const FORMATOS = ["texto", "botones", "lista", "carrusel", "audio_solo", "ubicacion", "documento"];
 
 export const MAX_CRITERIO_FORMATO = 600;
 
@@ -45,7 +45,7 @@ export function criterioLimpio(valor) {
 
 /**
  * El bloque que ve el modelo con los datos de WhatsApp disponibles para este turno.
- * @param {{tipoEntrada?:string, desdeAnuncio?:boolean, usadosAntes?:string[], usarBotones?:boolean, audioYaEnviado?:boolean, criterio?:string}} [d]
+ * @param {{tipoEntrada?:string, desdeAnuncio?:boolean, usadosAntes?:string[], usarBotones?:boolean, audioYaEnviado?:boolean, criterio?:string, ubicacion?:boolean, documentos?:{nombre:string, cuando?:string}[]}} [d]
  * @returns {string}
  */
 export function bloqueDeFormato(d = {}) {
@@ -67,6 +67,12 @@ export function bloqueDeFormato(d = {}) {
     lineas.push("- carrusel: 2 o más modelos que nombras, con foto y precio, uno por tarjeta. Es el más visual.");
   }
   if (d.audioYaEnviado) lineas.push("- audio_solo: solo la nota de voz que ya salió, sin texto. Úsalo solo si esa nota ya responde todo.");
+  if (d.ubicacion) lineas.push("- ubicacion: tu texto y, a continuación, el pin de la tienda en el mapa. Úsalo cuando preguntan dónde están o cómo llegar.");
+  const docs = (Array.isArray(d.documentos) ? d.documentos : []).filter((x) => x && x.nombre);
+  if (docs.length) {
+    lineas.push("- documento: tu texto y, a continuación, un PDF del negocio. Pásalo en el campo «documento», con el nombre EXACTO. Disponibles:");
+    for (const x of docs) lineas.push(`    · «${x.nombre}»${x.cuando ? ` — ${x.cuando}` : ""}`);
+  }
   lineas.push(
     "Solo cuentan los modelos que nombras en tu texto y que encontraste en el catálogo. Si dudas, texto. " +
       "No menciones el formato al cliente.",
@@ -80,8 +86,8 @@ export function bloqueDeFormato(d = {}) {
  * ¿Se puede el formato pedido con lo que hay? Devuelve el formato a aplicar, o `null` para que todo salga como
  * hasta ahora (la regla automática de siempre).
  * @param {unknown} pedido
- * @param {{usarBotones?:boolean, modelos?:number, audioYaEnviado?:boolean, linkDePago?:boolean}} hay
- * @returns {{formato:string|null, cambio:boolean, motivo:string}}
+ * @param {{usarBotones?:boolean, modelos?:number, audioYaEnviado?:boolean, linkDePago?:boolean, ubicacion?:boolean, documentos?:string[], documento?:string}} hay
+ * @returns {{formato:string|null, cambio:boolean, motivo:string, documento?:string}}
  */
 export function resolverFormato(pedido, hay = {}) {
   const n = Math.max(0, Math.trunc(Number(hay.modelos) || 0));
@@ -91,6 +97,15 @@ export function resolverFormato(pedido, hay = {}) {
   if (pedido === "texto") return { formato: "texto", cambio: false, motivo: "ok" };
   if (pedido === "audio_solo") {
     return hay.audioYaEnviado ? { formato: "audio_solo", cambio: false, motivo: "ok" } : { formato: null, cambio: true, motivo: "no_salio_audio" };
+  }
+  // La ubicación y el documento van después del texto: no dependen de los botones ni de cuántos modelos se nombraron.
+  if (pedido === "ubicacion") {
+    return hay.ubicacion ? { formato: "ubicacion", cambio: false, motivo: "ok" } : { formato: "texto", cambio: true, motivo: "sin_ubicacion" };
+  }
+  if (pedido === "documento") {
+    const buscado = String(hay.documento ?? "").trim().toLowerCase();
+    const nombre = (hay.documentos ?? []).find((n) => String(n).trim().toLowerCase() === buscado);
+    return nombre ? { formato: "documento", cambio: false, motivo: "ok", documento: nombre } : { formato: "texto", cambio: true, motivo: "documento_no_existe" };
   }
   if (hay.usarBotones === false) return { formato: "texto", cambio: true, motivo: "botones_apagados" };
   if (n < 2) return { formato: "texto", cambio: true, motivo: "faltan_modelos" };

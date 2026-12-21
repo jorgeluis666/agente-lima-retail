@@ -1885,3 +1885,15 @@ details.config-bloque[data-paso="criterio"] {
   border: 2px solid transparent; border-radius: 16px;
   background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
 }
+
+/* Ubicación y documentos para el Formato inteligente. */
+.ubidoc { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borde); }
+.ubidoc-titulo { margin: 0 0 6px; font-size: var(--texto); font-weight: 600; }
+.ubidoc-docs { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.ubidoc-docs:empty { display: none; }
+.doc-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.doc-fila input[type="text"] { margin: 0; width: 100%; box-sizing: border-box; }
+.doc-archivo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.doc-archivo .doc-estado { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.doc-subir { display: inline-flex; align-items: center; cursor: pointer; margin: 0; font-weight: 500; }
+.doc-subir input { display: none; }

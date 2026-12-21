@@ -63,6 +63,7 @@ import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
 import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { resolverFormato, sumarFormato, tipoDeEntrada } from "../_compartido/formato.js";
+import { enviarDocumentoDelNegocio, enviarUbicacionDeTienda } from "../_shared/ubidoc.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -375,6 +376,9 @@ async function atender(
       modelos: candidatos.length,
       audioYaEnviado: (ctx.audiosTurno?.enviados.length ?? 0) > 0,
       linkDePago: !!linkPago,
+      ubicacion: !!config.ubicacion,
+      documentos: (config.documentos ?? []).map((d) => d.nombre),
+      documento: ctx.formatoPedido.documento,
     })
     : null;
   const formato = decidido?.formato ?? null;
@@ -388,7 +392,7 @@ async function atender(
       }
       : formato === "botones" || formato === "lista"
       ? { mensaje: resultado.texto, tipo_sugerido: formato, opciones: opcionesDeModelos(candidatos, vistosTurno) }
-      : formato === "texto" || formato === "carrusel" || formato === "audio_solo"
+      : formato === "texto" || formato === "carrusel" || formato === "audio_solo" || formato === "ubicacion" || formato === "documento"
       ? { mensaje: resultado.texto, tipo_sugerido: "texto" }
       : { mensaje: resultado.texto, opciones: opcionesDeModelos(ofrecidos, vistosTurno) },
     config,
@@ -422,6 +426,10 @@ async function atender(
   }
   const msEnvio = Date.now() - desdeEnvio;
   await guardarMensajePropio(cliente, entrante.waId, resultado.texto, "asistente", waMessageId);
+  // «Formato inteligente»: el pin de la tienda o un PDF van a continuación del texto (que ya salió). Si falla, se anota.
+  let extraEnviado = false;
+  if (formato === "ubicacion") extraEnviado = await enviarUbicacionDeTienda(cliente, entrante.waId, config);
+  else if (formato === "documento" && decidido?.documento) extraEnviado = await enviarDocumentoDelNegocio(cliente, entrante.waId, config, decidido.documento);
   // «Productos y venta»: la primera vez que la respuesta mostró productos, la nota de voz va después del texto.
   if (normal && vistosTurno.length) await enviarAudioDeProductos(ctx as any, estadoPrevio);
 
@@ -440,7 +448,7 @@ async function atender(
       // Las notas de voz que ya salieron en esta conversación (no se repiten).
       audios_enviados: Array.isArray(estadoPrevio.audios_enviados) ? estadoPrevio.audios_enviados : [],
       // Los formatos usados en la conversación (los últimos 5), para que el modelo no repita el mismo sin motivo.
-      formatos_usados: sumarFormato(estadoPrevio.formatos_usados, config.formato_ia === true ? (carruselEnviado ? "carrusel" : formato === "audio_solo" ? "audio_solo" : armado.tipo) : null),
+      formatos_usados: sumarFormato(estadoPrevio.formatos_usados, config.formato_ia === true ? (carruselEnviado ? "carrusel" : formato === "audio_solo" ? "audio_solo" : (formato === "ubicacion" || formato === "documento") && extraEnviado ? formato : armado.tipo) : null),
       at: new Date().toISOString(),
     });
   }
@@ -477,7 +485,7 @@ async function atender(
     intentos: resultado.intentos,
     cita: resultado.citaCreada?.etiqueta ?? null,
     ...(observaciones.length ? { observaciones } : {}),
-    ...(decidido ? { formato: { pedido: ctx.formatoPedido?.formato, aplicado: formato ?? "automatico", motivo: ctx.formatoPedido?.motivo || decidido.motivo, ...(decidido.cambio ? { cambio: decidido.motivo } : {}) } } : {}),
+    ...(decidido ? { formato: { pedido: ctx.formatoPedido?.formato, aplicado: formato ?? "automatico", ...(decidido?.documento ? { documento: decidido.documento } : {}), ...(formato === "ubicacion" || formato === "documento" ? { extra_enviado: extraEnviado } : {}), motivo: ctx.formatoPedido?.motivo || decidido.motivo, ...(decidido.cambio ? { cambio: decidido.motivo } : {}) } } : {}),
     // Dónde se fue el tiempo, en milisegundos: lo previo (lecturas y descargas), el modelo, las
     // herramientas (catálogo y envío de fotos), el revisor y el envío. Con esto se ve el cuello de botella.
     ms: {
