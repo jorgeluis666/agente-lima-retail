@@ -921,6 +921,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .ac-titulo { margin: 0 0 8px; }
 .ac-cambio { padding: 8px 0; border-top: 1px solid var(--borde-suave); }
 .ac-cambio-nombre { font-weight: 650; }
+.ac-aviso { margin-top: 4px; font-weight: 650; color: var(--rojo); }
 .ac-form { margin-top: 12px; }
 .ac-form textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
 .ia-caja { margin: 6px 0 4px; }
