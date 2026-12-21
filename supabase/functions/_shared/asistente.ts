@@ -44,6 +44,10 @@ const anotarDe = (ctx: Contexto) =>
   anotar(nivel, origen, evento, detalle, ctx.conversacion.wa_id, ctx.cliente.tenantId);
 
 const MAX_VUELTAS = 6;
+// Herramientas que solo anotan algo y no cambian lo que el cliente va a leer: si el modelo ya escribió su respuesta en
+// el mismo turno y todas salieron bien, no hace falta una segunda llamada solo para que «vea» que se anotó. Eran 1,5 a
+// 2,5 s de más en cada primer mensaje que traía un nombre o un interés. Si una falla o no hay texto, todo sigue como antes.
+const HERRAMIENTAS_SILENCIOSAS = new Set(["guardar_nombre", "registrar_interes", "elegir_formato"]);
 const MAX_HUECOS = 6;
 
 // Quién dice ser el bot: el negocio, lo que vende, quién atiende la llamada y cómo se llama lo que
@@ -186,6 +190,8 @@ export type Contexto = {
     herramientas_detalle?: { n: string; ms: number }[];
     revisor_llamadas?: number;
     revisor_omitido?: boolean;
+    // Se ahorró la segunda llamada al modelo (ver HERRAMIENTAS_SILENCIOSAS).
+    llamada_ahorrada?: boolean;
   };
   // Solo en negocios que venden (ver comercio.ts): los precios reales del catálogo y los que se
   // dijeron en este turno, cuántas fotos salieron y qué vio el modelo de cada producto.
@@ -1702,10 +1708,12 @@ export async function redactar(
       (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
     );
     const resultados: Anthropic.ToolResultBlockParam[] = [];
+    const salidas: unknown[] = [];
     for (const uso of usos) {
       const desdeHerramienta = Date.now();
       try {
         const salida = await ejecutar(ctx, uso.name, (uso.input ?? {}) as Record<string, any>);
+        salidas.push(salida);
         anotarHerramienta(ctx, uso.name, Date.now() - desdeHerramienta);
         resultados.push({
           type: "tool_result",
@@ -1713,6 +1721,7 @@ export async function redactar(
           content: JSON.stringify(salida),
         });
       } catch (error) {
+        salidas.push({ ok: false });
         anotarHerramienta(ctx, uso.name, Date.now() - desdeHerramienta);
         await anotarDe(ctx)("error", "claude", `herramienta ${uso.name} falló`, { error: String(error) });
         resultados.push({
@@ -1722,6 +1731,16 @@ export async function redactar(
           content: "No se pudo ejecutar. No prometas nada que dependa de esto.",
         });
       }
+    }
+
+    // Solo herramientas que anotan, todas bien, y el modelo ya escribió su respuesta: se cierra aquí, sin otra llamada.
+    if (
+      usos.length > 0 && usos.every((u) => HERRAMIENTAS_SILENCIOSAS.has(u.name)) &&
+      salidas.every((s) => (s as { ok?: boolean } | null)?.ok !== false) && texto(respuesta).trim()
+    ) {
+      (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).llamada_ahorrada = true;
+      respuesta = { ...respuesta, stop_reason: "end_turn" } as Anthropic.Message;
+      break;
     }
 
     mensajes.push({ role: "assistant", content: respuesta.content });
