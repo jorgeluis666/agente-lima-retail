@@ -1522,7 +1522,7 @@
     const lineas = [];
     const tramos = Object.entries(m.previo_detalle || {}).filter(([, v]) => Number(v) >= 100).sort((x, y) => y[1] - x[1]).slice(0, 4);
     if (tramos.length) lineas.push("Previo: " + tramos.map(([k, v]) => (DIAG_TRAMOS[k] || String(k)) + " " + tiempo(v)).join(" · "));
-    if (m.vueltas) lineas.push("Modelo: " + m.vueltas + (m.vueltas === 1 ? " llamada" : " llamadas"));
+    if (m.vueltas) lineas.push("Modelo: " + m.vueltas + (m.vueltas === 1 ? " llamada" : " llamadas") + (m.llamada_ahorrada ? " (se ahorró la segunda)" : ""));
     if (Array.isArray(m.herramientas_detalle) && m.herramientas_detalle.length) {
       lineas.push("Herramientas: " + m.herramientas_detalle.map((h) => String(h.n) + " " + tiempo(h.ms)).join(" · "));
     }

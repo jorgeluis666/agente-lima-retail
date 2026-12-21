@@ -105,7 +105,7 @@ test('el prompt de comercio no ofrece citas ni inventa datos', () => {
 test('la modalidad se lee en cada mensaje y nunca de un contexto anterior', () => {
   assert.match(datos, /export async function leerModo/);
   assert.match(datos, /return "servicios"/);
-  assert.match(webhook, /leerConfig\(cliente\),[\s\S]*?leerModo\(cliente\),\s*\]\)/, 'se lee en cada mensaje, a la vez que la configuración');
+  assert.match(webhook, /leerConfig\(cliente\),[\s\S]*?leerModo\(cliente\)\),\s*\]\)/, 'se lee a la vez que la configuración, con la caché corta');
   assert.match(webhook, /modo: modoLeido,/);
 });
 

@@ -64,6 +64,7 @@ import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { resolverFormato, sumarFormato, tipoDeEntrada } from "../_compartido/formato.js";
 import { enviarDocumentoDelNegocio, enviarUbicacionDeTienda } from "../_shared/ubidoc.ts";
+import { conCache } from "../_shared/cache.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import {
   marcaDe,
@@ -115,8 +116,9 @@ async function atender(
       return c;
     }),
     leerConfig(cliente),
-    // Se lee en cada mensaje: nada de la modalidad anterior viaja en el contexto.
-    leerModo(cliente),
+    // La modalidad casi no cambia: se recuerda unos segundos (ver _shared/cache.ts). La configuración NO, porque ahí
+    // están el interruptor del bot y la lista de prueba, que tienen que surtir efecto al instante.
+    conCache(cliente.tenantId, "modo", () => leerModo(cliente)),
   ]);
   const atiende = config.bot_activo && conversacion.estado !== "humano";
   marca("conversacion");
@@ -131,12 +133,12 @@ async function atender(
   // el turno termina antes de usarlas; el error real sale igual al esperarlas.
   const lecturasP = atiende
     ? Promise.all([
-      leerEstandares(cliente),
-      leerConocimiento(cliente),
-      leerCriterios(cliente),
-      leerReglasModulos(cliente),
-      leerTemas(cliente),
-      leerAudiosDeMomentos(cliente),
+      conCache(cliente.tenantId, "estandares", () => leerEstandares(cliente)),
+      conCache(cliente.tenantId, "conocimiento", () => leerConocimiento(cliente)),
+      conCache(cliente.tenantId, "criterios", () => leerCriterios(cliente)),
+      conCache(cliente.tenantId, "reglas_modulos", () => leerReglasModulos(cliente)),
+      conCache(cliente.tenantId, "temas", () => leerTemas(cliente)),
+      conCache(cliente.tenantId, "audios_momentos", () => leerAudiosDeMomentos(cliente)),
       config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
     ])
     : null;
@@ -544,6 +546,7 @@ async function atender(
       vueltas: ctx.ms?.vueltas ?? 0,
       revisor_llamadas: ctx.ms?.revisor_llamadas ?? 0,
       ...(ctx.ms?.revisor_omitido ? { revisor_omitido: true } : {}),
+      ...(ctx.ms?.llamada_ahorrada ? { llamada_ahorrada: true } : {}),
       ...(ctx.ms?.herramientas_detalle?.length ? { herramientas_detalle: ctx.ms.herramientas_detalle } : {}),
       total: Date.now() - inicio,
     },
