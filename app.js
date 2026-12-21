@@ -143,6 +143,23 @@
   // Todo lo que se pinta de una conversación lo escribió un desconocido por WhatsApp. Se pone
   // siempre con textContent y nunca con innerHTML: un lead puede mandar `<img onerror=…>` y aquí
   // no debe pasar nada por eso.
+  // Las pastillas de ajuste rápido: las mismas claves que AJUSTES_IA de _compartido/campos-ia.js (el servidor pone la instrucción).
+  const PASTILLAS_IA = {
+    casual: "Hacer más casual", formal: "Más formal", calido: "Más cálido", directo: "Más directo",
+    consultivo: "Más consultivo", corto: "Acortar frases", claro: "Mejorar claridad",
+    estandar: "Sugerir reglas estándar", mas: "Añadir más palabras", menos: "Quitar las muy generales",
+  };
+  const PASTILLAS_POR_CAMPO = {
+    saludo: ["casual", "calido", "corto", "formal"], tono: ["casual", "consultivo", "directo"],
+    servicios: ["corto", "claro"], siempre: ["estandar", "claro", "corto"], nunca: ["estandar", "claro", "corto"],
+    respuesta_segura: ["calido", "corto"], derivar: ["claro", "corto"], regla_siempre: ["claro", "corto", "casual"],
+    regla_nunca: ["claro", "corto"], tema_palabras: ["mas", "menos"], criterio: ["casual", "calido", "corto"],
+    cobro_abono: ["claro", "corto"], cobro_otros: ["claro", "corto"], nombre_producto: ["corto", "claro"],
+    descripcion_producto: ["corto", "claro", "calido"], entrega_producto: ["claro", "corto"], motivo_cita: ["calido", "corto"],
+  };
+  const PASTILLAS_DE_TONO = ["casual", "calido", "formal", "directo", "consultivo"];
+  let contadorIA = 0;
+
   function nodo(tag, clase, texto) {
     const n = document.createElement(tag);
     if (clase) n.className = clase;
@@ -2799,14 +2816,20 @@
   $("formConfig").addEventListener("input", () => { formSinGuardar = true; $("avisoCambios").hidden = false; });
 
   async function llamarConfigIA(cuerpo) {
-    const {data: {session}} = await db.auth.getSession();
-    const r = await fetch(cfg.url + "/functions/v1/asistente-configuracion", {
-      method: "POST",
-      headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
-      body: JSON.stringify(cuerpo),
-    });
-    const datos = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(datos.error || "No se pudo completar.");
+    const enviar = async (renovar) => {
+      // Con la sesión caducada Supabase responde 401 sin mensaje propio: se renueva una vez y se reintenta.
+      if (renovar) await db.auth.refreshSession().catch(() => null);
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/asistente-configuracion", {
+        method: "POST",
+        headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+        body: JSON.stringify(cuerpo),
+      });
+      return {r, datos: await r.json().catch(() => ({}))};
+    };
+    let {r, datos} = await enviar(false);
+    if (r.status === 401) ({r, datos} = await enviar(true));
+    if (!r.ok) throw new Error(datos.error || datos.msg || datos.message || "No se pudo completar (código " + r.status + ").");
     return datos;
   }
 
@@ -5761,74 +5784,149 @@
   let cuponesDatos = {cupones: [], canjes: []};
 
   // ── «✨ Sugerir con IA» en los campos de texto ────────────────────────────────────────────────────
-  // Un solo componente para todos los campos. Vacío ofrece «Sugerir»; con texto, «Mejorar». La propuesta
-  // aparece debajo y NUNCA reemplaza lo escrito hasta que la persona pulsa «Usar sugerencia». El servidor
-  // (asistente-campo-ia) decide con qué se escribe: aquí solo se manda el campo, lo que hay escrito y un
+
+  // «✨ Sugerir con IA» y sus pastillas. Vacío ofrece «Sugerir»; con texto, «Mejorar». La propuesta (3 alternativas) sale en una
+  // tarjeta debajo y NUNCA reemplaza lo escrito hasta que la persona pulsa «Aplicar sugerencia». El servidor
+  // (asistente-campo-ia) decide con qué se escribe: aquí solo se manda el campo, lo que hay escrito, el ajuste elegido y un
   // identificador de la solicitud para que un reintento no se cobre dos veces.
   function adjuntarBotonIA(campo, opciones) {
     if (!campo || campo.dataset.ia) return;
     // `despuesDe`: dónde se pone el botón cuando el campo está en una fila que no debe romperse (reglas).
     campo.dataset.ia = opciones.campo;
     const caja = nodo("div", "ia-caja");
+    const fila = nodo("div", "ia-fila");
     const boton = nodo("button", "boton pequeno ia-boton");
     boton.type = "button";
-    const propuesta = nodo("div", "ia-propuesta");
-    propuesta.hidden = true;
-    caja.append(boton, propuesta);
+    fila.appendChild(boton);
+    const pastillaDe = (clave) => {
+      const p = nodo("button", "ia-pastilla", PASTILLAS_IA[clave]);
+      p.type = "button";
+      p.dataset.ajuste = clave;
+      return p;
+    };
+    const pastillas = (PASTILLAS_POR_CAMPO[opciones.campo] || ["casual", "corto", "claro"]).map(pastillaDe);
+    fila.append(...pastillas);
+    const tarjeta = nodo("div", "ia-tarjeta");
+    tarjeta.hidden = true;
+    caja.append(fila, tarjeta);
     (opciones.despuesDe || campo.closest("label") || campo).after(caja);
 
+    const grupo = "ia-alt-" + (++contadorIA);
     let solicitud = null;
+    let alternativas = [];
+    let elegida = 0;
+    let ocupado = false;
+    let verTonos = false;
     const rotular = () => { boton.textContent = campo.value.trim() ? "✨ Mejorar con IA" : "✨ Sugerir con IA"; };
     rotular();
     campo.addEventListener("input", rotular);
 
-    const mostrar = (texto, esError) => {
-      propuesta.replaceChildren();
-      propuesta.hidden = false;
-      propuesta.className = "ia-propuesta" + (esError ? " ia-error" : "");
-      propuesta.appendChild(nodo("p", "ia-texto", texto));
-      return propuesta;
+    const cerrar = () => { tarjeta.hidden = true; tarjeta.replaceChildren(); alternativas = []; verTonos = false; };
+    const mostrarError = (texto) => {
+      tarjeta.replaceChildren();
+      tarjeta.hidden = false;
+      tarjeta.className = "ia-tarjeta ia-error";
+      tarjeta.appendChild(nodo("p", "ia-texto", texto));
     };
-    const cerrar = () => { propuesta.hidden = true; propuesta.replaceChildren(); };
 
-    boton.addEventListener("click", async () => {
+    function pintar() {
+      tarjeta.replaceChildren();
+      tarjeta.hidden = false;
+      tarjeta.className = "ia-tarjeta";
+      const cab = nodo("div", "ia-tarjeta-cab");
+      cab.appendChild(nodo("span", "ia-tarjeta-titulo", "✦ Sugerencia de IA"));
+      const x = nodo("button", "ia-cerrar", "×");
+      x.type = "button";
+      x.setAttribute("aria-label", "Cerrar la sugerencia");
+      x.addEventListener("click", cerrar);
+      cab.appendChild(x);
+      tarjeta.appendChild(cab);
+      tarjeta.appendChild(nodo("p", "suave pequeno ia-sub",
+        "La IA propone " + alternativas.length + (alternativas.length === 1 ? " alternativa" : " alternativas") + ". Elige una:"));
+      const lista = nodo("div", "ia-alts");
+      alternativas.forEach((a, i) => {
+        const fila2 = nodo("label", "ia-alt" + (i === elegida ? " elegida" : ""));
+        const radio = nodo("input");
+        radio.type = "radio";
+        radio.name = grupo;
+        radio.checked = i === elegida;
+        radio.addEventListener("change", () => {
+          elegida = i;
+          for (const [k, el] of [...lista.children].entries()) el.classList.toggle("elegida", k === i);
+        });
+        const cuerpo = nodo("span", "ia-alt-cuerpo");
+        cuerpo.appendChild(nodo("span", "ia-alt-texto", a.texto));
+        if (a.etiqueta) cuerpo.appendChild(nodo("small", "suave ia-alt-etiqueta", a.etiqueta));
+        fila2.append(radio, cuerpo);
+        lista.appendChild(fila2);
+      });
+      tarjeta.appendChild(lista);
+      const acciones = nodo("div", "ia-acciones");
+      const aplicarSug = nodo("button", "boton primario pequeno", "Aplicar sugerencia");
+      const regenerar = nodo("button", "boton pequeno", "Regenerar");
+      const tono = nodo("button", "boton pequeno", "Ajustar tono");
+      const descartar = nodo("button", "boton pequeno", "Descartar");
+      for (const b of [aplicarSug, regenerar, tono, descartar]) b.type = "button";
+      aplicarSug.addEventListener("click", () => {
+        campo.value = alternativas[elegida].texto;
+        campo.dispatchEvent(new Event("input", {bubbles: true}));
+        cerrar();
+      });
+      regenerar.addEventListener("click", () => pedir(""));
+      tono.addEventListener("click", () => { verTonos = !verTonos; pintar(); });
+      descartar.addEventListener("click", cerrar);
+      acciones.append(aplicarSug, regenerar, tono, descartar);
+      tarjeta.appendChild(acciones);
+      if (verTonos) {
+        const tonos = nodo("div", "ia-tonos");
+        for (const clave of PASTILLAS_DE_TONO) {
+          const p = pastillaDe(clave);
+          p.addEventListener("click", () => pedir(clave));
+          tonos.appendChild(p);
+        }
+        tarjeta.appendChild(tonos);
+      }
+    }
+
+    // Pide 3 alternativas. Con una pastilla, el ajuste se aplica sobre la alternativa elegida (si hay tarjeta) o sobre el campo.
+    async function pedir(ajuste) {
+      if (ocupado) return;
+      ocupado = true;
       boton.disabled = true;
+      for (const p of pastillas) p.disabled = true;
       boton.textContent = "Pensando…";
       solicitud = solicitud || (crypto.randomUUID ? crypto.randomUUID() : null);
+      const base = !tarjeta.hidden && alternativas.length ? alternativas[elegida].texto : campo.value.trim();
       try {
         const {data: {session}} = await db.auth.getSession();
         const r = await fetch(cfg.url + "/functions/v1/asistente-campo-ia", {
           method: "POST",
           headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
           body: JSON.stringify({
-            campo: opciones.campo, valor_actual: campo.value.trim(), solicitud_id: solicitud,
+            campo: opciones.campo, valor_actual: base, solicitud_id: solicitud, varias: true,
+            ...(ajuste ? {ajuste} : {}),
             ...(opciones.fichaId ? {ficha_id: opciones.fichaId} : {}),
             contexto_extra: typeof opciones.contexto === "function" ? opciones.contexto() : (opciones.contexto || ""),
           }),
         });
         const cuerpo = await r.json().catch(() => ({}));
-        if (!r.ok || !cuerpo.texto) throw new Error(cuerpo.error || "No pude preparar la sugerencia.");
+        if (!r.ok || !Array.isArray(cuerpo.alternativas) || !cuerpo.alternativas.length) throw new Error(cuerpo.error || "No pude preparar la sugerencia.");
         solicitud = null;
-        const caja2 = mostrar(cuerpo.texto);
-        const fila = nodo("div", "ia-acciones");
-        const usar = nodo("button", "boton primario pequeno", "Usar sugerencia");
-        const descartar = nodo("button", "boton pequeno", "Descartar");
-        usar.type = descartar.type = "button";
-        usar.addEventListener("click", () => {
-          campo.value = cuerpo.texto;
-          campo.dispatchEvent(new Event("input", {bubbles: true}));
-          cerrar();
-        });
-        descartar.addEventListener("click", cerrar);
-        fila.append(usar, descartar);
-        caja2.appendChild(fila);
+        alternativas = cuerpo.alternativas.filter((a) => a && typeof a.texto === "string");
+        elegida = 0;
+        pintar();
       } catch (e) {
-        mostrar(mensajeDeError(e), true);
+        mostrarError(mensajeDeError(e));
       } finally {
+        ocupado = false;
         boton.disabled = false;
+        for (const p of pastillas) p.disabled = false;
         rotular();
       }
-    });
+    }
+
+    boton.addEventListener("click", () => pedir(""));
+    for (const p of pastillas) p.addEventListener("click", () => pedir(p.dataset.ajuste));
   }
 
   // Mejora tu Agente → Instrucciones y datos del negocio.

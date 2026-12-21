@@ -16,8 +16,12 @@ import { createClient } from "@supabase/supabase-js";
 import { secreto } from "../_shared/base.ts";
 import { registrarUso } from "../_shared/uso.ts";
 import {
+  ajusteValido,
+  AJUSTES_IA,
+  ALTERNATIVAS,
   CAMPOS_IA,
   campoIAValido,
+  leerAlternativas,
   limpiarSugerencia,
   MAX_CONTEXTO_EXTRA,
   MAX_VALOR_ACTUAL,
@@ -63,6 +67,9 @@ Deno.serve(async (peticion) => {
   if (valorActual.length > MAX_VALOR_ACTUAL) return responder({ error: "El texto es muy largo para mejorarlo aquí." }, 400);
   const extra = typeof cuerpo.contexto_extra === "string" ? cuerpo.contexto_extra.trim().slice(0, MAX_CONTEXTO_EXTRA) : "";
   const def = CAMPOS_IA[campo as keyof typeof CAMPOS_IA];
+  // Con `varias`, el panel pide 3 alternativas y, si pulsó una pastilla, un ajuste de la lista cerrada.
+  const varias = cuerpo.varias === true;
+  const ajuste = typeof cuerpo.ajuste === "string" && ajusteValido(cuerpo.ajuste) ? cuerpo.ajuste : "";
 
   let reservaId: string | null = null;
   const soltar = () =>
@@ -138,20 +145,23 @@ Deno.serve(async (peticion) => {
       valorActual
         ? `Texto actual del campo (mejóralo):\n${valorActual}`
         : "El campo está vacío: propón un texto.",
+      ajuste ? `\nAjuste pedido: ${AJUSTES_IA[ajuste as keyof typeof AJUSTES_IA]}` : "",
+      varias
+        ? `\nResponde SOLO con JSON válido, sin markdown ni texto fuera del JSON: {"alternativas":[{"etiqueta":"...","texto":"..."}]} con exactamente ${ALTERNATIVAS} alternativas distintas entre sí. "etiqueta" son 2 o 3 palabras sobre el estilo (por ejemplo «Cálido · Conversacional»). Cada "texto" cumple la guía del campo y su largo máximo.`
+        : "",
     ].filter((x) => x !== "").join("\n");
 
     const t0 = Date.now();
     const r = await ia().messages.create({
       model: vigente.modelo,
-      max_tokens: Math.min(800, Math.ceil(def.max / 2) + 120),
+      max_tokens: varias ? Math.min(2000, (Math.ceil(def.max / 2) + 60) * ALTERNATIVAS + 150) : Math.min(800, Math.ceil(def.max / 2) + 120),
       system: [{ type: "text", text: vigente.prompt, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: pedido }],
     } as any) as Anthropic.Message;
 
-    const texto = limpiarSugerencia(
-      r.content.filter((x): x is Anthropic.TextBlock => x.type === "text").map((x) => x.text).join("\n"),
-      def.max,
-    );
+    const salida = r.content.filter((x): x is Anthropic.TextBlock => x.type === "text").map((x) => x.text).join("\n");
+    const alternativas = varias ? leerAlternativas(salida, def.max) : [];
+    const texto = varias ? (alternativas[0]?.texto ?? "") : limpiarSugerencia(salida, def.max);
 
     // El cobro: una vez, con la clave de la solicitud. Un reintento no vuelve a sumar.
     await registrarUso("campo", tenant, {
@@ -161,7 +171,7 @@ Deno.serve(async (peticion) => {
     console.log("[asistente-campo-ia]", JSON.stringify({ campo, modelo: vigente.modelo, version: vigente.version, ms: Date.now() - t0 }));
 
     if (!texto) return responder({ error: "No se me ocurrió una sugerencia. Intenta de nuevo." }, 502);
-    return responder({ ok: true, texto, campo });
+    return responder({ ok: true, texto, campo, ...(varias ? { alternativas } : {}) });
   } catch (e) {
     console.error("[asistente-campo-ia]", e);
     return responder({ error: "No pude preparar la sugerencia. Intenta de nuevo." }, 502);
