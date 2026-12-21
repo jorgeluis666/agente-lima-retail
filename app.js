@@ -1624,6 +1624,28 @@
     }
   }
 
+  // Grabar desde el navegador. Chrome y Edge graban WebM, que WhatsApp no acepta: se pasa a Ogg con Opus
+  // en el propio navegador (nota-de-voz.js), sin recodificar. Firefox ya graba Ogg y Safari, M4A.
+  const TOPE_GRABACION_S = 120;
+  function formatoDeGrabacion() {
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
+    return ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  }
+
+  // Sube el audio (archivo elegido o grabación) y lo deja en el tema; se guarda con «Guardar».
+  async function subirAudio(caja, nota, cuerpo, mime, extension, nombre) {
+    if (cuerpo.size > TOPE_AUDIO) { nota.textContent = "El audio pesa más de 4 MB. Graba uno más corto."; return; }
+    nota.textContent = "Subiendo…";
+    const ruta = cuenta.tenant_id + "/temas/" + crypto.randomUUID() + "." + extension;
+    const r = await db.storage.from(BUCKET_AUDIOS).upload(ruta, cuerpo, {contentType: mime, upsert: false});
+    if (r.error) { nota.textContent = "No se pudo subir: " + mensajeDeError(r.error); return; }
+    soltarAudioSinGuardar(caja);
+    caja.dataset.audioRuta = ruta;
+    caja.dataset.audioNombre = String(nombre).slice(0, 120);
+    nota.textContent = "Listo. Pulsa «Guardar» para dejarla en este tema.";
+    ponerReproductor(caja);
+  }
+
   function filaAudio(caja, t) {
     caja.dataset.audioRuta = t?.audio_ruta || "";
     caja.dataset.audioNombre = t?.audio_nombre || "";
@@ -1631,7 +1653,7 @@
     const bloque = nodo("div", "campo-ancho tema-audio");
     bloque.appendChild(nodo("span", "", "Nota de voz (opcional)"));
     bloque.appendChild(nodo("small", "suave", "Se envía una vez por conversación cuando el cliente menciona una de las palabras de este tema. " +
-      "Grábala en WhatsApp, reenvíatela y sube aquí el archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
+      "Grábala aquí mismo con el micrófono, o sube un archivo (.opus, .ogg, .m4a, .mp3, .aac o .amr, hasta 4 MB)."));
     const estado = nodo("div", "tema-audio-estado");
     const elegir = nodo("input");
     elegir.type = "file";
@@ -1647,6 +1669,68 @@
     });
     const nota = nodo("small", "suave tema-audio-nota");
     nota.setAttribute("role", "status");
+    const grabar = nodo("button", "boton pequeno tema-audio-grabar", "Grabar una nota de voz");
+    grabar.type = "button";
+    grabar.hidden = !formatoDeGrabacion();
+    const detener = nodo("button", "boton pequeno primario", "Detener y usar");
+    detener.type = "button";
+    const descartar = nodo("button", "boton pequeno", "Descartar");
+    descartar.type = "button";
+    const reloj = nodo("span", "suave pequeno tema-audio-reloj");
+    for (const b of [detener, descartar, reloj]) b.hidden = true;
+    let grabadora = null;
+    let descartada = false;
+    const mostrarGrabando = (si) => {
+      grabar.hidden = si || !formatoDeGrabacion();
+      elegir.hidden = si;
+      for (const b of [detener, descartar, reloj]) b.hidden = !si;
+    };
+    grabar.addEventListener("click", async () => {
+      nota.textContent = "";
+      const formato = formatoDeGrabacion();
+      let flujo;
+      try {
+        flujo = await navigator.mediaDevices.getUserMedia({audio: true});
+      } catch (e) {
+        nota.textContent = "No pude usar el micrófono. Permítelo en el candado de la barra de direcciones y vuelve a intentar.";
+        return;
+      }
+      const trozos = [];
+      descartada = false;
+      grabadora = new MediaRecorder(flujo, {mimeType: formato, audioBitsPerSecond: 32000});
+      grabadora.ondataavailable = (e) => { if (e.data.size) trozos.push(e.data); };
+      const inicio = Date.now();
+      const reloj1 = setInterval(() => {
+        const s = Math.floor((Date.now() - inicio) / 1000);
+        reloj.textContent = "Grabando… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        if (s >= TOPE_GRABACION_S) grabadora.stop();
+      }, 250);
+      grabadora.onstop = async () => {
+        clearInterval(reloj1);
+        for (const p of flujo.getTracks()) p.stop();
+        mostrarGrabando(false);
+        if (descartada) { nota.textContent = "Grabación descartada."; return; }
+        try {
+          const crudo = new Uint8Array(await new Blob(trozos).arrayBuffer());
+          if (crudo.length < 1000) { nota.textContent = "Se grabó muy poco. Mantén pulsado un par de segundos más."; return; }
+          let bytes = crudo, mime = "audio/ogg", extension = "ogg";
+          if (formato.startsWith("audio/webm")) {
+            if (!window.NotaDeVoz) throw new Error("falta nota-de-voz.js");
+            bytes = window.NotaDeVoz.webmAOgg(crudo).bytes;
+          } else if (formato.startsWith("audio/mp4")) {
+            mime = "audio/mp4"; extension = "m4a";
+          }
+          const hora = new Date().toLocaleTimeString("es-PE", {hour: "2-digit", minute: "2-digit"});
+          await subirAudio(caja, nota, new Blob([bytes], {type: mime}), mime, extension, "Nota grabada " + hora);
+        } catch (e) {
+          nota.textContent = "No se pudo preparar la grabación: " + (e?.message || e);
+        }
+      };
+      grabadora.start();
+      mostrarGrabando(true);
+    });
+    detener.addEventListener("click", () => grabadora?.state === "recording" && grabadora.stop());
+    descartar.addEventListener("click", () => { descartada = true; if (grabadora?.state === "recording") grabadora.stop(); });
     elegir.addEventListener("change", async () => {
       const f = elegir.files?.[0];
       elegir.value = "";
@@ -1655,17 +1739,9 @@
       if (!mime) { nota.textContent = "Ese formato no sirve. Usa .opus, .ogg, .m4a, .mp3, .aac o .amr."; return; }
       if (f.size > TOPE_AUDIO) { nota.textContent = "El audio pesa más de 4 MB. Graba uno más corto."; return; }
       if (f.size < 1000) { nota.textContent = "El archivo está vacío o casi vacío."; return; }
-      nota.textContent = "Subiendo…";
-      const ruta = cuenta.tenant_id + "/temas/" + crypto.randomUUID() + "." + extensionDe(f.name);
-      const r = await db.storage.from(BUCKET_AUDIOS).upload(ruta, f, {contentType: mime, upsert: false});
-      if (r.error) { nota.textContent = "No se pudo subir: " + mensajeDeError(r.error); return; }
-      soltarAudioSinGuardar(caja);
-      caja.dataset.audioRuta = ruta;
-      caja.dataset.audioNombre = f.name.slice(0, 120);
-      nota.textContent = "Listo. Pulsa «Guardar» para dejarla en este tema.";
-      ponerReproductor(caja);
+      await subirAudio(caja, nota, f, mime, extensionDe(f.name), f.name);
     });
-    bloque.append(estado, elegir, quitar, nota);
+    bloque.append(estado, grabar, detener, descartar, reloj, elegir, quitar, nota);
     ponerReproductor(caja);
     return bloque;
   }
