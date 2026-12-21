@@ -3308,6 +3308,9 @@
     {clave: "atributos", etiqueta: "Atributos", ayuda: "Ej.: Talla: M, L; Color: negro",
       valor: (f) => Object.entries(f.atributos || {}).map(([k, v]) => k + ": " + v).join("; "),
       tag: (f) => ({texto: corto(textoAtributos(f.atributos) || "Sin variantes", 26)})},
+    {clave: "descripcion", etiqueta: "Descripción", ayuda: "Una o dos frases para vender el producto",
+      valor: (f) => f.descripcion || "",
+      tag: (f) => ({texto: f.descripcion ? "Descripción: " + corto(f.descripcion, 20) : "Sin descripción"})},
     {clave: "entrega", etiqueta: "Envío y condiciones",
       valor: (f) => f.entrega || "",
       tag: (f) => ({texto: f.entrega ? "Envío: " + corto(f.entrega, 20) : "Envío por definir"})},
@@ -3364,7 +3367,7 @@
     } else {
       entrada = nodo("input");
       entrada.type = "text";
-      entrada.maxLength = def.clave === "entrega" || def.clave === "atributos" ? 300 : def.clave === "marca" ? 40 : 120;
+      entrada.maxLength = def.clave === "entrega" || def.clave === "atributos" || def.clave === "descripcion" ? 300 : def.clave === "marca" ? 40 : 120;
       entrada.value = def.valor(f);
       if (def.clave === "precio" || def.clave === "oferta") entrada.inputMode = "decimal";
       if (def.ayuda) entrada.placeholder = def.ayuda;
@@ -3390,6 +3393,9 @@
     const acciones = nodo("div", "prod-botones");
     acciones.append(ok, no);
     fila.append(entrada, acciones);
+    // Ayuda con IA para lo que se redacta. La ficha la lee el servidor; aquí solo se dice cuál es.
+    const claveIA = {nombre: "nombre_producto", descripcion: "descripcion_producto", entrega: "entrega_producto"}[def.clave];
+    if (claveIA) adjuntarBotonIA(entrada, {campo: claveIA, fichaId: id, despuesDe: acciones});
     setTimeout(() => entrada.focus(), 0);
     return fila;
   }
@@ -4709,6 +4715,7 @@
           headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
           body: JSON.stringify({
             campo: opciones.campo, valor_actual: campo.value.trim(), solicitud_id: solicitud,
+            ...(opciones.fichaId ? {ficha_id: opciones.fichaId} : {}),
             contexto_extra: typeof opciones.contexto === "function" ? opciones.contexto() : (opciones.contexto || ""),
           }),
         });
