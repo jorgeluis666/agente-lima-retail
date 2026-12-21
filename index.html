@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=113">
+<link rel="stylesheet" href="estilos.css?v=114">
 </head>
 <body>
 
@@ -990,12 +990,11 @@
 
           <!-- Temas propios (SQL 330). Se muestra desde app.js solo si la tabla existe. -->
           <div id="zonaTemas" hidden>
-            <h3 class="temas-titulo">Tus temas</h3>
-            <p class="suave pequeno">Crea un tema para algo que te preguntan seguido, como la garantía o el delivery. Escribe
-              las palabras con las que el cliente lo menciona, separadas por comas: cuando las use, tu agente
-              seguirá las reglas de ese tema. Basta la raíz de la palabra: «cambi» sirve para cambio y para
-              cambiar. Hasta 5 temas. Evita palabras que salgan en casi todas las conversaciones, como «precio».</p>
             <div id="cfgTemas"></div>
+            <p class="suave pequeno temas-ayuda">¿Te preguntan algo seguido, como la garantía o el delivery? Crea un tema: escribe las palabras con las
+              que el cliente lo menciona, separadas por comas, y cuando las use tu agente seguirá sus reglas. Basta la
+              raíz de la palabra: «cambi» sirve para cambio y para cambiar. Hasta 5 temas. Evita palabras que salgan en
+              casi todas las conversaciones, como «precio».</p>
             <div class="plantillas-tema" id="plantillasTema"><span class="suave pequeno">Empieza con un ejemplo:</span></div>
             <button type="button" class="boton" id="botonAnadirTema">Añadir un tema</button>
             <small class="suave" id="temasNota"></small>
@@ -1733,6 +1732,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=113"></script>
+<script src="app.js?v=114"></script>
 </body>
 </html>

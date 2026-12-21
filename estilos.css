@@ -569,7 +569,9 @@ a { color: var(--azul); }
 .temas-titulo { margin: 0 0 4px; font-size: var(--subtitulo-chico); }
 /* Cada bloque se distingue del siguiente: más aire entre momentos y una línea antes de «Tus temas». */
 #vistaMejora .momento { margin-top: 28px; }
-#zonaTemas { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--borde); }
+#zonaTemas { margin-top: 0; }
+.temas-ayuda { margin: 16px 0 10px; }
+.mom-chip-audio { cursor: pointer; }
 #zonaTemas .momento:first-of-type { margin-top: 14px; }
 /* Una casilla por regla, con «Quitar» al lado y «+ Añadir regla» debajo. */
 .regla-rotulo { display: block; font-size: var(--texto-pequeno); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }

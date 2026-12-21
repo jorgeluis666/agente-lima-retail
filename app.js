@@ -1655,7 +1655,34 @@
   // Etiquetas pequeñas en la cabecera de cada tarjeta plegada: se ve de un vistazo qué tiene cada una.
   const etiquetaMini = (texto, tono) => nodo("span", "mom-chip" + (tono ? " " + tono : ""), texto);
   const cuantas = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
-  function ponerChips(contenedor, lista) { contenedor.replaceChildren(...lista.map(([t, tono]) => etiquetaMini(t, tono))); }
+  function ponerChips(contenedor, lista) {
+    contenedor.replaceChildren(...lista.map(([t, tono]) => {
+      const chip = etiquetaMini(t, tono);
+      // El chip de audio lleva directo a su bloque (abre la tarjeta si está cerrada).
+      if (/audio$/.test(t)) {
+        chip.classList.add("mom-chip-audio");
+        chip.setAttribute("role", "button");
+        chip.tabIndex = 0;
+        chip.title = "Ir a la respuesta en audio";
+      }
+      return chip;
+    }));
+  }
+  function irAlAudio(chip) {
+    const tarjeta = chip.closest("details");
+    if (!tarjeta) return;
+    tarjeta.open = true;
+    tarjeta.querySelector(".tema-audio")?.scrollIntoView({block: "center", behavior: "smooth"});
+  }
+  document.addEventListener("click", (ev) => {
+    const chip = ev.target.closest?.(".mom-chip-audio");
+    if (!chip) return;
+    ev.preventDefault();
+    irAlAudio(chip);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList?.contains("mom-chip-audio")) { ev.preventDefault(); irAlAudio(ev.target); }
+  });
 
   // Una casilla por regla, con «Quitar» y «+ Añadir regla»: el dueño ve que puede sumar más y no tiene que
   // saber que se separan con un salto de línea. Cada lista es un div que emite «input» al cambiar, así

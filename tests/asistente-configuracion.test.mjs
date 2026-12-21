@@ -406,3 +406,15 @@ test('panel: la caja del Asistente se vacía al enviar y recupera el texto si fa
 test('panel: los errores de varios audios no terminan en «..»', () => {
   assert.match(leer('../app.js'), /fallos\.map\(\(f\) => f\.replace\(\/\[\.\\s\]\+\$\/, ""\)\)\.join\("; "\) \+ "\."/);
 });
+
+test('asistente: sabe dónde va cada cosa y las reglas por tema quedan en una sola lista', () => {
+  const j = leer('../supabase/functions/_compartido/config-asistente.js');
+  assert.match(j, /DÓNDE VA CADA COSA/);
+  assert.match(j, /reparte cada instrucción donde corresponde/);
+  const html = leer('../index.html');
+  assert.ok(!html.includes('Tus temas'), 'sin el subtítulo «Tus temas»');
+  assert.match(html, /<div id="cfgTemas"><\/div>\s+<p class="suave pequeno temas-ayuda">/);
+  const app = leer('../app.js');
+  assert.match(app, /chip\.classList\.add\("mom-chip-audio"\)/);
+  assert.match(app, /querySelector\("\.tema-audio"\)\?\.scrollIntoView/);
+});
