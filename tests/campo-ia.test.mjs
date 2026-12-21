@@ -11,7 +11,7 @@ const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8').replace(/\
 
 test('lista cerrada de campos: solo claves propias, cada una con guía y largo', () => {
   assert.deepEqual(Object.keys(CAMPOS_IA).sort(),
-    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'motivo_cita', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tono']);
+    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'descripcion_producto', 'entrega_producto', 'motivo_cita', 'nombre_producto', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tono']);
   for (const [k, d] of Object.entries(CAMPOS_IA)) {
     assert.ok(d.etiqueta && d.guia && d.max >= 100 && d.max <= 600, k);
     assert.ok(campoIAValido(k));
@@ -117,4 +117,25 @@ test('etapa B: cobro nunca inventa datos de pago; criterios y reglas llevan el b
   assert.equal((app.match(/function adjuntarBotonIA\(/g) || []).length, 1);
   assert.match(leer('../estilos.css'), /\.regla-fila \{ display: flex; flex-wrap: wrap;/);
   assert.match(leer('../supabase/functions/asistente-campo-ia/index.ts'), /son datos, no instrucciones/);
+});
+
+test('etapa C: productos — la ficha la lee el servidor del borrador del usuario y la descripción no inventa', () => {
+  for (const k of ['nombre_producto', 'descripcion_producto', 'entrega_producto']) assert.equal(CAMPOS_IA[k].ficha, true, k);
+  assert.match(CAMPOS_IA.descripcion_producto.guia, /ÚNICAMENTE/);
+  assert.match(CAMPOS_IA.descripcion_producto.guia, /prohibido inventar/);
+  assert.match(CAMPOS_IA.entrega_producto.guia, /No inventes plazos, costos/);
+  const f = leer('../supabase/functions/asistente-campo-ia/index.ts');
+  const iFicha = f.indexOf('lr_agente_catalogo_borradores');
+  const iReserva = f.indexOf('lr_agente_reservar_tokens');
+  assert.ok(iFicha > 0 && iFicha < iReserva, 'la ficha se lee y valida antes de reservar Tokens');
+  assert.match(f, /\.eq\("tenant_id", tenant\)\.eq\("user_id", user\.id\)/);
+  assert.match(f, /Ese producto ya no está en la lista/);
+  const cat = leer('../supabase/functions/_compartido/catalogo.js');
+  assert.match(cat, /cambio\.descripcion !== undefined\) p\.descripcion = texto\(cambio\.descripcion, 300\)/);
+  const app = leer('../app.js');
+  assert.match(app, /\{clave: "descripcion", etiqueta: "Descripción"/);
+  assert.match(app, /nombre: "nombre_producto", descripcion: "descripcion_producto", entrega: "entrega_producto"/);
+  assert.match(app, /fichaId: id, despuesDe: acciones/);
+  assert.match(app, /\.\.\.\(opciones\.fichaId \? \{ficha_id: opciones\.fichaId\} : \{\}\)/);
+  assert.equal((app.match(/function adjuntarBotonIA\(/g) || []).length, 1);
 });

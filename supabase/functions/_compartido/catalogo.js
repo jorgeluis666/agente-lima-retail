@@ -322,6 +322,7 @@ export function aplicarCampos(propuesta, c, rutasPermitidas = []) {
     if (p.oferta >= precio) return {ok: false, error: "La oferta tiene que ser menor que el precio normal."};
   }
   if (cambio.entrega !== undefined) p.entrega = texto(cambio.entrega, 300);
+  if (cambio.descripcion !== undefined) p.descripcion = texto(cambio.descripcion, 300) || null;
   if (cambio.atributos !== undefined) {
     // Editar los atributos no borra la marca: tiene su propio campo.
     const marcaPrevia = p.atributos?.marca;
