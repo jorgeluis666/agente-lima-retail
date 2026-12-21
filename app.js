@@ -1200,6 +1200,7 @@
     pintarCobroMp();
     const ver = modoActual() === "ecommerce" && cobroDisponible();
     $("pasoCobroBoton").hidden = !ver;
+    $("pasoProductosEnlace").hidden = modoActual() !== "ecommerce";
     if (!ver && $("pasoCobroBoton").classList.contains("activo")) verPasoConfig("identidad");
   }
 
