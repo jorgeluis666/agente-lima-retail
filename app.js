@@ -6384,6 +6384,8 @@
     $("cuentaNombre").textContent = cuenta ? cuenta.nombre : "Tu cuenta";
     correoSesion = sesion.user?.email || "";
     $("cuentaCorreo").textContent = correoSesion;
+    // La inicial del círculo: la del negocio o, si no hay, la del correo.
+    $("cuentaInicial").textContent = ((cuenta ? cuenta.nombre : "") || correoSesion || "·").trim().charAt(0).toUpperCase() || "·";
     mostrar("app");
     pintarSoporte();
     personalidadHecha = cuenta ? await leerPersonalidad() : false;

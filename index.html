@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=101">
+<link rel="stylesheet" href="estilos.css?v=102">
 </head>
 <body>
 
@@ -292,9 +292,14 @@
         </svg>
         <span>Ayuda por WhatsApp <small>Solo clientes</small></span>
       </a>
-      <div class="suave pequeno" id="cuentaNombre">—</div>
-      <div class="suave pequeno" id="cuentaCorreo">—</div>
-      <button class="boton pequeno" id="botonSalir">Cerrar sesión</button>
+      <div class="cuenta-tarjeta">
+        <span class="cuenta-inicial" id="cuentaInicial" aria-hidden="true">·</span>
+        <div class="cuenta-datos">
+          <div class="cuenta-nombre" id="cuentaNombre">—</div>
+          <div class="suave pequeno cuenta-correo" id="cuentaCorreo">—</div>
+        </div>
+      </div>
+      <button class="boton pequeno" id="botonSalir"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button>
     </div>
   </aside>
 
@@ -1712,6 +1717,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=101"></script>
+<script src="app.js?v=102"></script>
 </body>
 </html>
