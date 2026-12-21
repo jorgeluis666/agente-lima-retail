@@ -11,7 +11,7 @@ const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8').replace(/\
 
 test('lista cerrada de campos: solo claves propias, cada una con guía y largo', () => {
   assert.deepEqual(Object.keys(CAMPOS_IA).sort(),
-    ['derivar', 'motivo_cita', 'nunca', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tono']);
+    ['cobro_abono', 'cobro_otros', 'criterio', 'derivar', 'motivo_cita', 'nunca', 'regla_nunca', 'regla_siempre', 'respuesta_segura', 'saludo', 'servicios', 'siempre', 'tono']);
   for (const [k, d] of Object.entries(CAMPOS_IA)) {
     assert.ok(d.etiqueta && d.guia && d.max >= 100 && d.max <= 600, k);
     assert.ok(campoIAValido(k));
@@ -99,4 +99,22 @@ test('Super Admin: puede elegir cuál prompt edita y la acción lo valida', () =
   const f = leer('../supabase/functions/admin-acciones/index.ts');
   assert.match(f, /claveDePromptValida\(clavePrompt\)/);
   assert.match(f, /accion\.startsWith\("prompt_config_"\)/);
+});
+
+test('etapa B: cobro nunca inventa datos de pago; criterios y reglas llevan el botón con su contexto', () => {
+  for (const k of ['cobro_abono', 'cobro_otros']) {
+    assert.match(CAMPOS_IA[k].guia, /(No inventes|SOLO|sin ningún monto)/, k);
+  }
+  assert.match(CAMPOS_IA.criterio.guia, /no lo inventes/);
+  const app = leer('../app.js');
+  assert.match(app, /\["cfgCobroAbono", "cobro_abono"\], \["cfgCobroOtros", "cobro_otros"\]/);
+  for (const prohibido of ['cfgCobroYape', 'cfgCobroPlin', 'cfgCobroBanco', 'cfgCobroLink']) {
+    assert.ok(!new RegExp('"' + prohibido + '",\\s*"').test(app), prohibido + ' no es redacción');
+  }
+  assert.match(app, /adjuntarBotonIA\(caja\.querySelector\("\.crit-respuesta"\), \{\s*campo: "criterio"/);
+  assert.match(app, /siempre \? "regla_siempre" : "regla_nunca"/);
+  assert.match(app, /despuesDe: quitar/);
+  assert.equal((app.match(/function adjuntarBotonIA\(/g) || []).length, 1);
+  assert.match(leer('../estilos.css'), /\.regla-fila \{ display: flex; flex-wrap: wrap;/);
+  assert.match(leer('../supabase/functions/asistente-campo-ia/index.ts'), /son datos, no instrucciones/);
 });
