@@ -1588,6 +1588,17 @@ a.paso { text-decoration: none; box-sizing: border-box; }
   .ac-lado-nuevo { border-left: 0; border-top: 1px solid var(--borde-suave); }
 }
 
+/* ── Bandeja: el scroll es de la lista y del hilo, no de la página ───────────────────────────────
+   La disposición pasa a medir exactamente lo que se ve. Cada columna se desplaza por dentro (la lista de
+   conversaciones y los mensajes), y la cabecera, el menú y el encabezado del hilo no se mueven. Solo en
+   pantallas anchas: en el celular la bandeja es una columna y sigue desplazándose con la página. */
+@media (min-width: 861px) {
+  .solo-bandeja .disposicion { height: calc(100dvh - var(--franja, 0px)); min-height: 0; overflow: hidden; }
+  .solo-bandeja .principal { min-height: 0; overflow: hidden; }
+  .solo-bandeja #vistaAgente { min-height: 0; overflow-y: auto; }
+  .solo-bandeja .bandeja { min-height: 0; }
+}
+
 @media (max-width: 860px) {
   :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }
   /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en
