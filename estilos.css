@@ -1514,6 +1514,80 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .ac-icono:disabled { opacity: .4; cursor: not-allowed; }
 @media (max-width: 860px) { .ac-form .acciones-linea { display: flex; gap: 8px; } }
 
+/* ── La zona IA del Asistente de Configuración ─────────────────────────────
+   Violeta = «esto lo propone la IA». Se usa solo en el chip, las sugerencias y la propuesta, para que
+   se distinga de lo que ya está guardado (azul) y de lo que avisa (ámbar y rojo). */
+:root { --violeta: #7c3aed; --violeta-suave: #f5f3ff; --violeta-linea: #ddd6fe; }
+.paso-cab { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.paso-cab p { flex-basis: 100%; }
+.chip-ia {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+  background: var(--violeta-suave); border: 1px solid var(--violeta-linea); color: var(--violeta);
+  font-size: var(--texto-pequeno); font-weight: 600;
+}
+.chip-ia[hidden] { display: none; }
+
+/* El hilo: sin caja detrás, solo las burbujas. */
+.ac-hilo { padding: 0; background: transparent; border: 0; max-height: 40vh; margin-bottom: 12px; }
+.ac-msg { padding: 8px 14px; border-radius: 12px; line-height: 1.45; }
+.ac-asistente { background: var(--azul-suave); border: 1px solid var(--azul-linea); }
+
+/* El campo, en forma de píldora de una línea que crece al escribir. */
+.ac-caja { border-radius: 999px; background: var(--fondo); }
+.ac-form .ac-caja textarea { min-height: 0; padding: 10px 52px 10px 18px; border-radius: 999px; field-sizing: content; max-height: 7em; }
+.ac-caja:has(textarea:not(:placeholder-shown)) { border-radius: 16px; }
+.ac-icono { bottom: 50%; transform: translateY(50%); right: 8px; }
+.ac-caja:has(textarea:not(:placeholder-shown)) .ac-icono { bottom: 8px; transform: none; }
+
+.ac-sugerencias { margin-top: 18px; }
+.ac-sug-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--texto); font-weight: 600; color: var(--violeta); }
+.ac-sug-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.ac-sug {
+  appearance: none; font: inherit; font-size: var(--texto-pequeno); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  background: var(--violeta-suave); border: 1px solid var(--violeta-linea); color: var(--tinta);
+}
+.ac-sug:hover:not(:disabled) { background: #ede9fe; border-color: #c4b5fd; }
+.ac-sug:disabled { opacity: .5; cursor: not-allowed; }
+
+/* La propuesta: zona propia debajo del chat. El borde en degradado y la pestaña dicen que viene de la IA. */
+.ac-propuesta-zona { margin-top: 24px; }
+.ac-propuesta-zona[hidden] { display: none; }
+.ac-zona-titulo { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--subtitulo); color: var(--tinta); }
+.ac-zona-titulo .icono { color: var(--violeta); }
+.ac-propuesta-zona .ac-propuesta {
+  position: relative; margin: 0; padding: 20px; border: 2px solid transparent; border-radius: 16px;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
+  box-shadow: var(--sombra);
+}
+.ac-pestana {
+  position: absolute; top: -13px; right: 18px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 12px;
+  border-radius: 999px; background: #fff; border: 1px solid var(--violeta-linea); color: var(--violeta);
+  font-size: var(--texto-pequeno); font-weight: 600;
+}
+.ac-prop-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ac-prop-cab .ac-titulo { margin: 0; font-size: var(--subtitulo); }
+.ac-listo { padding: 2px 10px; border-radius: 6px; background: var(--fondo); border: 1px solid var(--borde); font-size: var(--texto-pequeno); font-weight: 600; }
+.ac-prop-sub { margin: 6px 0 14px; color: var(--suave); }
+.ac-comparar { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--borde-suave); border-radius: 10px; overflow: hidden; margin-bottom: 12px; }
+.ac-comparar > div { padding: 12px 14px; }
+.ac-lado-actual { background: var(--fondo); }
+.ac-lado-nuevo { background: #f0fdf4; border-left: 1px solid var(--borde-suave); }
+.ac-lado-t { margin: 0 0 4px; font-weight: 650; font-size: var(--texto-pequeno); }
+.ac-lado-actual .ac-lado-t { color: var(--suave); }
+.ac-lado-nuevo .ac-lado-t { color: #166534; }
+.ac-lado-x { margin: 0; white-space: pre-wrap; line-height: 1.45; font-size: var(--texto-pequeno); }
+.ac-cambio-etq { grid-column: 1 / -1; padding: 8px 14px; font-weight: 650; background: #fff; border-bottom: 1px solid var(--borde-suave); }
+.ac-propuesta-zona .ac-aviso { margin: 0 0 12px; }
+.ac-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.ac-acciones .icono { margin-right: 6px; }
+.boton.sin-marco { background: none; border-color: transparent; color: var(--suave); }
+.boton.sin-marco:hover:not(:disabled) { background: var(--fondo); color: var(--tinta); }
+@media (max-width: 860px) {
+  .ac-comparar { grid-template-columns: 1fr; }
+  .ac-lado-nuevo { border-left: 0; border-top: 1px solid var(--borde-suave); }
+}
+
 @media (max-width: 860px) {
   :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }
   /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en

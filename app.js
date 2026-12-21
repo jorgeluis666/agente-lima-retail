@@ -2638,30 +2638,94 @@
 
     const caja = $("acPropuesta");
     const p = acChat.pendiente;
-    caja.hidden = !p;
+    $("acPropuestaZona").hidden = !p || pasoActualConfig() !== "asistente";
     if (!p) return;
     caja.replaceChildren();
-    caja.appendChild(nodo("h3", "ac-titulo", "Esto es lo que voy a cambiar"));
+
+    const pestana = nodo("span", "ac-pestana");
+    pestana.append(iconoChispa(), "Sugerencia de IA");
+    const cab = nodo("div", "ac-prop-cab");
+    cab.append(nodo("h4", "ac-titulo", "Propuesta de cambio detectada"),
+      nodo("span", "ac-listo", p.estado === "aplicando" ? "Aplicando…" : "Listo para aplicar"));
+    caja.append(pestana, cab,
+      nodo("p", "ac-prop-sub", "Basado en tu indicación, la IA ha preparado esta actualización para tu agente:"));
+
+    // «Regla actual» a la izquierda y «Propuesta de IA» a la derecha, una comparación por cambio.
     for (const c of p.vista) {
-      const fila = nodo("div", "ac-cambio");
-      fila.appendChild(nodo("div", "ac-cambio-nombre", c.etiqueta));
-      fila.appendChild(nodo("div", "ac-antes suave pequeno", "Antes: " + c.antes));
-      fila.appendChild(nodo("div", "ac-despues", "Después: " + c.despues));
+      const par = nodo("div", "ac-comparar");
+      par.append(nodo("div", "ac-cambio-etq", c.etiqueta));
+      const actual = nodo("div", "ac-lado-actual");
+      actual.append(nodo("p", "ac-lado-t", "Regla actual"), nodo("p", "ac-lado-x", c.antes));
+      const nuevo = nodo("div", "ac-lado-nuevo");
+      nuevo.append(nodo("p", "ac-lado-t", "Propuesta de IA"), nodo("p", "ac-lado-x", c.despues));
+      par.append(actual, nuevo);
+      caja.appendChild(par);
       // Un dato de pago equivocado desvía dinero: se marca para que se lea con calma antes de aplicar.
-      if (c.sensible) fila.appendChild(nodo("div", "ac-aviso", "Revisa bien este dato antes de aplicar."));
-      if (c.aviso) fila.appendChild(nodo("div", "ac-aviso", c.aviso));
-      caja.appendChild(fila);
+      if (c.sensible) caja.appendChild(nodo("div", "ac-aviso", "Revisa bien este dato antes de aplicar."));
+      if (c.aviso) caja.appendChild(nodo("div", "ac-aviso", c.aviso));
     }
-    const acciones = nodo("div", "acciones-linea");
-    const aplicar = nodo("button", "boton primario", p.estado === "aplicando" ? "Aplicando…" : "Aplicar");
-    const descartar = nodo("button", "boton", "Descartar");
-    aplicar.type = descartar.type = "button";
+
+    const acciones = nodo("div", "ac-acciones");
+    const aplicar = nodo("button", "boton primario", "Aplicar cambios");
+    aplicar.prepend(iconoChispa());
+    if (p.estado === "aplicando") aplicar.lastChild.textContent = "Aplicando…";
+    const editar = nodo("button", "boton", "Editar propuesta");
+    const descartar = nodo("button", "boton sin-marco", "Descartar");
+    aplicar.type = editar.type = descartar.type = "button";
     aplicar.disabled = acOcupado || p.estado === "aplicando";
-    descartar.disabled = acOcupado;
+    editar.disabled = descartar.disabled = acOcupado;
     aplicar.addEventListener("click", () => aplicarAsistenteConfig(p.id));
+    // Editar no tiene pantalla propia: es seguir la conversación. La propuesta se queda a la vista y
+    // el siguiente mensaje la ajusta o la reemplaza (el servidor conserva la pendiente hasta entonces).
+    editar.addEventListener("click", () => {
+      $("acTexto").placeholder = "Dime qué ajustar de esta propuesta";
+      $("acTexto").focus();
+    });
     descartar.addEventListener("click", () => accionAsistenteConfig("descartar"));
-    acciones.append(aplicar, descartar);
+    acciones.append(aplicar, editar, descartar);
     caja.appendChild(acciones);
+  }
+
+  // Las sugerencias son ejemplos genéricos: empiezan la frase y la persona decide si la manda. Nada de
+  // nombres de transportistas ni de marcas: lo del negocio se escribe, no viene en el código.
+  const SUGERENCIAS_IA = [
+    ["💡", "Evitar la palabra gratis", "Nunca uses la palabra gratis."],
+    ["🕒", "Ajustar mi horario de atención", "Atiendo de lunes a sábado de 9 a 7."],
+    ["💬", "Seguir a clientes tras 2 h sin respuesta", "Escríbele a quien me deje en visto a las 2 horas."],
+    ["📦", "Detallar cómo hago los envíos", "Cuando pregunten por envíos, explica cómo los hago: "],
+    ["👋", "Añadir un saludo personalizado", "Saluda así a los clientes nuevos: "],
+  ];
+  function pintarSugerenciasIA() {
+    const lista = $("acSugLista");
+    lista.replaceChildren();
+    for (const [emoji, etiqueta, texto] of SUGERENCIAS_IA) {
+      const b = nodo("button", "ac-sug", `${emoji} ${etiqueta}`);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        $("acTexto").value = texto;
+        $("acTexto").focus();
+      });
+      lista.append(b);
+    }
+  }
+  pintarSugerenciasIA();
+
+  // La chispa de «esto lo hace la IA». SVG creado con el DOM, no con texto.
+  function iconoChispa() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "icono");
+    for (const d of ["M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z", "M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"]) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      svg.append(p);
+    }
+    return svg;
   }
 
   function fijarOcupadoAsistente(ocupado) {
@@ -2671,6 +2735,7 @@
     $("acTexto").disabled = ocupado;
     if (!ocupado) $("acTexto").focus();
     $("acReiniciar").disabled = ocupado;
+    for (const b of document.querySelectorAll(".ac-sug")) b.disabled = ocupado;
   }
 
   async function abrirAsistenteConfig() {
@@ -2936,6 +3001,10 @@
     modalidad: ["Modalidad", "Si tu WhatsApp agenda citas o vende productos."],
   };
 
+  // El paso que se ve ahora: la propuesta vive fuera del bloque del Asistente y debe esconderse con él.
+  let pasoElegidoConfig = "identidad";
+  const pasoActualConfig = () => pasoElegidoConfig;
+
   function verPasoConfig(paso) {
     if (!Object.hasOwn(PASOS_CONFIG, paso)) paso = "identidad";
     for (const b of document.querySelectorAll("[data-ir-paso]")) {
@@ -2948,6 +3017,9 @@
     if (paso === "diagnostico") cargarDiagnostico();
     if (paso === "asistente") abrirAsistenteConfig();
     $("pasoTitulo").textContent = PASOS_CONFIG[paso][0];
+    $("pasoChipIA").hidden = paso !== "asistente";
+    pasoElegidoConfig = paso;
+    if (acCargado) pintarAsistenteConfig();
     $("pasoDescripcion").textContent = PASOS_CONFIG[paso][1];
   }
 
