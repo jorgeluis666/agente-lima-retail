@@ -153,7 +153,7 @@ test('panel: «Asistente» es la primera opción del menú; chat con textContent
   assert.match(app, /functions\/v1\/asistente-configuracion/);
   for (const a of ['"estado"', '"turno"', '"aplicar"', '"descartar"', '"reiniciar"']) assert.ok(app.includes(a), a);
   assert.doesNotMatch(app, /\.innerHTML\s*=/);
-  assert.match(app, /"Aplicar"/);
+  assert.match(app, /"Aplicar cambios"/);
   assert.match(app, /"Descartar"/);
   assert.match(app, /Tienes cambios sin guardar en las otras pestañas/);
   assert.match(app, /paso === "diagnostico" \|\| paso === "asistente"/);
@@ -253,7 +253,7 @@ test('función 2a: contexto ampliado, plan único de aplicación y datos de pago
   assert.doesNotMatch(f, /\bdb\.from\("lr_agente_modulos_reglas"\)/, 'las reglas se escriben con la sesión del dueño');
   assert.match(REGLAS_FIJAS, /Datos de pago/);
   assert.match(REGLAS_FIJAS, /no reescribas toda la lista/);
-  assert.match(leer('../app.js'), /c\.sensible\) fila\.appendChild\(nodo\("div", "ac-aviso", "Revisa bien este dato antes de aplicar\."\)/);
+  assert.match(leer('../app.js'), /c\.sensible\) caja\.appendChild\(nodo\("div", "ac-aviso", "Revisa bien este dato antes de aplicar\."\)/);
 });
 
 // ── Publicación 2b: temas propios y criterios ──────────────────────────────────────────────────────
@@ -364,5 +364,5 @@ test('función 2b: temas y criterios con la sesión del dueño; el audio se borr
   assert.match(f, /criterio: "", activo: true/);
   assert.match(f, /select\("id, nombre, palabras, siempre, nunca, orden"\)/, 'sin el SQL 370 sigue leyendo los temas');
   assert.doesNotMatch(f, /datos\.audio_ruta/, 'cambiar un tema no toca su audio');
-  assert.match(leer('../app.js'), /if \(c\.aviso\) fila\.appendChild\(nodo\("div", "ac-aviso", c\.aviso\)\)/);
+  assert.match(leer('../app.js'), /if \(c\.aviso\) caja\.appendChild\(nodo\("div", "ac-aviso", c\.aviso\)\)/);
 });

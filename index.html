@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=96">
+<link rel="stylesheet" href="estilos.css?v=97">
 </head>
 <body>
 
@@ -651,7 +651,7 @@
         </nav>
         <div class="agente-config-cuerpo">
           <header class="paso-cab">
-            <h2 id="pasoTitulo">Identidad</h2>
+            <h2 id="pasoTitulo">Identidad</h2><span class="chip-ia" id="pasoChipIA" hidden>IA <svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg></span>
             <p id="pasoDescripcion">Si el agente contesta y quién dice ser.</p>
           </header>
       <form id="formConfig" class="config" novalidate>
@@ -1056,11 +1056,10 @@
            formulario (no usa su «Guardar»). Todo el texto se pinta con textContent. -->
       <section class="config-bloque ac" id="bloqueAsistenteConfig" data-paso="asistente">
         <h2>Cuéntame qué quieres cambiar</h2>
-        <p class="suave pequeno">Escríbelo como se lo dirías a una persona: «nunca digas gratis», «atiendo de lunes a sábado de 9 a 7»,
-          «escríbele a quien me deje en visto a las 2 horas». Te propongo el cambio y solo se aplica cuando tú pulsas
-          <b>Aplicar</b>.</p>
+        <p class="suave pequeno">Escríbelo como se lo dirías a una persona o elige una sugerencia de IA:
+          «nunca digas gratis», «atiendo de lunes a sábado de 9 a 7». Te propongo el cambio y solo se aplica cuando tú
+          pulsas <b>Aplicar cambios</b>.</p>
         <div id="acHilo" class="ac-hilo" role="log" aria-live="polite" aria-label="Conversación con el asistente"></div>
-        <div id="acPropuesta" class="ac-propuesta" hidden></div>
         <p class="pequeno" id="acNota" role="status"></p>
         <form id="acForm" class="ac-form" autocomplete="off">
           <label class="solo-lectores" for="acTexto">Qué quieres cambiar</label>
@@ -1073,6 +1072,16 @@
             <button type="button" class="boton" id="acReiniciar">Reiniciar chat</button>
           </div>
         </form>
+        <div class="ac-sugerencias" id="acSugerencias" role="group" aria-label="Sugerencias rápidas de IA">
+          <h3 class="ac-sug-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Sugerencias rápidas de IA</span></h3>
+          <div class="ac-sug-lista" id="acSugLista"></div>
+        </div>
+      </section>
+
+      <!-- La propuesta vive fuera de la tarjeta del chat: es lo que hay que revisar y decidir. -->
+      <section class="ac-propuesta-zona" id="acPropuestaZona" data-paso="asistente" hidden>
+        <h3 class="ac-zona-titulo"><svg class="icono" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Propuesta de Cambio de la IA</span></h3>
+        <div id="acPropuesta" class="ac-propuesta"></div>
       </section>
 
       <section class="config-bloque" id="bloqueWhatsApp" data-paso="whatsapp" hidden>
@@ -1685,6 +1694,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=96"></script>
+<script src="app.js?v=97"></script>
 </body>
 </html>
