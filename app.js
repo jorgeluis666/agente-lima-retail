@@ -3669,6 +3669,9 @@
       $("prodReiniciarConf").hidden = true;
       await pintarBorrador();
       await pintarAdjuntas();
+      // El asistente pudo crear una columna: se vuelve a leer la lista.
+      await cargarColumnasCat();
+      pintarCatalogo();
     } catch (err) {
       pensando.remove();
       if (mio) mio.remove();
@@ -3725,6 +3728,273 @@
     }
   }
 
+  // ── Columnas de la tabla del catálogo ───────────────────────────────────
+  // Foto y Producto van siempre al principio; Estado y Acciones, al final. Entre medio, las columnas base
+  // (marca, precio, atributos, envío) y las que crea el dueño o el asistente: todas se mueven arrastrando el
+  // encabezado. El dato de una columna propia vive en `atributos.<clave>` de cada producto; aquí solo se guarda
+  // la lista (nombre, tipo, orden, si se ve) en la configuración del negocio.
+  const COLS_BASE = [
+    {key: "marca", label: "Marca"}, {key: "precio", label: "Precio / Oferta"},
+    {key: "atributos", label: "Atributos"}, {key: "entrega", label: "Envío y condiciones"},
+  ];
+  const COLS_RESERVADAS = new Set(["foto", "producto", "nombre", "estado", "acciones", ...COLS_BASE.map((c) => c.key)]);
+  const MAX_COLS_PROPIAS = 12;
+  const claveCol = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40);
+  const nombreCol = (t) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+
+  function completarCols(guardadas) {
+    const vistas = new Set();
+    const salida = [];
+    for (const c of Array.isArray(guardadas) ? guardadas : []) {
+      if (!c || typeof c !== "object") continue;
+      const key = String(c.key ?? "");
+      const base = COLS_BASE.find((b) => b.key === key);
+      if (vistas.has(key) || (!base && (!key || COLS_RESERVADAS.has(key) || key !== claveCol(key)))) continue;
+      const label = base ? base.label : nombreCol(c.label);
+      if (!label) continue;
+      vistas.add(key);
+      salida.push({key, label, base: !!base, tipo: base ? "texto" : (["texto", "numero", "lista"].includes(c.tipo) ? c.tipo : "texto"),
+        visible: c.visible !== false, orden: Number.isFinite(Number(c.orden)) ? Number(c.orden) : 999});
+    }
+    salida.sort((x, y) => x.orden - y.orden);
+    for (const b of COLS_BASE) if (!vistas.has(b.key)) salida.push({key: b.key, label: b.label, base: true, tipo: "texto", visible: true, orden: 999});
+    return salida.slice(0, 16).map((c, i) => ({...c, orden: i + 1}));
+  }
+
+  let colsCat = completarCols([]);
+  let colsDisponible = false;   // false mientras falte correr 420-columnas-del-catalogo.sql
+  let colsApp = null;           // app_id de la fila de configuración, para saber por dónde escribir
+
+  async function cargarColumnasCat() {
+    const r = await db.from("lr_suite_agenda_config").select("app_id, columnas_catalogo").maybeSingle();
+    if (r.error) { colsDisponible = false; colsCat = completarCols([]); return; }
+    colsDisponible = true;
+    colsApp = r.data?.app_id || null;
+    colsCat = completarCols(r.data?.columnas_catalogo);
+  }
+
+  async function guardarColsCat() {
+    const lista = colsCat.map((c, i) => ({key: c.key, label: c.label, tipo: c.tipo, visible: c.visible, base: c.base, orden: i + 1}));
+    colsCat = completarCols(lista);
+    const aviso = $("prodListaAviso");
+    try {
+      if (colsApp) {
+        const r = await db.from("lr_suite_agenda_config").update({columnas_catalogo: lista}).eq("app_id", colsApp);
+        if (r.error) throw r.error;
+      } else {
+        const r = await db.from("lr_suite_agenda_config")
+          .insert({app_id: cuenta.tenant_id, tenant_id: cuenta.tenant_id, columnas_catalogo: lista}).select("app_id").maybeSingle();
+        if (r.error) throw r.error;
+        colsApp = r.data?.app_id || cuenta.tenant_id;
+      }
+      if (!aviso.querySelector("button")) aviso.textContent = "";
+    } catch (err) {
+      aviso.className = "pequeno aviso malo";
+      aviso.textContent = "No se pudo guardar el orden de las columnas. " + mensajeDeError(err);
+    }
+  }
+
+  const valorDeColumna = (a, key) => {
+    const k = Object.keys(a || {}).find((x) => claveCol(x) === key);
+    return k ? String(a[k] ?? "").trim() : "";
+  };
+
+  // Mueve `key` antes o después de `ref`.
+  async function moverCol(key, ref, despues) {
+    if (key === ref) return;
+    const de = colsCat.findIndex((c) => c.key === key);
+    if (de < 0 || !colsCat.some((c) => c.key === ref)) return;
+    const [c] = colsCat.splice(de, 1);
+    const a = colsCat.findIndex((x) => x.key === ref);
+    colsCat.splice(despues ? a + 1 : a, 0, c);
+    pintarCatalogo();
+    await guardarColsCat();
+  }
+
+  // Un paso a la izquierda o a la derecha, saltando las columnas ocultas.
+  async function pasoCol(key, delta) {
+    const visibles = colsCat.filter((c) => c.visible);
+    const i = visibles.findIndex((c) => c.key === key);
+    const vecino = visibles[i + delta];
+    if (i < 0 || !vecino) return;
+    await moverCol(key, vecino.key, delta > 0);
+  }
+
+  function cerrarPanelCol() { $("colPanel").hidden = true; }
+
+  function pintarCabeceraCatalogo() {
+    const fila = $("prodCabecera");
+    const th = (texto) => { const e = nodo("th", null, texto); e.scope = "col"; return e; };
+    const celdas = [th("Foto"), th("Producto y descripción")];
+    let soltando = null; // {key, despues}
+    const limpiar = () => { for (const e of fila.querySelectorAll(".suelta-antes, .suelta-despues")) e.classList.remove("suelta-antes", "suelta-despues"); };
+    for (const c of colsCat.filter((x) => x.visible)) {
+      const e = th("");
+      e.className = "col-mov";
+      e.dataset.col = c.key;
+      const caja = nodo("span", "col-th");
+      caja.append(nodo("span", "col-nombre", c.label));
+      if (colsDisponible) {
+        e.draggable = true;
+        e.title = "Arrastra para mover esta columna";
+        const op = nodo("button", "col-btn", "▾");
+        op.type = "button";
+        op.setAttribute("aria-label", "Opciones de la columna " + c.label);
+        op.addEventListener("click", (ev) => { ev.stopPropagation(); abrirPanelCol("editar", c); });
+        caja.append(op);
+        e.addEventListener("dragstart", (ev) => {
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", c.key);
+          e.classList.add("arrastrando");
+        });
+        e.addEventListener("dragend", () => { e.classList.remove("arrastrando"); limpiar(); soltando = null; });
+        e.addEventListener("dragover", (ev) => {
+          if (!fila.querySelector(".arrastrando") || e.classList.contains("arrastrando")) return;
+          ev.preventDefault();
+          const r = e.getBoundingClientRect();
+          const despues = ev.clientX > r.left + r.width / 2;
+          limpiar();
+          e.classList.add(despues ? "suelta-despues" : "suelta-antes");
+          soltando = {key: c.key, despues};
+        });
+        e.addEventListener("drop", (ev) => {
+          ev.preventDefault();
+          const origen = ev.dataTransfer.getData("text/plain");
+          const destino = soltando;
+          limpiar();
+          soltando = null;
+          if (origen && destino) moverCol(origen, destino.key, destino.despues);
+        });
+      }
+      e.append(caja);
+      celdas.push(e);
+    }
+    celdas.push(th("Estado"));
+    const acc = th("");
+    const cajaAcc = nodo("span", "col-th");
+    cajaAcc.append(nodo("span", "col-nombre", "Acciones"));
+    if (colsDisponible) {
+      const mas = nodo("button", "col-btn col-mas", "+");
+      mas.type = "button";
+      mas.title = "Agregar una columna";
+      mas.setAttribute("aria-label", "Agregar una columna a la tabla");
+      mas.addEventListener("click", (ev) => { ev.stopPropagation(); abrirPanelCol("crear"); });
+      cajaAcc.append(mas);
+    }
+    acc.append(cajaAcc);
+    celdas.push(acc);
+    fila.replaceChildren(...celdas);
+  }
+
+  // Un solo panel, fuera de la tabla (la tabla se desplaza y recortaría un menú): crea una columna o edita una.
+  function abrirPanelCol(modo, col) {
+    const p = $("colPanel");
+    p.replaceChildren();
+    p.hidden = false;
+    const nota = nodo("p", "pequeno", "");
+    const cierra = nodo("button", "boton sin-marco", "Cerrar");
+    cierra.type = "button";
+    cierra.addEventListener("click", cerrarPanelCol);
+    const error = (t) => { nota.className = "pequeno aviso malo"; nota.textContent = t; };
+    const boton = (texto, alClick, clase) => {
+      const b = nodo("button", "boton" + (clase ? " " + clase : ""), texto);
+      b.type = "button";
+      b.addEventListener("click", alClick);
+      return b;
+    };
+    const campoNombre = (valor) => {
+      const l = nodo("label", "col-campo", "Nombre de la columna");
+      const i = nodo("input");
+      i.type = "text"; i.maxLength = 30; i.value = valor || "";
+      i.placeholder = "Ej.: Uso, Tipo de pisada, Tonalidad";
+      l.append(i);
+      return [l, i];
+    };
+    if (modo === "crear") {
+      p.append(nodo("h3", null, "Agregar una columna"));
+      const [lNombre, iNombre] = campoNombre("");
+      const lTipo = nodo("label", "col-campo", "Qué se guarda");
+      const sTipo = nodo("select");
+      for (const [v, t] of [["texto", "Texto"], ["lista", "Lista de opciones"], ["numero", "Número"]]) {
+        const o = nodo("option", null, t);
+        o.value = v;
+        sTipo.append(o);
+      }
+      lTipo.append(sTipo);
+      const crear = boton("Crear columna", async () => {
+        const nombre = nombreCol(iNombre.value);
+        const key = claveCol(nombre);
+        if (!nombre || !key) return error("Escribe el nombre de la columna.");
+        if (COLS_RESERVADAS.has(key)) return error("«" + nombre + "» ya es una columna de la tabla.");
+        const ya = colsCat.find((c) => c.key === key);
+        if (ya) {
+          if (ya.visible) return error("Ya tienes una columna «" + ya.label + "».");
+          ya.visible = true;
+        } else {
+          if (colsCat.filter((c) => !c.base).length >= MAX_COLS_PROPIAS) return error("Ya hay " + MAX_COLS_PROPIAS + " columnas propias, que es el máximo.");
+          colsCat.push({key, label: nombre, base: false, tipo: sTipo.value, visible: true, orden: 999});
+        }
+        cerrarPanelCol();
+        pintarCatalogo();
+        await guardarColsCat();
+      }, "primario");
+      p.append(lNombre, lTipo, nota);
+      const acciones = nodo("div", "col-acciones");
+      acciones.append(crear, cierra);
+      p.append(acciones);
+      const ocultas = colsCat.filter((c) => !c.visible);
+      if (ocultas.length) {
+        p.append(nodo("p", "pequeno suave", "Columnas ocultas:"));
+        const l = nodo("div", "col-acciones");
+        for (const c of ocultas) l.append(boton("Mostrar «" + c.label + "»", async () => { c.visible = true; cerrarPanelCol(); pintarCatalogo(); await guardarColsCat(); }));
+        p.append(l);
+      }
+      iNombre.focus();
+      return;
+    }
+    p.append(nodo("h3", null, "Columna «" + col.label + "»"));
+    if (!col.base) {
+      const [lNombre, iNombre] = campoNombre(col.label);
+      p.append(lNombre);
+      p.append(boton("Guardar nombre", async () => {
+        const nombre = nombreCol(iNombre.value);
+        if (!nombre) return error("Escribe el nombre de la columna.");
+        if (claveCol(nombre) !== col.key) return error("Solo puedes cambiar mayúsculas o tildes. Para otra palabra, crea una columna nueva.");
+        col.label = nombre;
+        cerrarPanelCol();
+        pintarCatalogo();
+        await guardarColsCat();
+      }));
+    }
+    const acciones = nodo("div", "col-acciones");
+    acciones.append(
+      boton("‹ Mover a la izquierda", () => pasoCol(col.key, -1)),
+      boton("Mover a la derecha ›", () => pasoCol(col.key, 1)),
+      boton("Ocultar columna", async () => { col.visible = false; cerrarPanelCol(); pintarCatalogo(); await guardarColsCat(); }),
+    );
+    if (!col.base) {
+      let seguro = false;
+      const eliminar = boton("Eliminar columna", async () => {
+        if (!seguro) {
+          seguro = true;
+          eliminar.textContent = "Sí, eliminar";
+          nota.className = "pequeno suave";
+          nota.textContent = "Los datos de tus productos no se pierden: se vuelven a ver en «Atributos».";
+          return;
+        }
+        colsCat = colsCat.filter((c) => c.key !== col.key);
+        cerrarPanelCol();
+        pintarCatalogo();
+        await guardarColsCat();
+      });
+      acciones.append(eliminar);
+    }
+    acciones.append(cierra);
+    p.append(nota, acciones);
+  }
+  document.addEventListener("click", (ev) => { if (!ev.target.closest?.("#colPanel, .col-th")) cerrarPanelCol(); });
+
   // Una celda de la tabla. `etiqueta` es el título de la columna: en el celular la tabla se apila y cada
   // dato lleva su título delante (ver .prod-tabla en estilos.css).
   function celdaTabla(etiqueta, ...hijos) {
@@ -3756,8 +4026,8 @@
     return clave ? String(a[clave] || "").trim() : "";
   };
 
-  function atributosEnLineas(a) {
-    const pares = Object.entries(a || {}).filter(([k, v]) => v && k.toLowerCase() !== "marca");
+  function atributosEnLineas(a, excluir) {
+    const pares = Object.entries(a || {}).filter(([k, v]) => v && k.toLowerCase() !== "marca" && !(excluir && excluir.has(claveCol(k))));
     const caja = nodo("div", "prod-atributos");
     if (!pares.length) return null;
     for (const [k, v] of pares.slice(0, 2)) caja.append(nodo("div", null, (k === "Dato" ? "" : k + ": ") + v));
@@ -3785,16 +4055,26 @@
     const nombre = nodo("div");
     nombre.append(nodo("strong", null, p.nombre || "Sin nombre todavía"));
     if (p.descripcion_comercial) nombre.append(nodo("p", "pequeno suave", p.descripcion_comercial));
-    const atributos = atributosEnLineas(p.atributos) || nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin definir");
+    // Lo que tiene su propia columna no se repite entre los atributos.
+    const propias = colsCat.filter((c) => !c.base && c.visible);
+    const atributos = atributosEnLineas(p.atributos, new Set(propias.map((c) => c.key))) || nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin definir");
+    const base = {
+      marca: celdaTabla("Marca", marcaDeAtributos(p.atributos)
+        ? nodo("strong", null, marcaDeAtributos(p.atributos))
+        : nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin marca")),
+      precio: celdaTabla("Precio", precio),
+      atributos: celdaTabla("Atributos", atributos),
+      entrega: celdaTabla("Envío", envioEnCelda(p)),
+    };
+    const medio = colsCat.filter((c) => c.visible).map((c) => {
+      if (c.base) return base[c.key];
+      const v = valorDeColumna(p.atributos, c.key);
+      return celdaTabla(c.label, v ? nodo("span", null, v) : nodo("span", "suave", p.pendiente ? "Pendiente" : "—"));
+    });
     return [
       celdaTabla("Foto", foto(p.fotos?.[0], p.nombre, "prod-foto prod-foto-tabla")),
       celdaTabla("Producto", nombre),
-      celdaTabla("Marca", marcaDeAtributos(p.atributos)
-        ? nodo("strong", null, marcaDeAtributos(p.atributos))
-        : nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin marca")),
-      celdaTabla("Precio", precio),
-      celdaTabla("Atributos", atributos),
-      celdaTabla("Envío", envioEnCelda(p)),
+      ...medio,
       // El estado va en palabras: no depende del color.
       celdaTabla("Estado", nodo("span", "prod-estado " + estado.clase, estado.texto)),
     ];
@@ -3855,7 +4135,7 @@
         if (t.nextElementSibling?.classList.contains("prod-confirma-fila")) return;
         const fila = nodo("tr", "prod-confirma-fila");
         const td = nodo("td");
-        td.colSpan = 8;
+        td.colSpan = document.querySelectorAll("#prodCabecera th").length || 8;
         const pregunta = nodo("div", "prod-confirma");
         pregunta.append(nodo("p", null, "¿Quitar «" + p.nombre + "» de tu catálogo? Tu historial de ventas se conserva."));
         const si = nodo("button", "boton primario", "Sí, quitarlo");
@@ -4377,12 +4657,14 @@
     }
     if (!aviso.querySelector("button")) aviso.textContent = "";
     await firmarFotos((data || []).map((p) => p.fotos?.[0]));
+    await cargarColumnasCat();
     prodDatos = data || [];
     pintarCatalogo();
   }
 
   // Lo que se ve en la tabla según la pestaña y lo que se busque. Todo en el navegador: son hasta 200 filas.
   function pintarCatalogo() {
+    pintarCabeceraCatalogo();
     const q = $("prodBuscar").value.trim().toLowerCase();
     const coincide = (nombre) => !q || String(nombre || "").toLowerCase().includes(q);
     const f = prodFiltro;

@@ -52,7 +52,7 @@ test('agente de WhatsApp: da solo los datos cargados, no confirma pagos y no mar
 test('asistente de carga: guarda cómo cobra el negocio, no el producto, y avisa si falta la columna', () => {
   const ts = leer('supabase/functions/asistente-catalogo/index.ts');
   assert.match(ts, /name: "guardar_datos_cobro"/);
-  assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO\]/);
+  assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO, HERRAMIENTA_COLUMNA\]/);
   assert.match(ts, /llamada\.name === "guardar_datos_cobro" \? await guardarCobro\(tenant/);
   const f = ts.slice(ts.indexOf('async function guardarCobro'), ts.indexOf('// Lo que es igual para todos'));
   assert.match(f, /mezclarCobro\(data\?\.datos_cobro, entrada\)/);

@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=108">
+<link rel="stylesheet" href="estilos.css?v=110">
 </head>
 <body>
 
@@ -1275,12 +1275,10 @@
             <button type="button" class="prod-filtro" data-filtro="agotados" aria-pressed="false">Agotados</button>
             <button type="button" class="prod-filtro" data-filtro="borradores" aria-pressed="false">Incompletos</button>
           </div>
+          <div class="col-panel" id="colPanel" hidden role="dialog" aria-label="Columnas de la tabla"></div>
           <div class="prod-tabla-caja">
             <table class="prod-tabla" id="prodTabla">
-              <thead><tr>
-                <th scope="col">Foto</th><th scope="col">Producto y descripción</th><th scope="col">Marca</th><th scope="col">Precio / Oferta</th>
-                <th scope="col">Atributos</th><th scope="col">Envío y condiciones</th><th scope="col">Estado</th><th scope="col">Acciones</th>
-              </tr></thead>
+              <thead><tr id="prodCabecera"></tr></thead>
               <tbody id="prodFilaBorrador"></tbody>
               <tbody id="prodFilas"></tbody>
             </table>
@@ -1735,6 +1733,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=108"></script>
+<script src="app.js?v=110"></script>
 </body>
 </html>

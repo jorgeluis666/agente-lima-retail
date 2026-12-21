@@ -645,6 +645,21 @@ details[open] > .momento-cabeza::after { margin-top: -2px; transform: rotate(-13
 
 /* En móvil la barra lateral se pone en fila y cuatro tarjetas con descripción no caben: se quedan
    el icono y el nombre, que es lo que hace falta para navegar. */
+/* Columnas de la tabla del catálogo: encabezados que se arrastran y botón + */
+.prod-tabla th.col-mov { cursor: grab; }
+.prod-tabla th.col-mov.arrastrando { opacity: .5; cursor: grabbing; }
+.prod-tabla th.suelta-antes { box-shadow: inset 3px 0 0 var(--azul); }
+.prod-tabla th.suelta-despues { box-shadow: inset -3px 0 0 var(--azul); }
+.col-th { display: inline-flex; align-items: center; gap: 4px; }
+.col-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 0 4px; font: inherit; line-height: 1.4; color: var(--suave); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.col-btn:hover, .col-btn:focus-visible { background: var(--azul-suave); color: var(--azul-oscuro); outline: none; }
+.col-mas { font-weight: 700; border: 1px solid var(--borde); border-radius: 999px; min-width: 26px; }
+.col-panel { margin: 12px 0 0 auto; max-width: 440px; padding: 14px 16px; background: #fff; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+.col-panel h3 { margin: 0 0 8px; font-size: var(--subtitulo); }
+.col-campo { display: block; margin-bottom: 10px; font-size: var(--texto-pequeno); color: var(--suave); }
+.col-campo input, .col-campo select { display: block; width: 100%; margin-top: 4px; }
+.col-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
 @media (max-width: 860px) {
   .disposicion { grid-template-columns: 1fr; }
   .lateral { flex-wrap: wrap; }
