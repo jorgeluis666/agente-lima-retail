@@ -1809,3 +1809,8 @@ svg.ico { width: 18px; height: 18px; margin-right: 8px; flex: none; vertical-ali
 
 /* Aire entre el Asistente y el formulario que va debajo. */
 #bloqueAsistenteConfig { margin-bottom: 18px; }
+/* La zona del agente: el mismo marco con degradado de la propuesta y de las sugerencias de IA. */
+#bloqueAsistenteConfig.ac {
+  border: 2px solid transparent; border-radius: 16px;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box;
+}
