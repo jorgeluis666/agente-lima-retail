@@ -107,7 +107,7 @@ test('SQL: solo el servidor la ejecuta y el límite de búsqueda va de 1 a 10', 
 });
 
 test('un negocio que agenda no tiene herramientas de catálogo, ni las ejecuta', () => {
-  assert.match(asistente, /if \(!esComercio\(ctx\)\) return base;[\s\S]*\.\.\.deComercio, \.\.\.base/);
+  assert.match(asistente, /if \(!esComercio\(ctx\)\) return base;[\s\S]*\.\.\.deComercio, \.\.\.formato, \.\.\.base/);
   assert.match(asistente, /if \(!esComercio\(ctx\)\) return \{ ok: false, motivo: "no_disponible_en_este_negocio" \}/);
   for (const n of ['buscar_productos', 'enviar_foto', 'registrar_interes']) assert.ok(asistente.includes(`name: "${n}"`), n);
 });

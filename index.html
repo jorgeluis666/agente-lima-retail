@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=115">
+<link rel="stylesheet" href="estilos.css?v=116">
 </head>
 <body>
 
@@ -904,6 +904,17 @@
             <input type="checkbox" id="cfgVerAmbos" checked>
             <span>Añadir el botón «Ver ambos» cuando hay dos modelos</span>
           </label>
+          <!-- Se muestra desde app.js (`ponerFormatoIA`) solo en negocios que venden y si la base ya tiene el SQL 430. -->
+          <div id="bloqueFormatoIA" hidden>
+            <label class="interruptor" style="margin-top:14px">
+              <input type="checkbox" id="cfgFormatoIA">
+              <span>Dejar que la IA elija el formato de cada respuesta</span>
+            </label>
+            <small class="suave">Según lo que escribió o mandó el cliente (texto, nota de voz, imagen, un toque en una opción) y lo que ya se usó, la IA propone texto, botones, lista, carrusel o solo la nota de voz. Si lo que pide no se puede, sale como texto. Apagado, el agente usa las reglas de arriba.</small>
+            <label id="cfgFormatoCriterioCaja" style="margin-top:10px">Tu regla para elegir el formato (opcional)
+              <textarea id="cfgFormatoCriterio" rows="2" maxlength="600" placeholder="Si el cliente manda una nota de voz, respóndele con la nota de voz del tema cuando exista."></textarea>
+            </label>
+          </div>
         </section>
 
         <section class="config-bloque" data-paso="velocidad">
@@ -1733,6 +1744,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=115"></script>
+<script src="app.js?v=116"></script>
 </body>
 </html>

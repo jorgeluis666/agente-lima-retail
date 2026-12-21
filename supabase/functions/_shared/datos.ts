@@ -67,6 +67,9 @@ export type Config = {
   descuento_combo_min?: number;
   // Cómo lo pregunta este negocio; vacío = la frase genérica.
   pregunta_nombre?: string | null;
+  // «Formato inteligente» (SQL 430): la IA propone el formato de la respuesta. Apagado por defecto.
+  formato_ia?: boolean;
+  formato_criterio?: string;
   // Qué módulos tiene encendidos el negocio. «cobro» apagado: el agente no lo carga ni ofrece el link de pago.
   modulos_activos?: string[];
   // Qué hacer con un «sí» que no dice cuál foto: mandar todas, mandar botones o preguntar el nombre.
@@ -220,6 +223,8 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     descuento_combo_pen: Math.max(0, Number(fila.descuento_combo_pen) || 0),
     descuento_combo_min: Math.min(10, Math.max(2, Math.trunc(Number(fila.descuento_combo_min)) || 2)),
     pregunta_nombre: typeof fila.pregunta_nombre === "string" ? fila.pregunta_nombre.slice(0, 200) : null,
+    formato_ia: fila.formato_ia === true,
+    formato_criterio: typeof fila.formato_criterio === "string" ? fila.formato_criterio.slice(0, 600) : "",
     modulos_activos: Array.isArray(fila.modulos_activos)
       ? fila.modulos_activos.map(String)
       : ["catalogo", "cobro", "pedido", "humano"],
