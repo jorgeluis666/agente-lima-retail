@@ -175,6 +175,9 @@ export type Contexto = {
   contextoWa?: string;
   // Cuánto tardó cada parte de este mensaje, en milisegundos: lo que se anota en la bitácora para
   // ver dónde se va el tiempo (modelo, herramientas con base de datos, revisor).
+  // Anotaciones de consumo (Tokens LR) que se dejaron corriendo para no hacer esperar al cliente. El webhook las espera
+  // DESPUÉS de enviar la respuesta y antes de soltar la reserva del plan, así que ninguna se pierde.
+  pendientes?: Promise<unknown>[];
   ms?: {
     modelo: number; herramientas: number; revisor: number;
     // Solo para ver dónde se va el tiempo (Diagnóstico): cuántas veces se llamó al modelo en este mensaje,
@@ -1506,6 +1509,15 @@ function texto(respuesta: Anthropic.Message): string {
     .trim();
 }
 
+// El consumo se anota (Tokens LR y fila de uso: dos escrituras a la base) mientras el cliente ya está recibiendo su
+// respuesta. Antes cada llamada al modelo y cada revisión esperaban esas escrituras: entre 1 y 2 s por llamada con
+// el cliente mirando. La promesa queda en `ctx.pendientes` y el webhook la espera al final, antes de soltar la reserva
+// del plan: no se pierde ninguna anotación y el contador sigue siendo el que frena el gasto.
+function anotarUsoSinEsperar(ctx: Contexto, datos: Parameters<typeof registrarUso>[2]) {
+  const p = registrarUso("whatsapp", ctx.cliente.tenantId, datos).catch((e) => console.error("No se pudo anotar el consumo:", e));
+  (ctx.pendientes ??= []).push(p);
+}
+
 // El `as any` es a propósito: los campos nuevos de la API (output_config, thinking adaptativo)
 // pueden no estar en los tipos de la versión del SDK que resuelva Deno, y un desajuste de tipos
 // no debe tumbar el despliegue del webhook.
@@ -1548,7 +1560,7 @@ async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise
   // Cada vuelta del bucle de herramientas es una llamada que se paga, así que cada una deja su
   // fila. Aquí no hay usuario de la agencia: del otro lado escribe un prospecto, y el registro lo
   // anota sin nombre.
-  await registrarUso("whatsapp", ctx.cliente.tenantId, {
+  anotarUsoSinEsperar(ctx, {
     modelo: ctx.config.modelo_conversacion!,
     esfuerzo: "low",
     usuario: null,
@@ -1951,7 +1963,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
       messages: [{ role: "user", content: `Mensaje a revisar:\n"""\n${borrador}\n"""` }],
       output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA_REVISION } },
     } as any) as Promise<Anthropic.Message>);
-    await registrarUso("whatsapp", ctx.cliente.tenantId, {
+    anotarUsoSinEsperar(ctx, {
       modelo: ctx.config.modelo_validacion!, esfuerzo: "low", usuario: null, llamada: "revision",
       waId: ctx.conversacion.wa_id, usage: (respuesta as any).usage,
     });
@@ -2119,7 +2131,7 @@ export async function revisar(
 
     // El filtro de estándares es una segunda llamada por cada borrador: se anota aparte para que
     // en el tablero se vea cuánto cuesta revisar frente a cuánto cuesta redactar.
-    await registrarUso("whatsapp", ctx.cliente.tenantId, {
+    anotarUsoSinEsperar(ctx, {
       modelo: ctx.config.modelo_validacion!,
       esfuerzo: "low",
       usuario: null,

@@ -91,7 +91,7 @@ async function atender(
   cliente: Cliente,
   // Donde se deja la reserva de Tokens LR para que quien llama la suelte al terminar, salga por
   // donde salga esta función (hay muchos `return`).
-  reserva: { id: string | null },
+  reserva: { id: string | null; pendientes?: Promise<unknown>[] },
 ) {
   // «Previo» es una suma de pasos en fila. Cada `marca` guarda cuánto tardó el tramo desde la anterior, para que
   // Diagnóstico enseñe cuál de ellos es el lento. Solo mide: no cambia lo que se hace ni su orden.
@@ -102,24 +102,58 @@ async function atender(
     subPrevio[nombre] = (subPrevio[nombre] ?? 0) + (t - ultimaMarca);
     ultimaMarca = t;
   };
-  const conversacion = await abrirConversacion(cliente, entrante.waId, entrante.nombre);
-  // Si llegó desde un anuncio, se anota de cuál (sirve para contar ventas por anuncio).
-  if (entrante.anuncio) await registrarOrigenAnuncio(cliente, entrante.waId, entrante.anuncio);
-  marca("conversacion");
-
+  // La conversación, la configuración y la modalidad no dependen una de otra: se piden a la vez. Cada lectura a la
+  // base cuesta un viaje de ida y vuelta, y antes se hacían en fila (tres viajes seguidos).
+  //
   // La configuración se lee aquí arriba y no abajo con las demás, y el motivo es el dinero: si el
   // negocio tiene el bot apagado o la conversación la lleva una persona, no hay que transcribir su
   // nota de voz, y transcribir cuesta. En LR Suite esto daba igual porque la factura era nuestra.
-  const config = await leerConfig(cliente);
+  const [conversacion, config, modoLeido] = await Promise.all([
+    // Si llegó desde un anuncio, se anota de cuál (sirve para contar ventas por anuncio).
+    abrirConversacion(cliente, entrante.waId, entrante.nombre).then(async (c) => {
+      if (entrante.anuncio) await registrarOrigenAnuncio(cliente, entrante.waId, entrante.anuncio);
+      return c;
+    }),
+    leerConfig(cliente),
+    // Se lee en cada mensaje: nada de la modalidad anterior viaja en el contexto.
+    leerModo(cliente),
+  ]);
   const atiende = config.bot_activo && conversacion.estado !== "humano";
-  marca("config");
+  marca("conversacion");
+
+  // Un mensaje de texto se puede guardar mientras se pide el permiso del plan: no necesita de él. Una nota de voz o
+  // una imagen sí pasan antes por la descarga, así que esas se guardan más abajo, como siempre.
+  const guardarTextoP = !entrante.media && entrante.texto
+    ? guardarMensajeCliente(cliente, entrante.waId, entrante.texto, entrante.waMessageId, undefined)
+    : null;
+  // Las lecturas del negocio no dependen del permiso: arrancan a la vez y se esperan más abajo, ya resueltas casi
+  // siempre. Solo si el bot va a contestar (si no, no se leen). El `.catch` vacío evita un rechazo sin atender si
+  // el turno termina antes de usarlas; el error real sale igual al esperarlas.
+  const lecturasP = atiende
+    ? Promise.all([
+      leerEstandares(cliente),
+      leerConocimiento(cliente),
+      leerCriterios(cliente),
+      leerReglasModulos(cliente),
+      leerTemas(cliente),
+      leerAudiosDeMomentos(cliente),
+      config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
+    ])
+    : null;
+  lecturasP?.catch(() => {});
 
   // Y la doble llave. Se pregunta solo si el bot iba a contestar: si el negocio lo tiene apagado,
   // no se le gasta un lead del plan por un mensaje que nadie iba a responder.
-  const permiso = atiende
-    ? await abrirAtencion(cliente, entrante.waId)
-    : { ok: false as const };
-  reserva.id = permiso.reserva_id ?? null;
+  const [permisoR, guardadoR] = await Promise.allSettled([
+    atiende ? abrirAtencion(cliente, entrante.waId) : Promise.resolve({ ok: false as const } as Awaited<ReturnType<typeof abrirAtencion>>),
+    guardarTextoP ?? Promise.resolve(null),
+  ]);
+  // Si el permiso salió bien, la reserva se anota ANTES de propagar cualquier otro error: así `finally` la suelta.
+  if (permisoR.status === "fulfilled") reserva.id = permisoR.value.reserva_id ?? null;
+  if (permisoR.status === "rejected") throw permisoR.reason;
+  if (guardadoR.status === "rejected") throw guardadoR.reason;
+  const permiso = permisoR.value;
+  const textoGuardado = guardadoR.value;
   const puedeIA = atiende && permiso.ok;
   marca("plan");
 
@@ -211,13 +245,16 @@ async function atender(
 
   marca("adjunto");
   // Idempotencia: Meta reintenta el mismo webhook y no se contesta dos veces lo mismo.
-  const nuevo = await guardarMensajeCliente(
-    cliente,
-    entrante.waId,
-    entrante.texto,
-    entrante.waMessageId,
-    adjunto,
-  );
+  // El texto suelto ya se guardó arriba, a la vez que el permiso; lo que llegó como imagen o nota de voz se guarda ahora.
+  const nuevo = guardarTextoP
+    ? textoGuardado
+    : await guardarMensajeCliente(
+      cliente,
+      entrante.waId,
+      entrante.texto,
+      entrante.waMessageId,
+      adjunto,
+    );
   if (!nuevo) {
     await anotar("info", "webhook", "mensaje repetido, ignorado", {
       wa_message_id: entrante.waMessageId,
@@ -255,15 +292,12 @@ async function atender(
     return;
   }
 
-  const [estandares, conocimiento, criterios, reglasModulos, temas, audiosMomentos, google] = await Promise.all([
-    leerEstandares(cliente),
-    leerConocimiento(cliente),
-    leerCriterios(cliente),
-    leerReglasModulos(cliente),
-    leerTemas(cliente),
-    leerAudiosDeMomentos(cliente),
-    config.calendar_id ? leerGoogle(cliente) : Promise.resolve(null),
-  ]);
+  // El historial necesita que el mensaje del cliente ya esté guardado (lo trae), así que arranca ahora y se espera
+  // junto al catálogo, más abajo, en vez de ir después de él.
+  const historialP = historial(cliente, entrante.waId, 20);
+  historialP.catch(() => {});
+
+  const [estandares, conocimiento, criterios, reglasModulos, temas, audiosMomentos, google] = await lecturasP!;
   marca("lecturas");
 
   // Prueba controlada. Con números en la lista, el asistente solo contesta a esos; a los demás
@@ -298,10 +332,11 @@ async function atender(
     // confirmarse en otro mensaje, nunca en este.
     turno: entrante.waMessageId,
     imagen,
-    // Se vuelve a leer en cada mensaje: nada de la modalidad anterior viaja en el contexto.
-    modo: await leerModo(cliente),
+    modo: modoLeido,
+    pendientes: [],
   };
-  marca("modo");
+  // Lo que quede por anotar (consumo) lo espera `procesar` antes de soltar la reserva, salga como salga el turno.
+  reserva.pendientes = ctx.pendientes;
 
   // Un «sí» corto después de «¿quieres que te mande la foto?» no se le pregunta al modelo: es lo que
   // lo hacía volver a listar los mismos productos. Las fotos salen directo (ver _shared/atajo.ts).
@@ -336,19 +371,20 @@ async function atender(
 
   // Un negocio que vende necesita los precios reales del catálogo antes de redactar: el filtro de
   // estándares los acepta como verdaderos y no frena una respuesta correcta.
+  let todos: Awaited<ReturnType<typeof historial>>;
   if (ctx.modo === "ecommerce") {
-    await precargarComercio(ctx);
+    // El catálogo y el historial se piden a la vez: no dependen uno del otro.
+    [, todos] = await Promise.all([precargarComercio(ctx), historialP]);
     // Lo que se encontró en el turno anterior no se vuelve a buscar para seguir la misma charla: el
     // modelo y el revisor lo reciben como ya visto.
     if (vigente(estadoPrevio) && Array.isArray(estadoPrevio.vistos)) {
       ctx.productosVistos = [...estadoPrevio.vistos];
       ctx.estadoIA = estadoPrevio;
     }
+  } else {
+    todos = await historialP;
   }
-
   marca("catalogo");
-  const todos = await historial(cliente, entrante.waId, 20);
-  marca("historial");
   const msPrevio = Date.now() - inicio;
   // El modelo ve solo los últimos mensajes (4 a 12, por defecto 6): menos texto que leer y menos que
   // pagar. Lo que importa del resto va en el estado de la conversación.
@@ -480,6 +516,12 @@ async function atender(
   // bitácora, no un archivo: con las tres primeras y su punta se ve el patrón.
   const observaciones = (resultado.observaciones ?? []).slice(0, 3).map((o) => o.slice(0, 200));
 
+  // El consumo (Tokens LR) se anotó mientras el cliente recibía su respuesta; aquí solo se espera lo que falte. Se mide
+  // aparte para que Diagnóstico enseñe cuánto pesa y no quede tiempo sin contar.
+  const desdeConsumo = Date.now();
+  await Promise.allSettled(ctx.pendientes ?? []);
+  const msConsumo = Date.now() - desdeConsumo;
+
   await anotar("info", "webhook", "respondido", {
     veredicto: resultado.veredicto,
     intentos: resultado.intentos,
@@ -497,6 +539,7 @@ async function atender(
       herramientas: ctx.ms?.herramientas ?? 0,
       revisor: ctx.ms?.revisor ?? 0,
       envio: msEnvio,
+      consumo: msConsumo,
       // Cuántas veces se llamó al modelo y al revisor, y cuánto tardó cada herramienta.
       vueltas: ctx.ms?.vueltas ?? 0,
       revisor_llamadas: ctx.ms?.revisor_llamadas ?? 0,
@@ -598,7 +641,7 @@ async function procesar(payload: unknown) {
 
     await guardarWaba(cliente, waba).catch(() => {});
 
-    const reserva: { id: string | null } = { id: null };
+    const reserva: { id: string | null; pendientes?: Promise<unknown>[] } = { id: null };
     try {
       await atender(entrante, inicio, cliente, reserva);
     } catch (error) {
@@ -629,6 +672,9 @@ async function procesar(payload: unknown) {
         }, entrante.waId, cliente.tenantId);
       }
     } finally {
+      // El consumo que haya quedado por anotar se espera ANTES de soltar la reserva: así el contador del plan ya lo
+      // tiene y no se pierde ninguna anotación aunque el turno haya salido por un error.
+      await Promise.allSettled(reserva.pendientes ?? []);
       // Lo apartado en el freno se suelta salga como salga: respondido, sin responder o error.
       await liberarReserva(reserva.id);
     }

@@ -1467,7 +1467,7 @@
 
   // Las fases que se miden, en el orden en que ocurren, y los tramos del «previo».
   const DIAG_FASES = [["previo", "Previo (lecturas)"], ["modelo", "Modelo"], ["herramientas", "Herramientas (catálogo y fotos)"],
-    ["revisor", "Revisor"], ["envio", "Envío"], ["total", "Total"]];
+    ["revisor", "Revisor"], ["envio", "Envío"], ["consumo", "Registro de consumo"], ["total", "Total"]];
   const DIAG_TRAMOS = {conversacion: "abrir la conversación", config: "configuración", plan: "plan y tokens", descarga: "descargar el adjunto",
     voz: "voz a texto", adjunto: "guardar el adjunto", guardar: "guardar el mensaje", lecturas: "lecturas del negocio", modo: "modalidad",
     atajos: "atajos", audios: "notas de voz de temas", catalogo: "catálogo y cobro", historial: "historial"};
@@ -1557,7 +1557,8 @@
       fila.appendChild(nodo("div", "diag-desglose suave pequeno",
         f.evento === "respondido"
           ? "Previo " + tiempo(m.previo) + " · Modelo " + tiempo(m.modelo) + " · Herramientas (catálogo y fotos) " +
-            tiempo(m.herramientas) + " · Revisor " + tiempo(m.revisor) + " · Envío " + tiempo(m.envio)
+            tiempo(m.herramientas) + " · Revisor " + tiempo(m.revisor) + " · Envío " + tiempo(m.envio) +
+            (Number.isFinite(Number(m.consumo)) ? " · Registro de consumo " + tiempo(m.consumo) : "")
           : "Atajo: sin modelo ni revisor"));
       if (f.evento === "respondido") {
         for (const linea of diagDetalle(m)) fila.appendChild(nodo("div", "diag-desglose suave pequeno", linea));
