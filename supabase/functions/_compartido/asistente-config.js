@@ -79,3 +79,36 @@ export function promptVigente(fila) {
   }
   return { prompt: PROMPT_DE_FABRICA, modelo: MODELO_POR_DEFECTO, version: null, defabrica: true };
 }
+
+// ── «Sugerir mejora» del Prompt Maestro ────────────────────────────────────────────────────────
+// La IA solo propone: nada de esto escribe en la base. Super Admin decide si pasa la propuesta al editor y,
+// después, si la guarda como versión nueva con el botón de siempre.
+export const MODELO_SUGERIR = 'claude-haiku-5-5';
+export const MAX_INDICACION = 500;
+export const TOPE_SUGERENCIAS_HORA = 30;
+export const MAX_CAMBIOS_SUGERIDOS = 8;
+
+/**
+ * Lo que devuelve el modelo, comprobado con las mismas reglas del guardado.
+ * @param {unknown} salida lo que llegó de la herramienta del modelo
+ * @param {string} actual el texto que hay en el editor
+ * @param {string} modelo el modelo con el que se guardará el prompt
+ * @returns {{ok: true, prompt: string, cambios: string[], avisos: string[]} | {ok: false, error: string}}
+ */
+export function validarSugerenciaPrompt(salida, actual, modelo) {
+  const s = salida && typeof salida === 'object' ? /** @type {Record<string, unknown>} */ (salida) : {};
+  const prompt = typeof s.prompt === 'string' ? s.prompt.replace(/\r\n/g, '\n').trim() : '';
+  const motivo = validarPromptConfig(prompt, modelo, null);
+  if (motivo) return { ok: false, error: `La propuesta no sirve: ${motivo}` };
+  if (prompt === String(actual ?? '').replace(/\r\n/g, '\n').trim()) {
+    return { ok: false, error: 'La IA no encontró nada que mejorar en este texto.' };
+  }
+  const cambios = (Array.isArray(s.cambios) ? s.cambios : [])
+    .map((c) => String(c ?? '').trim().slice(0, 200)).filter(Boolean).slice(0, MAX_CAMBIOS_SUGERIDOS);
+  if (!cambios.length) return { ok: false, error: 'La propuesta no explica qué cambia. Vuelve a intentarlo.' };
+  const avisos = [];
+  const largoActual = String(actual ?? '').trim().length;
+  if (largoActual > 0 && prompt.length < largoActual * 0.5) avisos.push('La propuesta es mucho más corta que el texto actual: revisa que no se haya perdido ninguna regla.');
+  if (largoActual > 0 && prompt.length > largoActual * 2) avisos.push('La propuesta es mucho más larga que el texto actual.');
+  return { ok: true, prompt, cambios, avisos };
+}

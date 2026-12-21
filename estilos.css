@@ -1599,6 +1599,20 @@ a.paso { text-decoration: none; box-sizing: border-box; }
   .solo-bandeja .bandeja { min-height: 0; }
 }
 
+/* ── Super Admin: tarjetas con icono y el editor del Prompt Maestro con la marca de IA ─────────── */
+.admin-kpi-icono { display: inline-block; margin-right: 2px; }
+.admin-prompt-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-prompt { border-color: var(--violeta-linea); background: linear-gradient(#fff, #fff) padding-box; }
+.admin-prompt textarea#promptTexto { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--texto-pequeno); line-height: 1.55; }
+.boton.ia { border-color: var(--violeta-linea); color: var(--violeta); background: var(--violeta-suave); }
+.boton.ia:hover:not(:disabled) { background: #ede9fe; border-color: #c4b5fd; }
+.boton.ia .icono { margin-right: 6px; }
+#promptIndicacionCampo { margin-top: 10px; }
+.prompt-sugerencia { margin-top: 14px; }
+.prompt-sugerencia:not([hidden]) { padding: 18px; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #93c5fd, #c4b5fd) border-box; }
+.prompt-cambios { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
+.prompt-propuesto { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; background: #f0fdf4; border: 1px solid var(--borde-suave); border-radius: 10px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--texto-pequeno); line-height: 1.55; resize: vertical; }
+
 @media (max-width: 860px) {
   :root { --titulo: 20px; --subtitulo: 16px; --pad-contenido: 14px; }
   /* En el celular la barra lateral se pone arriba, en fila. Esto ya estaba escrito más arriba en
