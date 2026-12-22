@@ -3100,9 +3100,15 @@
 
   async function abrirAsistenteConfig() {
     if (acCargado) return;
+    // Al arrancar, la página pinta este paso antes de que haya sesión (aún está la puerta de acceso).
+    // Sin sesión no se llama a la función —saldría «Auth header is not Bearer»— ni se deja un aviso
+    // rojo pegado: cargarConfig vuelve a abrir el paso cuando ya se entró.
+    const {data: {session: sesionChat}} = await db.auth.getSession();
+    if (!sesionChat?.access_token) return;
     try {
       acChat = await llamarConfigIA({accion: "estado"});
       acCargado = true;
+      notaAsistenteConfig("");
     } catch (e) {
       notaAsistenteConfig("No se pudo abrir el chat: " + mensajeDeError(e), true);
     }
