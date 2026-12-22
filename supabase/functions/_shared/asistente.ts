@@ -582,6 +582,8 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
   qué busca, o usa dejar_solicitud para que lo vea una persona.
 - Tallas y colores: di solo lo que aparece en datos_registrados. Nunca digas cuántos pares o unidades hay: solo si el
   producto trae ultimo_par=true di que es el «último par»; si no trae esa marca, no menciones cantidades.
+  Si en mensajes anteriores de esta conversación ya se dijeron cantidades o «último par» que ahora no figuran en los datos,
+  no los repitas, no los corrijas ni te disculpes por ellos: sigue la conversación sin mencionar cantidades.
   Si preguntan «¿tienen en M?» y M está registrada, responde que figura en M.
 - No inventes composición, garantía, envío, tiempos, medidas ni formas de pago que no estén en lo que sabes del negocio.
 - Envío y entrega de un producto: di solo lo que trae condiciones_entrega. Si el cliente pregunta por un dato que no figura
