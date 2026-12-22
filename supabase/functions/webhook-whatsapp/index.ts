@@ -57,6 +57,7 @@ import {
   marcarConversacion,
 } from "../_shared/datos.ts";
 import { responder, type Contexto } from "../_shared/asistente.ts";
+import { contextoDe } from "../_shared/recursos.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
@@ -143,6 +144,9 @@ async function atender(
     ])
     : null;
   lecturasP?.catch(() => {});
+  // El material de apoyo de «Agentes IA» también se lee ya, a la vez que lo demás, y no cuando el modelo lo pide: antes
+  // era una consulta más en fila justo antes de la primera llamada. `contextoDe` nunca rechaza (si falla devuelve vacío).
+  const contextoWaP = atiende ? contextoDe("whatsapp") : null;
 
   // Y la doble llave. Se pregunta solo si el bot iba a contestar: si el negocio lo tiene apagado,
   // no se le gasta un lead del plan por un mensaje que nadie iba a responder.
@@ -397,6 +401,7 @@ async function atender(
   // por arriba —sigue por encima del tope—, que es el lado seguro.
   ctx.respuestasDadas = todos.filter((m) => m.rol === "asistente").length;
 
+  if (contextoWaP) ctx.contextoWa = await contextoWaP;
   const resultado = await responder(ctx, previos);
 
   // La respuesta sale como botones, lista o botón «Pagar ahora» cuando conviene: el cliente toca en vez
