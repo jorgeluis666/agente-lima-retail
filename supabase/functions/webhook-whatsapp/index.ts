@@ -689,6 +689,38 @@ async function procesar(payload: unknown) {
   }
 }
 
+// Meta entrega los mensajes desde Estados Unidos, y Supabase corre la función cerca de quien llama: queda en
+// us-east/us-west, a ~190 ms de la base de datos (São Paulo) en cada consulta. Meta no deja poner cabeceras, y
+// el parámetro `?forceFunctionRegion=` no lo reenvía en los POST: la función se vuelve a llamar a sí misma
+// pidiendo la región de la base con `x-region`, y esa segunda llamada es la que hace el trabajo.
+const REGION_BASE = "sa-east-1";
+
+async function reenviarARegion(cuerpo: string, firma: string | null): Promise<Response | null> {
+  const region = secreto("REGION_WEBHOOK", false) || REGION_BASE;
+  if (region === "off") return null; // interruptor: con este valor todo se atiende donde llegó
+  if (Deno.env.get("SB_REGION") === region) return null; // ya estamos en la región de la base
+  const base = Deno.env.get("SUPABASE_URL");
+  if (!base) return null;
+  try {
+    const respuesta = await fetch(`${base}/functions/v1/webhook-whatsapp?forceFunctionRegion=${region}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-hub-signature-256": firma ?? "",
+        "x-region": region,
+        "x-lr-regional": "1", // corta el bucle: la segunda llamada no se reenvía otra vez
+      },
+      body: cuerpo,
+      signal: AbortSignal.timeout(8000),
+    });
+    // Un 5xx es de la plataforma (la región no arrancó): se atiende aquí. Cualquier otra respuesta es
+    // la de la función regional, que ya tomó el mensaje, y se devuelve tal cual para no atenderlo dos veces.
+    return respuesta.status >= 500 ? null : respuesta;
+  } catch {
+    return null; // sin respuesta (red, tiempo): se atiende aquí, mejor lento que perdido
+  }
+}
+
 Deno.serve(async (peticion) => {
   const url = new URL(peticion.url);
 
@@ -710,6 +742,11 @@ Deno.serve(async (peticion) => {
       origen: peticion.headers.get("x-forwarded-for") ?? "",
     });
     return new Response("firma inválida", { status: 403 });
+  }
+
+  if (!peticion.headers.get("x-lr-regional")) {
+    const regional = await reenviarARegion(cuerpo, peticion.headers.get("x-hub-signature-256"));
+    if (regional) return new Response(await regional.text(), { status: regional.status });
   }
 
   let payload: unknown = {};
