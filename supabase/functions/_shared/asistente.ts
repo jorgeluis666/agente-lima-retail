@@ -24,7 +24,7 @@ import {
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
-import { buscarProductos, calcularTotal, enviarFotoProducto, registrarInteres } from "./comercio.ts";
+import { buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
 import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
@@ -1711,6 +1711,14 @@ export async function redactar(
     );
     const resultados: Anthropic.ToolResultBlockParam[] = [];
     const salidas: unknown[] = [];
+    // Las fotos pedidas en esta vuelta se suben a la vez; luego el bucle las manda de una en una y en orden.
+    // «subir_fotos» sale aparte en Diagnóstico, así «enviar_foto» queda solo con lo que tarda el envío.
+    const fotosPedidas = usos.filter((u) => u.name === "enviar_foto");
+    if (fotosPedidas.length) {
+      const desdeFotos = Date.now();
+      await prepararFotos(ctx, fotosPedidas.map((u) => (u.input as Record<string, unknown> | undefined)?.producto_id));
+      anotarHerramienta(ctx, "subir_fotos", Date.now() - desdeFotos);
+    }
     for (const uso of usos) {
       const desdeHerramienta = Date.now();
       try {

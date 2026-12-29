@@ -56,6 +56,8 @@ export type ContextoComercio = {
   preciosTurno?: Set<string>;
   // Cuántas fotos salieron de verdad en este turno.
   fotosEnviadas?: number;
+  // Fotos ya subidas (o subiéndose) a Meta en este turno, por producto: ver `prepararFotos`.
+  fotosPreparadas?: Map<string, Promise<any>>;
   // Si este negocio cobra por link de Mercado Pago (lo decide `precargarCobroMP`).
   cobroMP?: boolean;
   // El link de pago que se creó en este turno: el webhook lo manda como botón «Pagar ahora».
@@ -229,15 +231,12 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
 }
 
 // ── enviar_foto ──────────────────────────────────────────────────
-export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<string, any>) {
-  const id = String(entrada.producto_id ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, motivo: "producto_no_valido" };
+//
+// Son dos pasos: dejar la foto subida a Meta (lo lento) y mandarla. Cuando salen varias, el primero se hace a la vez
+// para todas (`prepararFotos`) y el segundo de una en una, para que lleguen en el orden pedido.
 
-  // Una sola vez por producto y mensaje: si el revisor manda reescribir, la foto no sale otra vez.
-  const clave = `foto:${id}`;
-  const efectos = (ctx.efectos ??= {});
-  if (efectos[clave]) return efectos[clave];
-
+/** O la foto ya subida, o la respuesta que explica por qué ese producto no lleva foto. */
+async function subirFoto(ctx: ContextoComercio, id: string) {
   const { data: p } = await db().from("lr_agente_productos")
     .select("id, nombre, precio_pen, precio_oferta_pen, fotos, activo")
     .eq("id", id).eq("tenant_id", ctx.cliente.tenantId).is("archivado_at", null).maybeSingle();
@@ -248,14 +247,42 @@ export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<
 
   if (ctx.prueba) return { ok: true, nota: "(prueba: no se envió la foto)" };
 
+  const { data: archivo, error } = await db().storage.from(BUCKET).download(ruta);
+  if (error || !archivo) throw error ?? new Error("foto no disponible");
+  const bytes = new Uint8Array(await archivo.arrayBuffer());
+  const mime = tipoDeImagen(bytes);
+  if (!mime) throw new Error("la foto no es una imagen válida");
+  const mediaId = await subirMediaAMeta(ctx.cliente, bytes, mime, "producto." + (mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg"));
+  return { p, mediaId };
+}
+
+const ID_DE_PRODUCTO = /^[0-9a-f-]{36}$/i;
+const MAX_FOTOS_A_LA_VEZ = 10;
+
+/** Sube a la vez las fotos que se van a mandar. Espera a que terminen todas; un fallo lo cuenta después cada envío. */
+export async function prepararFotos(ctx: ContextoComercio, ids: unknown[]): Promise<void> {
+  const listas = (ctx.fotosPreparadas ??= new Map());
+  const pendientes = [...new Set(ids.map((i) => String(i ?? "")))]
+    .filter((id) => ID_DE_PRODUCTO.test(id) && !listas.has(id) && !ctx.efectos?.[`foto:${id}`])
+    .slice(0, MAX_FOTOS_A_LA_VEZ);
+  for (const id of pendientes) listas.set(id, subirFoto(ctx, id));
+  await Promise.allSettled(pendientes.map((id) => listas.get(id)));
+}
+
+export async function enviarFotoProducto(ctx: ContextoComercio, entrada: Record<string, any>) {
+  const id = String(entrada.producto_id ?? "");
+  if (!ID_DE_PRODUCTO.test(id)) return { ok: false, motivo: "producto_no_valido" };
+
+  // Una sola vez por producto y mensaje: si el revisor manda reescribir, la foto no sale otra vez.
+  const clave = `foto:${id}`;
+  const efectos = (ctx.efectos ??= {});
+  if (efectos[clave]) return efectos[clave];
+
   let salida: Record<string, unknown>;
   try {
-    const { data: archivo, error } = await db().storage.from(BUCKET).download(ruta);
-    if (error || !archivo) throw error ?? new Error("foto no disponible");
-    const bytes = new Uint8Array(await archivo.arrayBuffer());
-    const mime = tipoDeImagen(bytes);
-    if (!mime) throw new Error("la foto no es una imagen válida");
-    const mediaId = await subirMediaAMeta(ctx.cliente, bytes, mime, "producto." + (mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg"));
+    const lista = await (ctx.fotosPreparadas?.get(id) ?? subirFoto(ctx, id));
+    if (!("mediaId" in lista)) return lista;
+    const { p, mediaId } = lista;
     const pie = pieDeFoto(p);
     const wamid = await enviarMedia(ctx.cliente, ctx.conversacion.wa_id, "imagen", mediaId, pie);
     await guardarMensajePropio(ctx.cliente, ctx.conversacion.wa_id, `(foto) ${pie}`, "asistente", wamid);

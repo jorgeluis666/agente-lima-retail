@@ -7,7 +7,7 @@
 import { anotar } from "./base.ts";
 import { enviarPayload, enviarTexto } from "./whatsapp.ts";
 import { guardarEstadoIA, guardarMensajePropio, historial } from "./datos.ts";
-import { enviarFotoProducto, type ContextoComercio } from "./comercio.ts";
+import { enviarFotoProducto, prepararFotos, type ContextoComercio } from "./comercio.ts";
 import { enviarCarrusel } from "./carrusel.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import { elegirModelos, esAfirmacionCorta, opcionesDeModelos, vigente } from "../_compartido/estadoconv.js";
@@ -140,6 +140,7 @@ export async function atajoDeFotos(
   }
 
   let enviadas = 0;
+  await prepararFotos(ctx, elegidos.slice(0, 3).map((m) => m.id));
   for (const m of elegidos.slice(0, 3)) {
     const r = (await enviarFotoProducto(ctx, { producto_id: m.id })) as { ok?: boolean };
     if (r?.ok) enviadas += 1;
