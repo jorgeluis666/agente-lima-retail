@@ -72,3 +72,9 @@ test('el panel pinta las mejoras sin innerHTML y la función se despliega sin JW
   assert.match(bloque, /!soyAdmin/);
   assert.match(flujo, /deploy analizar-respuestas --remote="\$REF" --yes --no-verify-jwt/);
 });
+
+test('Diagnóstico no crece sin fin: mejoras plegadas y respuestas de a pocas', () => {
+  assert.match(app, /nodo\("details", "diag-fila diag-mejora"\)/);
+  assert.match(app, /filas\.slice\(0, diagVer\)/);
+  assert.match(leer('../index.html'), /id="diagVerMas" hidden/);
+});
