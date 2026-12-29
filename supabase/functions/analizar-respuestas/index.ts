@@ -23,7 +23,7 @@ const responder = (cuerpo: Record<string, unknown>, status = 200) =>
 async function analizar(tenantId: string): Promise<number> {
   const desde = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data: filas, error } = await db().from("lr_suite_agenda_log")
-    .select("evento, detalle")
+    .select("evento, detalle, creado_at")
     .eq("tenant_id", tenantId).eq("origen", "webhook")
     .in("evento", ["respondido", "atajo de fotos", "atajo de fotos: se pidió elegir"])
     .gte("creado_at", desde).order("creado_at", { ascending: false }).limit(200);

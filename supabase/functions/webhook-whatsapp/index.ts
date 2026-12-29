@@ -552,6 +552,7 @@ async function atender(
       revisor_llamadas: ctx.ms?.revisor_llamadas ?? 0,
       ...(ctx.ms?.revisor_omitido ? { revisor_omitido: true } : {}),
       ...(ctx.ms?.llamada_ahorrada ? { llamada_ahorrada: true } : {}),
+      ...(ctx.ms?.reintento_corto ? { reintento_corto: true } : {}),
       ...(ctx.ms?.herramientas_detalle?.length ? { herramientas_detalle: ctx.ms.herramientas_detalle } : {}),
       total: Date.now() - inicio,
     },
