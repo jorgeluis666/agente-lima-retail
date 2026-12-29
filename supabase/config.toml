@@ -77,6 +77,11 @@ verify_jwt = false
 [functions.enviar-seguimientos]
 verify_jwt = false
 
+# Las mejoras de Diagnóstico. La llama pg_cron (con su secreto de Vault) y el botón «Analizar ahora», donde la
+# función exige dentro una sesión de Super Admin.
+[functions.analizar-respuestas]
+verify_jwt = false
+
 # «Mi negocio»: la conversación privada del dueño. El negocio y el usuario salen del JWT; el modelo solo
 # propone y la base aplica cuando el dueño dice «Confirmar N».
 [functions.mi-negocio]

@@ -1453,8 +1453,90 @@
   let diagFiltro = "todas";
   const tiempo = (ms) => ms == null ? "—" : ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms";
 
+  // «Mejoras sugeridas»: solo Super Admin. La base lo vuelve a comprobar; aquí solo se decide si se enseña.
+  const MEJORA_TIPOS = {panel: "Ajuste del panel", codigo: "Cambio de código", datos: "Falta un dato"};
+
+  async function cargarMejoras() {
+    $("diagMejoras").hidden = !soyAdmin || !cuenta;
+    if (!soyAdmin || !cuenta) return;
+    const tenant = cuenta.tenant_id;
+    const r = await db.rpc("lr_agente_mis_mejoras", {p_tenant: tenant});
+    if (cuenta?.tenant_id !== tenant) return;
+    const lista = $("diagMejorasLista");
+    lista.textContent = "";
+    if (r.error) {
+      $("diagMejorasNota").textContent = "No se pudo cargar: " + mensajeDeError(r.error);
+      return;
+    }
+    const {ultimo, mejoras = []} = r.data || {};
+    $("diagMejorasNota").textContent = !ultimo ? "Todavía no hay ningún análisis."
+      : "Último análisis: " + new Date(ultimo.creado_at).toLocaleString("es-PE", {day: "2-digit", month: "short",
+          hour: "2-digit", minute: "2-digit", timeZone: "America/Lima"}) + " · " + ultimo.respuestas + " respuestas · US$ " +
+        Number(ultimo.costo_usd).toFixed(3) + (mejoras.length ? "" : " · sin mejoras que proponer");
+    for (const m of mejoras) lista.appendChild(tarjetaMejora(m));
+  }
+
+  function tarjetaMejora(m) {
+    const caja = nodo("div", "diag-fila");
+    const cab = nodo("div", "diag-cab");
+    cab.append(nodo("b", "", m.titulo), nodo("span", "etiqueta", MEJORA_TIPOS[m.tipo] || m.tipo));
+    if (m.estado === "hecha") cab.appendChild(nodo("span", "etiqueta", "Hecha"));
+    caja.appendChild(cab);
+    for (const [rotulo, valor] of [["Problema", m.problema], ["Evidencia", m.evidencia], ["Propuesta", m.propuesta], ["Ganancia estimada", m.ganancia]]) {
+      if (valor) caja.appendChild(nodo("div", "diag-desglose pequeno", rotulo + ": " + valor));
+    }
+    if (m.estado === "hecha") {
+      caja.appendChild(nodo("div", "diag-desglose suave pequeno", m.despues_ms == null
+        ? "Tiempo típico: todavía no hay respuestas nuevas para comparar."
+        : "Tiempo típico: antes " + tiempo(m.antes_ms) + " · después " + tiempo(m.despues_ms)));
+      return caja;
+    }
+    const botones = nodo("div", "diag-filtros");
+    for (const [estado, rotulo] of [["hecha", "Hecha"], ["descartada", "Descartar"]]) {
+      const b = nodo("button", "boton secundario", rotulo);
+      b.type = "button";
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        const r = await db.rpc("lr_agente_mejora_marcar", {p_id: m.id, p_estado: estado});
+        if (r.error) {
+          $("diagMejorasNota").textContent = "No se pudo guardar: " + mensajeDeError(r.error);
+          b.disabled = false;
+          return;
+        }
+        cargarMejoras();
+      });
+      botones.appendChild(b);
+    }
+    caja.appendChild(botones);
+    return caja;
+  }
+
+  async function analizarAhora() {
+    if (!cuenta) return;
+    const boton = $("diagAnalizar");
+    boton.disabled = true;
+    $("diagMejorasNota").textContent = "Analizando… puede tardar un minuto.";
+    try {
+      const {data: {session}} = await db.auth.getSession();
+      const r = await fetch(cfg.url + "/functions/v1/analizar-respuestas", {
+        method: "POST",
+        headers: {Authorization: "Bearer " + (session?.access_token || ""), "content-type": "application/json"},
+        body: JSON.stringify({tenant_id: cuenta.tenant_id}),
+      });
+      const datos = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(datos.error || "No se pudo analizar (código " + r.status + ").");
+      await cargarMejoras();
+    } catch (e) {
+      $("diagMejorasNota").textContent = e.message;
+    } finally {
+      boton.disabled = false;
+    }
+  }
+  $("diagAnalizar").addEventListener("click", analizarAhora);
+
   async function cargarDiagnostico() {
     if (!cuenta) return;
+    cargarMejoras();
     $("diagNota").textContent = "Cargando…";
     const r = await db.rpc("lr_agente_mis_respuestas", {p_tenant: cuenta.tenant_id, p_limite: 200});
     if (r.error) {

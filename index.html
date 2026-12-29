@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=128">
+<link rel="stylesheet" href="estilos.css?v=129">
 </head>
 <body>
 
@@ -1131,6 +1131,15 @@
           <button type="button" class="chip" data-diag="lenta" aria-pressed="false">Respuesta lenta</button>
           <button type="button" class="boton secundario" id="diagActualizar">Actualizar</button>
         </div>
+        <div class="diag-mejoras" id="diagMejoras" hidden>
+          <h3>Mejoras sugeridas</h3>
+          <p class="suave pequeno">Claude revisa las respuestas una vez al día y propone. No cambia nada solo. Solo lo ve Super Admin.</p>
+          <div class="diag-filtros">
+            <button type="button" class="boton secundario" id="diagAnalizar">Analizar ahora</button>
+          </div>
+          <p class="pequeno suave" id="diagMejorasNota" aria-live="polite"></p>
+          <div class="diag-lista" id="diagMejorasLista"></div>
+        </div>
         <p class="pequeno suave" id="diagNota" aria-live="polite"></p>
         <div class="diag-lista" id="diagLista"></div>
       </section>
@@ -1784,6 +1793,6 @@
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=128"></script>
+<script src="app.js?v=129"></script>
 </body>
 </html>
