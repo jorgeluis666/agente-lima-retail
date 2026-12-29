@@ -1477,8 +1477,9 @@
   }
 
   function tarjetaMejora(m) {
-    const caja = nodo("div", "diag-fila");
-    const cab = nodo("div", "diag-cab");
+    // Plegada: se ve el título y se abre para leer el detalle y marcarla.
+    const caja = nodo("details", "diag-fila diag-mejora");
+    const cab = nodo("summary");
     cab.append(nodo("b", "", m.titulo), nodo("span", "etiqueta", MEJORA_TIPOS[m.tipo] || m.tipo));
     if (m.estado === "hecha") cab.appendChild(nodo("span", "etiqueta", "Hecha"));
     caja.appendChild(cab);
@@ -1613,6 +1614,9 @@
     return lineas;
   }
 
+  const DIAG_PAGINA = 8;
+  let diagVer = DIAG_PAGINA;
+
   function pintarDiagnostico() {
     pintarDiagResumen();
     const caja = $("diagLista");
@@ -1621,7 +1625,11 @@
     $("diagNota").textContent = diagFilas.length
       ? filas.length + " de " + diagFilas.length + " respuestas"
       : "Todavía no hay respuestas registradas con tiempos.";
-    for (const f of filas) {
+    // Solo las más nuevas a la vista: la lista completa hacía la página interminable.
+    const resto = Math.max(0, filas.length - diagVer);
+    $("diagVerMas").hidden = !resto;
+    $("diagVerMas").textContent = "Ver más (" + resto + ")";
+    for (const f of filas.slice(0, diagVer)) {
       const fila = nodo("div", "diag-fila");
       const cab = nodo("div", "diag-cab");
       const cuando = new Date(f.creado_at);
@@ -1658,6 +1666,7 @@
   for (const b of document.querySelectorAll("#diagFiltros [data-diag]")) {
     b.addEventListener("click", () => {
       diagFiltro = b.dataset.diag;
+      diagVer = DIAG_PAGINA;
       for (const o of document.querySelectorAll("#diagFiltros [data-diag]")) {
         const on = o === b;
         o.classList.toggle("activa", on);
@@ -1667,6 +1676,7 @@
     });
   }
   $("diagActualizar").addEventListener("click", cargarDiagnostico);
+  $("diagVerMas").addEventListener("click", () => { diagVer += DIAG_PAGINA; pintarDiagnostico(); });
 
   function ponerTextoInterruptor() {
     $("cfgBotActivoTexto").textContent = $("cfgBotActivo").checked
