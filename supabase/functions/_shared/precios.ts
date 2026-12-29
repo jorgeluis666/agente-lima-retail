@@ -25,6 +25,8 @@ export type Precio = { entrada: number; salida: number; cacheLee: number; cacheE
 export const PRECIOS: Record<string, Precio> = {
   "claude-sonnet-5-5": { entrada: 2, salida: 10, cacheLee: 0.1, cacheEscribe: 2.5 },
   "claude-sonnet-5": { entrada: 2, salida: 10, cacheLee: 0.2, cacheEscribe: 2.5 },
+  "claude-opus-5-6": { entrada: 4, salida: 20, cacheLee: 0.2, cacheEscribe: 5 },
+  "claude-opus-4-8": { entrada: 5, salida: 25, cacheLee: 0.5, cacheEscribe: 6.25 },
   "claude-opus-5-5": { entrada: 4, salida: 20, cacheLee: 0.2, cacheEscribe: 5 },
   "claude-opus-5": { entrada: 5, salida: 25, cacheLee: 0.5, cacheEscribe: 6.25 },
   "claude-haiku-5-5": { entrada: 0.1, salida: 0.5, cacheLee: 0.01, cacheEscribe: 0.125 },
