@@ -25,3 +25,10 @@ test('apagado por defecto, en el webhook antes del modelo y con su panel', () =>
   assert.match(leer('app.js'), /campos\.fotos_al_saber_talla = \$\("cfgFotosTalla"\)\.checked/);
   assert.match(leer('app.js'), /ponerNombre\(\);\n    ponerFotosTalla\(\);/);
 });
+
+test('por talla sale en carrusel con la pregunta, y las fotos sueltas quedan de respaldo', () => {
+  const atajo = leer('supabase/functions/_shared/atajo.ts');
+  const f = atajo.slice(atajo.indexOf('export async function atajoDeTalla('), atajo.indexOf('export async function atajoDeFotos('));
+  assert.match(f, /ctx\.config\.usar_botones \? await enviarCarrusel\(ctx, cierre, enviados, vistos\) : null/);
+  assert.match(f, /\} else \{\n    await prepararFotos/);
+});

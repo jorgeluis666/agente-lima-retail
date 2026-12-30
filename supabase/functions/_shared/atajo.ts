@@ -81,16 +81,26 @@ export async function atajoDeTalla(
   const inicio = Date.now();
   const vistos = (await vistosEnTalla(ctx, talla)) as { producto_id: string; nombre: string }[];
   if (!vistos.length) return false;
-  await prepararFotos(ctx, vistos.map((p) => p.producto_id));
-  const enviados: Modelo[] = [];
-  for (const p of vistos) {
-    const r = (await enviarFotoProducto(ctx, { producto_id: p.producto_id })) as { ok?: boolean };
-    if (r?.ok) enviados.push({ id: p.producto_id, nombre: p.nombre });
-  }
-  if (!enviados.length) return false;
   const cierre = ctx.config.pregunta_tras_fotos || "¿Cuál te gusta más?";
-  const id = await enviarTexto(cliente, waId, cierre);
-  await guardarMensajePropio(cliente, waId, cierre, "asistente", id);
+  // Con dos o más, un solo carrusel con la pregunta arriba. Con uno, con los botones apagados o si Meta no lo
+  // acepta, las fotos salen una por una y la pregunta después.
+  let enviados: Modelo[] = vistos.map((p) => ({ id: p.producto_id, nombre: p.nombre }));
+  const idCarrusel = ctx.config.usar_botones ? await enviarCarrusel(ctx, cierre, enviados, vistos) : null;
+  const enCarrusel = idCarrusel !== null;
+  if (enCarrusel) {
+    await guardarMensajePropio(cliente, waId, cierre, "asistente", idCarrusel || null);
+  } else {
+    await prepararFotos(ctx, enviados.map((m) => m.id));
+    const salidas: Modelo[] = [];
+    for (const m of enviados) {
+      const r = (await enviarFotoProducto(ctx, { producto_id: m.id })) as { ok?: boolean };
+      if (r?.ok) salidas.push(m);
+    }
+    if (!salidas.length) return false;
+    enviados = salidas;
+    const id = await enviarTexto(cliente, waId, cierre);
+    await guardarMensajePropio(cliente, waId, cierre, "asistente", id);
+  }
   await guardarEstadoIA(cliente, waId, {
     ...(estado ?? {}),
     fase: "eligiendo",
@@ -101,7 +111,7 @@ export async function atajoDeTalla(
     at: new Date().toISOString(),
   });
   await anotar("info", "webhook", "atajo de fotos por talla", {
-    talla, fotos: enviados.length, ms: { total: Date.now() - inicio },
+    talla, fotos: enCarrusel ? 0 : enviados.length, carrusel: enCarrusel ? Math.min(enviados.length, 10) : 0, ms: { total: Date.now() - inicio },
   }, waId, cliente.tenantId);
   return true;
 }
