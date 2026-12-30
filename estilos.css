@@ -1233,7 +1233,10 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .prod-burbuja p:empty { display: none; }
 .prod-burbuja.yo { background: #f1f2f4; align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; }
 .prod-burbuja.asistente { max-width: 100%; }
-.prod-burbuja.pensando { color: var(--suave); }
+.prod-burbuja.pensando { display: flex; align-items: center; gap: 12px; padding: 14px 16px; font-size: var(--campo-texto); font-weight: 600; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; }
+.prod-burbuja.pensando p { margin: 0; }
+.prod-burbuja.pensando::before { content: ""; flex: 0 0 auto; width: 22px; height: 22px; border: 3px solid #bfdbfe; border-top-color: #2563eb; border-radius: 50%; animation: prod-rueda .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .prod-burbuja.pensando::before { animation: none; } }
 .prod-borrador { border: 2px solid #2563eb; border-radius: 14px; padding: 16px; margin: 12px 0; background: #f8fbff; }
 .prod-borrador h3 { margin: 0 0 8px; }
 .prod-resumen { font-size: var(--texto); font-weight: 600; margin: 8px 0 12px; }
