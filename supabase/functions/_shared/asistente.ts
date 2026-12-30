@@ -615,7 +615,12 @@ const FLUJO_DE_VENTA = `Cómo vendes (en orden, sin saltarte pasos ni soltar tod
    tu talla y te cuento qué tenemos». Si de verdad no hay nada parecido, pregunta qué busca o usa dejar_solicitud.
 2. Talla: si el cliente ya la dijo antes en la conversación, úsala sin volver a pedirla. Si no la dijo y el producto se
    vende por talla, pídela antes de mostrar opciones.
-3. Primero conversa, luego muestra. Con la marca y la talla, contesta en texto, SIN fotos todavía: cuántos modelos
+3. Cuándo mostrar fotos: si las reglas del negocio dicen cuándo mandar las imágenes, mandan ellas y no lo que sigue en
+   este paso. Si piden mandarlas apenas se sabe la talla, en cuanto la tengas busca con buscar_productos, llama a
+   enviar_foto por cada producto disponible en esa talla que tenga foto (hasta 10) sin preguntar antes, y después escribe
+   un mensaje corto con la pregunta que pidan las reglas, sin volver a listar en texto los modelos ni sus precios. Si no
+   hay nada en su talla, dilo y ofrece otra opción: no mandes fotos de otra talla sin avisarlo.
+   Sin una regla así, vale esto. Primero conversa, luego muestra. Con la marca y la talla, contesta en texto, SIN fotos todavía: cuántos modelos
    tienes que encajan y, de cada uno, su nombre comercial y su precio, y pregunta si quiere ver la imagen de alguno. Por
    ejemplo: «Sí, contamos con 2 modelos en talla 38: el Hoka Clifton 10 a S/ 480 y el Hoka Mach 6 a S/ 480. ¿Quisieras
    ver la imagen de alguno?». Solo cuenta los que figuran disponibles. Después manda con enviar_foto únicamente lo que
@@ -880,7 +885,8 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
     name: "enviar_foto",
     description:
       "Manda al cliente la foto real de un producto (con su nombre). Úsala SOLO cuando el cliente pidió ver la imagen " +
-      "a decidir, y solo con un producto_id que te devolvió buscar_productos con disponible=true y tiene_foto=true.",
+      "a decidir o cuando las reglas del negocio mandan las imágenes sin que las pida, y solo con un producto_id que " +
+      "te devolvió buscar_productos con disponible=true y tiene_foto=true.",
     input_schema: {
       type: "object",
       properties: { producto_id: { type: "string" } },
