@@ -1255,7 +1255,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .prod-tabla th { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eef0f4; white-space: nowrap; font-size: var(--texto-pequeno); font-weight: 600; color: #64748b; }
 .prod-tabla td { padding: 9px 12px; border-bottom: 1px solid #f1f2f6; vertical-align: middle; font-size: var(--texto); }
 /* Lo largo (envío, atributos) se corta en tres líneas: el texto completo sale al pasar el cursor. */
-.prod-envio, .prod-atributos div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.prod-envio { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-tabla tr.agotado .prod-foto-tabla { opacity: .55; }
 .prod-tabla tr.prod-borrador-fila { background: #fbfcff; }
 .prod-tabla p { margin: 4px 0 0; }
@@ -1474,7 +1474,20 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 /* ── La tabla del catálogo, limpia: sin bordes verticales, foto chica, acciones discretas ─────── */
 .prod-foto-tabla { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #f3f4f6; }
 .prod-tabla td strong { font-weight: 600; }
-.prod-atributos { display: grid; gap: 2px; }
+.prod-atributos { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.prod-atributo { padding: 2px 8px; border-radius: 6px; background: #f1f5f9; color: #334155; font-size: var(--texto-pequeno); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.prod-atributo.color { max-width: 150px; }
+.prod-atributo.mas { flex: 0 0 auto; background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b; font-weight: 600; padding: 1px 6px; }
+.prod-celda-nombre strong, .prod-celda-nombre p { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-celda-nombre strong { line-height: 1.3; }
+.prod-tabla .prod-celda-nombre p { margin: 2px 0 0; line-height: 1.3; }
+/* En pantalla grande, filas bajas: entran el doble de productos sin desplazarse. */
+@media (min-width: 901px) {
+  .prod-tabla td, .prod-tabla th { padding: 7px 10px; }
+  .prod-tabla td .prod-foto-tabla { width: 40px; height: 40px; border-radius: 6px; object-fit: contain; background: #fff; border: 1px solid #f1f5f9; display: flex; }
+  .prod-tabla td .prod-icono-btn { min-width: 34px; min-height: 34px; }
+  .prod-tabla td .prod-precio { white-space: nowrap; font-size: var(--texto); margin: 0; }
+}
 .prod-tabla .pequeno { font-size: var(--texto-pequeno); }
 .prod-tabla td .prod-acciones { flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }
 .prod-tabla th:last-child { text-align: right; }

@@ -89,7 +89,8 @@ test('escala compacta: medidas globales, campos a 16 px y envío acortado en la 
     assert.match(css, new RegExp(`--${v}: ${n};`));
   }
   assert.match(css, /\.res-cant \{[^}]*min-height: 40px[^}]*font-size: var\(--campo-texto\)/);
-  assert.match(css, /\.prod-envio, \.prod-atributos div \{[^}]*-webkit-line-clamp: 3/);
+  assert.match(css, /\.prod-envio \{[^}]*text-overflow: ellipsis/);
+  assert.match(css, /\.prod-atributos \{[^}]*flex-wrap: nowrap/);
   assert.match(leer('app.js'), /function envioEnCelda\(p\)/);
 });
 
