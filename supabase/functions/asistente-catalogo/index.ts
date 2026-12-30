@@ -47,6 +47,7 @@ import {
   tipoDeImagen,
   validarProducto,
 } from "../_compartido/catalogo.js";
+import { AVISO_HAZLO, prometeSinHacer, TEXTO_NO_HECHO } from "../_compartido/promesa.js";
 import { agregarColumna, contarConDato, TIPOS_COLUMNA } from "../_compartido/columnas-catalogo.js";
 
 const BUCKET = "productos-catalogo";
@@ -749,6 +750,10 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
     // Suma de lo que cuesta TODA la vuelta (puede haber varias llamadas por la herramienta).
     const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let textoFinal = "";
+    // ¿Alguna herramienta hizo algo en este turno? Si no, no se puede decir que quedó cargado.
+    let hizo = false;
+    let insistido = false;
+    let cortada = false;
     const reloj = { preparar: Date.now() - t0, ia: 0, vueltas: 0 };
 
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
@@ -762,7 +767,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       const tModelo = Date.now();
       const r = await ia().messages.create({
         model: modelo,
-        max_tokens: 2500,   // cargar seis fichas de una vez no cabe en 1024
+        max_tokens: 8000,   // cargar seis fichas de una vez no cabe en 1024, y con color y marca tampoco en 2500
         system: sistema,
         messages: mensajes,
         tools: [HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO, HERRAMIENTA_COLUMNA],
@@ -777,7 +782,16 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
 
       textoFinal = r.content.filter((x): x is Anthropic.TextBlock => x.type === "text").map((x) => x.text.trim()).filter(Boolean).join("\n\n");
       const usos = r.content.filter((x): x is Anthropic.ToolUseBlock => x.type === "tool_use");
-      if (r.stop_reason !== "tool_use" || !usos.length) break;
+      cortada = r.stop_reason === "max_tokens";
+      if (r.stop_reason !== "tool_use" || !usos.length) {
+        // Anunció que lo haría y no lo hizo: se le pide una vez que lo haga.
+        if (!hizo && !insistido && r.stop_reason === "end_turn" && prometeSinHacer(textoFinal)) {
+          insistido = true;
+          mensajes.push({ role: "assistant", content: r.content }, { role: "user", content: AVISO_HAZLO });
+          continue;
+        }
+        break;
+      }
 
       mensajes.push({ role: "assistant", content: r.content });
       const resultados: Anthropic.ToolResultBlockParam[] = [];
@@ -791,6 +805,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
           : llamada.name === "cargar_varios_productos" ? aplicarLote(b, llamada.input as any, tenant)
           : llamada.name === "aplicar_a_todos" ? aplicarATodos(b, llamada.input as any)
           : aplicarHerramienta(b, llamada.input as any, ids, tenant, existentes ?? []);
+        if (salida?.ok === true) hizo = true;
         if (!TERMINALES.has(llamada.name) || salida?.ok !== true || (salida.rechazados ?? []).length) sinNovedad = false;
         resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(salida) });
       }
@@ -798,6 +813,7 @@ async function turno(tenant: string, userId: string, cuerpo: Record<string, any>
       mensajes.push({ role: "user", content: resultados });
     }
 
+    if (!hizo && (cortada || prometeSinHacer(textoFinal) || (insistido && !textoFinal))) textoFinal = TEXTO_NO_HECHO;
     if (!textoFinal) textoFinal = "Listo, ya lo anoté. Mira el resumen y dime si lo guardo o qué corregir.";
 
     // El cobro: una vez, con la clave del turno. Un reintento no vuelve a sumar.

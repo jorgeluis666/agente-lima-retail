@@ -673,7 +673,7 @@ test('lote (servidor): herramientas, instrucciones y límite de salida', () => {
   assert.match(ts, /name: "aplicar_a_todos"/);
   assert.match(ts, /tools: \[HERRAMIENTA, HERRAMIENTA_LOTE, HERRAMIENTA_COMUN, HERRAMIENTA_COBRO, HERRAMIENTA_COLUMNA\]/);
   assert.match(ts, /llamada\.name === "cargar_varios_productos" \? aplicarLote/);
-  assert.match(ts, /max_tokens: 2500/);
+  assert.match(ts, /max_tokens: 8000/);
   const lote = ts.slice(ts.indexOf('function aplicarLote'), ts.indexOf('// Lo que hace la herramienta'));
   assert.doesNotMatch(lote, /lr_agente_productos|lr_agente_guardar_producto/, 'el lote solo llena la lista, no guarda');
   const prompt = ts.slice(ts.indexOf('function instrucciones'), ts.indexOf('Deno.serve'));
