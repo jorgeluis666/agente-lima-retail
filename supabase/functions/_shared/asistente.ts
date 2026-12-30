@@ -192,12 +192,16 @@ export type Contexto = {
     revisor_omitido?: boolean;
     // Se ahorró la segunda llamada al modelo (ver HERRAMIENTAS_SILENCIOSAS).
     llamada_ahorrada?: boolean;
+    reintento_corto?: boolean;
   };
   // Solo en negocios que venden (ver comercio.ts): los precios reales del catálogo y los que se
   // dijeron en este turno, cuántas fotos salieron y qué vio el modelo de cada producto.
   catalogoPrecios?: Set<string>;
   preciosTurno?: Set<string>;
   fotosEnviadas?: number;
+  // La conversación con el modelo tal como quedó al redactar (con lo que consultó), para que una corrección
+  // del filtro siga desde ahí en vez de empezar de cero. `pendientes`: resultados aún sin devolver.
+  hilo?: { mensajes: Anthropic.MessageParam[]; pendientes: Anthropic.ToolResultBlockParam[] };
   productosVistos?: Record<string, unknown>[];
   // El total con descuento por varios modelos que calculó el sistema en este turno (calcular_total o
   // registrar_interes). El revisor acepta un descuento solo si viene de aquí.
@@ -1637,7 +1641,10 @@ export async function redactar(
   previos: Mensaje[],
   observaciones: string[] = [],
 ): Promise<string> {
-  const mensajes: Anthropic.MessageParam[] = previos.map((m) => ({
+  // Corrección corta: el modelo ya tiene delante su borrador y lo que consultó en este turno.
+  const hilo = observaciones.length ? ctx.hilo : undefined;
+  ctx.hilo = undefined;
+  let mensajes: Anthropic.MessageParam[] = previos.map((m) => ({
     role: m.rol === "cliente" ? "user" : "assistant",
     content: m.texto,
   }));
@@ -1685,7 +1692,7 @@ export async function redactar(
 
   // El reintento no inventa turnos del asistente: la corrección entra como una instrucción más
   // de la agencia, al final de la conversación.
-  if (observaciones.length) {
+  if (observaciones.length && !hilo) {
     mensajes.push({
       role: "user",
       content:
@@ -1697,10 +1704,34 @@ export async function redactar(
     });
   }
 
+  if (hilo) {
+    mensajes = [...hilo.mensajes, {
+      role: "user",
+      content: [...hilo.pendientes, {
+        type: "text",
+        text: "El filtro de estándares de la agencia rechazó tu último mensaje, que el cliente NO ha recibido, por esto:\n" +
+          observaciones.map((o) => `- ${o}`).join("\n") +
+          "\nEscríbelo de nuevo corrigiendo solo eso. Lo que consultaste en este turno sigue valiendo y las fotos o " +
+          "reservas que hiciste ya quedaron hechas: no repitas herramientas, salvo que para corregir falte un dato. " +
+          "No menciones el filtro ni te disculpes por él.",
+      }],
+    }];
+  }
+
   decidirModulos(ctx, mensajes);
 
-  let respuesta = await pedir(ctx, mensajes);
-  let usoHerramientas = false;
+  let respuesta: Anthropic.Message;
+  try {
+    respuesta = await pedir(ctx, mensajes);
+  } catch (error) {
+    if (!hilo) throw error;
+    // Si seguir la conversación falla, se redacta desde cero como antes: el cliente no se queda sin respuesta.
+    await anotarDe(ctx)("error", "claude", "la corrección corta falló", { error: String(error) });
+    return await redactar(ctx, previos, observaciones);
+  }
+  if (hilo) (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).reintento_corto = true;
+  let usoHerramientas = !!hilo;
+  let pendientes: Anthropic.ToolResultBlockParam[] = [];
 
   for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta += 1) {
     if (respuesta.stop_reason !== "tool_use") break;
@@ -1749,6 +1780,7 @@ export async function redactar(
       salidas.every((s) => (s as { ok?: boolean } | null)?.ok !== false) && texto(respuesta).trim()
     ) {
       (ctx.ms ??= { modelo: 0, herramientas: 0, revisor: 0 }).llamada_ahorrada = true;
+      pendientes = resultados;
       respuesta = { ...respuesta, stop_reason: "end_turn" } as Anthropic.Message;
       break;
     }
@@ -1783,6 +1815,10 @@ export async function redactar(
   }
 
   // Si el modelo escribió la bandera de pausa en vez de usar la herramienta, se transfiere igual.
+  // Se guarda el hilo solo si el turno cerró bien y con texto: es lo que la corrección necesita.
+  if (respuesta.stop_reason === "end_turn" && texto(respuesta).trim()) {
+    ctx.hilo = { mensajes: [...mensajes, { role: "assistant", content: respuesta.content }], pendientes };
+  }
   const { texto: limpio, pausa, semaforo } = sinBanderas(texto(respuesta));
   if (semaforo) ctx.semaforo = semaforo;
   if (pausa) {

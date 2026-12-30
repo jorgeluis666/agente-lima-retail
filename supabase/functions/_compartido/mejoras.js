@@ -22,6 +22,18 @@ export const sinDatos = (texto, tope = 400) =>
     .replace(/\+?\d(?:[\s-]?\d){6,}/g, "[número]")
     .slice(0, tope);
 
+const diaDeLima = (iso) => new Date(Date.parse(iso) - 5 * 3_600_000).toISOString().slice(0, 10);
+
+/** Cifras por día, para que lo de antes de un cambio no pese igual que lo de ahora. */
+function porDia(modelo) {
+  const dias = {};
+  for (const f of modelo) if (Number.isFinite(Date.parse(f.creado_at))) (dias[diaDeLima(f.creado_at)] ??= []).push(f.detalle.ms);
+  return Object.fromEntries(Object.entries(dias).sort().map(([dia, lista]) => [dia, {
+    respuestas: lista.length,
+    ...Object.fromEntries(["total", "previo", "modelo", "revisor"].map((k) => [k, percentil(lista.map((ms) => num(ms[k])), 0.5)])),
+  }]));
+}
+
 /** Las filas de la bitácora (evento + detalle) resumidas en cifras. */
 export function resumir(filas) {
   const todas = filas.filter((f) => f?.detalle?.ms);
@@ -48,6 +60,8 @@ export function resumir(filas) {
     total: { mediana: percentil(total, 0.5), p90: percentil(total, 0.9) },
     pct_en_8s: modelo.length ? Math.round((total.filter((t) => t !== null && t <= 8000).length / modelo.length) * 100) : null,
     fases,
+    por_dia: porDia(modelo),
+    correcciones_cortas: modelo.filter((f) => f.detalle.ms.reintento_corto).length,
     previo_por_tramo: resumen(tramos),
     herramientas: resumen(herramientas),
     llamadas_al_modelo: contar(modelo.map((f) => num(f.detalle.ms.vueltas) ?? 0)),
@@ -56,7 +70,7 @@ export function resumir(filas) {
     motivos_de_rechazo: contar(modelo.flatMap((f) => (f.detalle.observaciones ?? []).map((o) => sinDatos(o, 200)))),
     mas_lentas: lentas.map((f) => {
       const { previo_detalle: _p, ...ms } = f.detalle.ms;
-      return ms;
+      return { ...ms, fecha: Number.isFinite(Date.parse(f.creado_at)) ? diaDeLima(f.creado_at) : null };
     }),
   };
 }
@@ -70,12 +84,15 @@ Cómo funciona el agente hoy:
   revisor que es otra llamada al modelo, y el envío. Los atajos responden sin modelo.
 - Las fotos de una respuesta ya se suben a la vez («subir_fotos») y se envían una por una.
 - La función ya corre en la misma región que la base de datos.
-- Si el filtro rechaza el borrador, se rehace la respuesta desde cero, volviendo a consultar el catálogo.
+- Las lecturas previas que no dependen unas de otras ya van en paralelo.
+- Si el filtro rechaza el borrador, el modelo lo corrige en la misma conversación, con lo que ya consultó.
 - En el panel el dueño puede ajustar botones y listas, cuántos mensajes de historial se leen, los temas y sus reglas.
 
 Reglas:
 - Propón solo lo que las cifras sostengan y cita en «evidencia» los números que usas. Si no hay un problema claro,
   devuelve la lista vacía. Con pocas respuestas, dilo en la evidencia.
+- Manda lo reciente: el agente cambia seguido. Mira «por_dia» y no propongas arreglar algo que en los últimos días ya
+  no pasa. Si los días recientes tienen pocas respuestas, dilo. Cita las fechas en la evidencia.
 - No repitas una mejora que ya esté en «ya_propuestas», sea cual sea su estado.
 - «tipo» es panel (lo ajusta el dueño), codigo (lo cambia un programador) o datos (falta cargar información).
 - «ganancia» es una estimación y se dice como estimación.
