@@ -1230,6 +1230,7 @@ a.paso { text-decoration: none; box-sizing: border-box; }
 .prod-adjuntas:empty { display: none; }
 .prod-burbuja { padding: 4px 2px; }
 .prod-burbuja p { margin: 4px 0 0; white-space: pre-wrap; }
+.prod-burbuja p:empty { display: none; }
 .prod-burbuja.yo { background: #f1f2f4; align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; }
 .prod-burbuja.asistente { max-width: 100%; }
 .prod-burbuja.pensando { color: var(--suave); }

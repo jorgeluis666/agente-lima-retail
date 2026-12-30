@@ -141,6 +141,8 @@ function vista(b: Borrador, existentes: string[] = []) {
   };
 }
 
+const MAX_SUELTAS = 40;
+
 // Un producto completo (paso 6) pasa solo a la lista «Por aprobar» y la ficha queda libre para el siguiente.
 function pasarALaLista(b: Borrador, forzar = false): boolean {
   if (!forzar && progresoFicha(b.propuesta).paso !== 6) return false;
@@ -523,7 +525,17 @@ Deno.serve(async (peticion) => {
     // ── subir_foto ────────────────────────────────────────────
     if (accion === "subir_foto") {
       const { b, version } = await leerBorrador(tenant, user.id);
-      if (b.subidas.length >= 40) return responder({ error: "Ya subiste muchas fotos. Guarda o descarta este borrador." }, 409);
+      // El tope es para fotos SUELTAS. Las que ya son de un producto, en la lista o guardado, no cuentan: antes
+      // sí contaban, y cargando de seis en seis el dueño se quedaba sin poder subir más.
+      const enLista = new Set<string>((b.cola ?? []).flatMap((c) => (c.propuesta.fotos ?? []) as string[]));
+      let sueltas = b.subidas.filter((r) => !enLista.has(r));
+      if (sueltas.length >= MAX_SUELTAS) {
+        const { data: libres } = await db.rpc("lr_agente_fotos_sin_uso", { p_tenant: tenant, p_rutas: sueltas });
+        if (Array.isArray(libres)) sueltas = libres as string[];
+      }
+      if (sueltas.length >= MAX_SUELTAS) {
+        return responder({ error: "Tienes muchas fotos sin usar. Toca «Reiniciar chat» y sigue: tus productos no se borran." }, 409);
+      }
       let bytes: Uint8Array;
       try {
         bytes = Uint8Array.from(atob(String(cuerpo.base64 ?? "")), (c) => c.charCodeAt(0));
