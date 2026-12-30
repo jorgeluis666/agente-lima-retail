@@ -79,7 +79,7 @@ export async function atajoDeTalla(
   const cliente = ctx.cliente;
   const waId = ctx.conversacion.wa_id;
   const inicio = Date.now();
-  const vistos = await vistosEnTalla(ctx, talla);
+  const vistos = (await vistosEnTalla(ctx, talla)) as { producto_id: string; nombre: string }[];
   if (!vistos.length) return false;
   await prepararFotos(ctx, vistos.map((p) => p.producto_id));
   const enviados: Modelo[] = [];
