@@ -4478,12 +4478,27 @@
     return clave ? String(a[clave] || "").trim() : "";
   };
 
-  function atributosEnLineas(a, excluir) {
-    const pares = Object.entries(a || {}).filter(([k, v]) => v && k.toLowerCase() !== "marca" && !(excluir && excluir.has(claveCol(k))));
-    const caja = nodo("div", "prod-atributos");
+  const claveDeCategoria = (a) => Object.keys(a || {}).find((k) => /^(categor|tipo$)/i.test(k));
+
+  // Atributos como etiquetas en una sola línea: primero color y talla, y el resto en «+N» (al pasar el cursor
+  // se leen todos). La fila no crece por largos que sean.
+  function atributosEnEtiquetas(a, excluir) {
+    const peso = (k) => (/color/i.test(k) ? 0 : /talla/i.test(k) ? 1 : 2);
+    const pares = Object.entries(a || {})
+      .filter(([k, v]) => v && k.toLowerCase() !== "marca" && k !== claveDeCategoria(a) && !(excluir && excluir.has(claveCol(k))))
+      .sort((x, y) => peso(x[0]) - peso(y[0]));
     if (!pares.length) return null;
-    for (const [k, v] of pares.slice(0, 2)) caja.append(nodo("div", null, (k === "Dato" ? "" : k + ": ") + v));
-    if (pares.length > 2) caja.append(nodo("div", "suave", "+" + (pares.length - 2) + " más"));
+    const caja = nodo("div", "prod-atributos");
+    for (const [k, v] of pares.slice(0, 2)) {
+      const e = nodo("span", "prod-atributo" + (/color/i.test(k) ? " color" : ""), String(v));
+      e.title = k + ": " + v;
+      caja.append(e);
+    }
+    if (pares.length > 2) {
+      const mas = nodo("span", "prod-atributo mas", "+" + (pares.length - 2));
+      mas.title = pares.slice(2).map(([k, v]) => k + ": " + v).join("\n");
+      caja.append(mas);
+    }
     return caja;
   }
 
@@ -4505,11 +4520,21 @@
       precio.append(nodo("p", "suave", p.pendiente ? "Por definir" : "Falta el precio"));
     }
     const nombre = nodo("div");
-    nombre.append(nodo("strong", null, p.nombre || "Sin nombre todavía"));
-    if (p.descripcion_comercial) nombre.append(nodo("p", "pequeno suave", p.descripcion_comercial));
+    nombre.className = "prod-celda-nombre";
+    const titulo = nodo("strong", null, p.nombre || "Sin nombre todavía");
+    titulo.title = titulo.textContent;
+    nombre.append(titulo);
+    // Debajo, en una línea: marca y categoría; si no hay, la descripción.
+    const categoria = claveDeCategoria(p.atributos);
+    const sub = [marcaDeAtributos(p.atributos), categoria ? p.atributos[categoria] : ""].filter(Boolean).join(" · ") || p.descripcion_comercial;
+    if (sub) {
+      const linea = nodo("p", "pequeno suave", sub);
+      linea.title = p.descripcion_comercial || sub;
+      nombre.append(linea);
+    }
     // Lo que tiene su propia columna no se repite entre los atributos.
     const propias = colsCat.filter((c) => !c.base && c.visible);
-    const atributos = atributosEnLineas(p.atributos, new Set(propias.map((c) => c.key))) || nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin definir");
+    const atributos = atributosEnEtiquetas(p.atributos, new Set(propias.map((c) => c.key))) || nodo("span", "suave", p.pendiente ? "Pendiente" : "Sin definir");
     const base = {
       marca: celdaTabla("Marca", marcaDeAtributos(p.atributos)
         ? nodo("strong", null, marcaDeAtributos(p.atributos))

@@ -552,10 +552,10 @@ test('la tabla del catálogo se arma con su propia función de celda (celdaTabla
   assert.match(app, /fila\.append\(celdaTabla\("Acciones", accionesB\)\)/);
 });
 
-test('la tabla del catálogo es limpia: atributos en líneas, estado en píldora, lápiz y menú ⋮, pestaña Incompletos', () => {
+test('la tabla del catálogo es limpia: atributos en etiquetas, estado en píldora, lápiz y menú ⋮, pestaña Incompletos', () => {
   assert.match(html, /data-filtro="borradores" aria-pressed="false">Incompletos<\/button>/);
-  assert.match(app, /function atributosEnLineas/);
-  assert.match(app, /"\+" \+ \(pares\.length - 2\) \+ " más"/);                  // hasta dos líneas y «+N más»
+  assert.match(app, /function atributosEnEtiquetas/);
+  assert.match(app, /"\+" \+ \(pares\.length - 2\)/);                              // dos etiquetas y «+N»
   assert.match(app, /"Por definir" : "Falta el precio"/);
   assert.match(app, /"Pendiente" : "Sin definir"/);
   assert.match(app, /aria-haspopup", "menu"/);
