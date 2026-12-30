@@ -4087,19 +4087,28 @@
     prodOcupado = true;
     $("prodEnviar").disabled = true;
     avisoProd("");
-    // Se ve enseguida lo que escribiste y que el asistente está pensando; si falla, se quita.
-    const mio = texto ? burbuja("yo", texto) : null;
+    // Al instante: el texto y las fotos pasan de la caja a la conversación, para que se vea que ya salió.
+    // Si falla, vuelven a la caja.
+    const enviadas = prodAdjuntas;
+    const mio = burbuja("yo", texto);
+    if (enviadas.length) {
+      const fila = nodo("div", "prod-adjuntas");
+      fila.append(...enviadas.map((r) => foto(r, "Foto enviada", "prod-foto-mini")));
+      mio.append(fila);
+    }
+    prodAdjuntas = [];
+    $("prodTexto").value = "";
+    autoalto($("prodTexto"));
+    $("prodSubir").disabled = true;
+    pintarAdjuntas();
     const pensando = burbuja("asistente", "Pensando", "pensando");
     // La clave se queda hasta que el mensaje sale bien: si falla la red y se vuelve a enviar, es la
     // misma operación y no se cobra dos veces.
     prodOp = prodOp || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
     try {
-      const r = await llamarCatalogo({accion: "turno", op_id: prodOp, mensaje: texto, fotos: prodAdjuntas});
+      const r = await llamarCatalogo({accion: "turno", op_id: prodOp, mensaje: texto, fotos: enviadas});
       prodBorrador = r.borrador;
       prodOp = null;
-      prodAdjuntas = [];
-      $("prodTexto").value = "";
-      autoalto($("prodTexto"));
       avisoProd("");
       prodAcabaDeGuardar = false;
       // «Borra el chat» escrito: el servidor ya lo hizo y avisa con reset. Es lo mismo que el botón.
@@ -4112,10 +4121,15 @@
       pintarCatalogo();
     } catch (err) {
       pensando.remove();
-      if (mio) mio.remove();
+      mio.remove();
+      prodAdjuntas = enviadas;
+      if (!$("prodTexto").value) $("prodTexto").value = texto;
+      autoalto($("prodTexto"));
+      await pintarAdjuntas();
       avisoProd(mensajeDeError(err) + (err.motivo ? "" : " Tu mensaje sigue escrito: vuelve a enviarlo."), true);
     } finally {
       prodOcupado = false;
+      $("prodSubir").disabled = false;
       refrescarEnvioProd();
     }
   }
