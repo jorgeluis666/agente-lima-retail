@@ -60,7 +60,7 @@ import { responder, type Contexto } from "../_shared/asistente.ts";
 import { contextoDe } from "../_shared/recursos.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
-import { atajoDeFotos, atajoDeNombre } from "../_shared/atajo.ts";
+import { atajoDeFotos, atajoDeNombre, atajoDeTalla } from "../_shared/atajo.ts";
 import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { resolverFormato, sumarFormato, tipoDeEntrada } from "../_compartido/formato.js";
@@ -366,6 +366,7 @@ async function atender(
   }
   if (typeof estadoPrevio.nombre_cliente === "string" && estadoPrevio.nombre_cliente) ctx.nombreCliente = estadoPrevio.nombre_cliente;
   if (ctx.modo === "ecommerce" && await atajoDeFotos(ctx as any, entrante.texto, estadoPrevio, entrante.botonId)) return;
+  if (ctx.modo === "ecommerce" && !entrante.media && await atajoDeTalla(ctx as any, entrante.texto, estadoPrevio)) return;
   marca("atajos");
   // Nota de voz del tema que el cliente acaba de nombrar: sale antes de la respuesta, una vez por conversación.
   if (ctx.modo === "ecommerce") {
@@ -488,6 +489,8 @@ async function atender(
       // El nombre que dio el cliente y si ya se le preguntó: sobreviven a cada turno.
       nombre_cliente: ctx.nombreCliente ?? estadoPrevio.nombre_cliente ?? null,
       nombre_preguntado: estadoPrevio.nombre_preguntado === true,
+      // La talla cuyas fotos ya salieron solas (no se repiten).
+      fotos_talla: estadoPrevio.fotos_talla ?? null,
       // Las notas de voz que ya salieron en esta conversación (no se repiten).
       audios_enviados: Array.isArray(estadoPrevio.audios_enviados) ? estadoPrevio.audios_enviados : [],
       // Los formatos usados en la conversación (los últimos 5), para que el modelo no repita el mismo sin motivo.
