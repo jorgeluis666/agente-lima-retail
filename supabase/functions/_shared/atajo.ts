@@ -7,11 +7,12 @@
 import { anotar } from "./base.ts";
 import { enviarPayload, enviarTexto } from "./whatsapp.ts";
 import { guardarEstadoIA, guardarMensajePropio, historial } from "./datos.ts";
-import { enviarFotoProducto, prepararFotos, type ContextoComercio } from "./comercio.ts";
+import { enviarFotoProducto, prepararFotos, vistosEnTalla, type ContextoComercio } from "./comercio.ts";
 import { enviarCarrusel } from "./carrusel.ts";
 import { buildWhatsAppPayload } from "../_compartido/payloadwa.js";
 import { elegirModelos, esAfirmacionCorta, opcionesDeModelos, vigente } from "../_compartido/estadoconv.js";
 import { debePreguntarNombre, preguntaDeNombre } from "../_compartido/nombre.js";
+import { tallaSola } from "../_compartido/fotostalla.js";
 
 type Modelo = { id: string; nombre: string };
 type Ajustes = {
@@ -22,6 +23,8 @@ type Ajustes = {
   boton_ver_ambos: boolean;
   pedir_nombre?: boolean;
   pregunta_nombre?: string | null;
+  fotos_al_saber_talla?: boolean;
+  pregunta_tras_fotos?: string;
 };
 
 const nombreCorto = (n: string) => {
@@ -56,6 +59,50 @@ export async function atajoDeNombre(
   await guardarMensajePropio(cliente, waId, pregunta, "asistente", id);
   await guardarEstadoIA(cliente, waId, { ...e, nombre_preguntado: true, at: new Date().toISOString() });
   await anotar("info", "webhook", "se pidió el nombre del cliente", {}, waId, cliente.tenantId);
+  return true;
+}
+
+/**
+ * «Mandar las fotos apenas se sabe la talla» (lo enciende el dueño): si el mensaje solo dice la talla, salen las
+ * fotos de lo disponible y la pregunta del negocio, sin modelo. Sin nada en esa talla, contesta el modelo.
+ */
+export async function atajoDeTalla(
+  ctx: ContextoComercio & { config: Ajustes },
+  texto: string,
+  estado: Record<string, any> | undefined,
+): Promise<boolean> {
+  if (ctx.config.fotos_al_saber_talla !== true || ctx.prueba) return false;
+  const talla = tallaSola(texto);
+  if (!talla) return false;
+  // Las de esta talla ya salieron hace poco: no se repiten solas.
+  if (estado?.fotos_talla === talla && vigente(estado)) return false;
+  const cliente = ctx.cliente;
+  const waId = ctx.conversacion.wa_id;
+  const inicio = Date.now();
+  const vistos = await vistosEnTalla(ctx, talla);
+  if (!vistos.length) return false;
+  await prepararFotos(ctx, vistos.map((p) => p.producto_id));
+  const enviados: Modelo[] = [];
+  for (const p of vistos) {
+    const r = (await enviarFotoProducto(ctx, { producto_id: p.producto_id })) as { ok?: boolean };
+    if (r?.ok) enviados.push({ id: p.producto_id, nombre: p.nombre });
+  }
+  if (!enviados.length) return false;
+  const cierre = ctx.config.pregunta_tras_fotos || "¿Cuál te gusta más?";
+  const id = await enviarTexto(cliente, waId, cierre);
+  await guardarMensajePropio(cliente, waId, cierre, "asistente", id);
+  await guardarEstadoIA(cliente, waId, {
+    ...(estado ?? {}),
+    fase: "eligiendo",
+    modelos: enviados,
+    vistos,
+    talla,
+    fotos_talla: talla,
+    at: new Date().toISOString(),
+  });
+  await anotar("info", "webhook", "atajo de fotos por talla", {
+    talla, fotos: enviados.length, ms: { total: Date.now() - inicio },
+  }, waId, cliente.tenantId);
   return true;
 }
 

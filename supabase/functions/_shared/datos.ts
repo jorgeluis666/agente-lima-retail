@@ -63,6 +63,9 @@ export type Config = {
   prompt_por_modulos?: boolean;
   // Pedir el nombre del cliente antes de enseñar nada (SQL 350). Apagado por defecto.
   pedir_nombre?: boolean;
+  // Mandar las fotos apenas se sabe la talla, y la pregunta que sale después (SQL 460).
+  fotos_al_saber_talla?: boolean;
+  pregunta_tras_fotos?: string;
   // Descuento por llevar varios modelos (SQL 360): monto en soles (0 = apagado) y desde cuántos modelos distintos.
   descuento_combo_pen?: number;
   descuento_combo_min?: number;
@@ -224,6 +227,8 @@ export async function leerConfig(cliente: Cliente): Promise<Config> {
     boton_ver_ambos: fila.boton_ver_ambos !== false,
     prompt_por_modulos: fila.prompt_por_modulos === true,
     pedir_nombre: fila.pedir_nombre === true,
+    fotos_al_saber_talla: fila.fotos_al_saber_talla === true,
+    pregunta_tras_fotos: typeof fila.pregunta_tras_fotos === "string" ? fila.pregunta_tras_fotos.trim().slice(0, 200) : "",
     descuento_combo_pen: Math.max(0, Number(fila.descuento_combo_pen) || 0),
     descuento_combo_min: Math.min(10, Math.max(2, Math.trunc(Number(fila.descuento_combo_min)) || 2)),
     pregunta_nombre: typeof fila.pregunta_nombre === "string" ? fila.pregunta_nombre.slice(0, 200) : null,

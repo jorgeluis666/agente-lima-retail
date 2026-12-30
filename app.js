@@ -1276,6 +1276,18 @@
   }
   $("cfgPedirNombre").addEventListener("change", () => { $("cfgPreguntaNombreCaja").hidden = !$("cfgPedirNombre").checked; });
 
+  // «Fotos apenas se sabe la talla» (SQL 460): solo en negocios que venden y si la base ya tiene la columna.
+  const fotosTallaDisponible = () => !!configFila && Object.hasOwn(configFila, "fotos_al_saber_talla");
+  function ponerFotosTalla() {
+    const ver = modoActual() === "ecommerce" && fotosTallaDisponible();
+    $("bloqueFotosTalla").hidden = !ver;
+    if (!ver) return;
+    $("cfgFotosTalla").checked = configFila.fotos_al_saber_talla === true;
+    $("cfgPreguntaFotos").value = configFila.pregunta_tras_fotos || "";
+    $("cfgPreguntaFotosCaja").hidden = !$("cfgFotosTalla").checked;
+  }
+  $("cfgFotosTalla").addEventListener("change", () => { $("cfgPreguntaFotosCaja").hidden = !$("cfgFotosTalla").checked; });
+
   // «Formato inteligente» (SQL 430): solo en negocios que venden y si la base ya tiene las columnas.
   const formatoDisponible = () => !!configFila && Object.hasOwn(configFila, "formato_ia");
   function ponerFormatoIA() {
@@ -1417,6 +1429,7 @@
     ponerEstadoVelocidad();
     ponerInterruptorModulos();
     ponerNombre();
+    ponerFotosTalla();
     ponerFormatoIA();
     ponerUbiDocs();
     const ver = modoActual() === "ecommerce" && velocidadDisponible();
@@ -1817,6 +1830,10 @@
       campos.ubicacion_lat = lat;
       campos.ubicacion_lng = lng;
       campos.documentos_ia = docsNuevos;
+    }
+    if (!$("bloqueFotosTalla").hidden) {
+      campos.fotos_al_saber_talla = $("cfgFotosTalla").checked;
+      campos.pregunta_tras_fotos = $("cfgPreguntaFotos").value.trim() || null;
     }
     if (!$("bloqueNombre").hidden) {
       campos.pedir_nombre = $("cfgPedirNombre").checked;

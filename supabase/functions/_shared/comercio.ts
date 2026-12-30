@@ -36,6 +36,7 @@ import {
   enteroDe,
   soles,
 } from "../_compartido/comercio.js";
+import { productosEnTalla } from "../_compartido/fotostalla.js";
 import { tipoDeImagen } from "../_compartido/catalogo.js";
 import { precargarCobroMP } from "./cobromp.ts";
 
@@ -179,6 +180,13 @@ export async function calcularTotal(ctx: ContextoComercio, entrada: Record<strin
     ...((d.omitidos ?? []).length ? { no_disponibles: (d.omitidos as unknown[]).length } : {}),
     nota,
   };
+}
+
+/** Los productos en una talla, con la forma que ven el modelo y el revisor: para el envío directo de fotos. */
+export async function vistosEnTalla(ctx: ContextoComercio, talla: string) {
+  const vistos = productosEnTalla(await catalogoDe(ctx.cliente.tenantId), talla).map(paraElModelo);
+  recordar(ctx, vistos);
+  return vistos;
 }
 
 // ── buscar_productos ─────────────────────────────────────────────
