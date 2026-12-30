@@ -3909,9 +3909,10 @@
     return img;
   }
 
-  function avisoProd(texto, malo) {
+  // `ocupado`: algo está en marcha (subir fotos). Sale grande y con rueda, para que no pase desapercibido.
+  function avisoProd(texto, malo, ocupado) {
     const a = $("prodAviso");
-    a.className = "pequeno" + (malo ? " aviso malo" : " suave");
+    a.className = ocupado ? "prod-ocupado" : "pequeno" + (malo ? " aviso malo" : " suave");
     a.textContent = texto || "";
   }
 
@@ -4052,19 +4053,20 @@
     const lista = [...archivos].slice(0, Math.max(sitio, 0));
     if (archivos.length > lista.length) {
       avisoProd("Solo caben " + MAX_FOTOS_TURNO + " fotos por mensaje. Puse las primeras " + lista.length + "; manda las demás en otro mensaje.", true);
-    } else {
-      avisoProd("Subiendo…");
     }
+    const recortado = archivos.length > lista.length;
     prodOcupado = true;
     $("prodSubir").disabled = true;
     try {
-      for (const f of lista) {
+      for (const [i, f] of lista.entries()) {
+        // Si ya se avisó que no caben todas, ese aviso se queda.
+        if (!recortado) avisoProd("Subiendo foto " + (i + 1) + " de " + lista.length + "…", false, true);
         const base64 = await achicar(f);
         const r = await llamarCatalogo({accion: "subir_foto", base64});
         prodAdjuntas.push(r.ruta);
         prodBorrador = r.borrador;
       }
-      if (archivos.length <= lista.length) avisoProd("");
+      if (!recortado) avisoProd("");
       await pintarAdjuntas();
     } catch (err) {
       avisoProd(mensajeDeError(err), true);
@@ -4072,6 +4074,8 @@
       prodOcupado = false;
       $("prodSubir").disabled = false;
       $("prodArchivos").value = "";
+      // Las miniaturas se pintaron mientras seguía ocupado: sin esto la flecha quedaba apagada.
+      refrescarEnvioProd();
     }
   }
 
