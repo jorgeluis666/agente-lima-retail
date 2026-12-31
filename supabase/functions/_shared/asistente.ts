@@ -1838,6 +1838,16 @@ export async function redactar(
 const SIN_TILDES = (valor: string) =>
   valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+// El descuento que el dueño escribió en sus reglas («20 soles de descuento») se puede decir tal cual. Se quita del
+// borrador solo ese monto: cualquier otro descuento o promesa sigue frenando. Ambos textos llegan sin tildes.
+const quitarOfertaDelDueno = (borrador: string, delDueno: string) => {
+  // «20 soles de descuento» y «el descuento es de 20 soles».
+  const montos = [...delDueno.matchAll(/(\d+)(?:\.00)?(?:\s?soles)?\s+de\s+descuento|descuento\s+(?:es\s+)?de\s+(?:s\/\.?\s?)?(\d+)/g)]
+    .map((m) => m[1] ?? m[2]);
+  return montos.reduce((t, n) =>
+    t.replace(new RegExp(`(?:s/\\.?\\s?)?\\b${n}(?:\\.00)?(?:\\s?soles)?\\s+de\\s+descuento|descuento\\s+de\\s+(?:s/\\.?\\s?)?${n}(?![.,]?\\d)(?:\\s?soles)?`, "gi"), " "), borrador);
+};
+
 // «No tengo descuentos», «sin promociones», «no hay ninguna rebaja». La coma corta la negación («no te preocupes,
 // te hago descuento» sigue contando), y «no solo…» no es una negación.
 const sinNegacionesDeOferta = (t: string) =>
@@ -1939,7 +1949,10 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   // palabra «gratis» cuando figura en los datos del negocio o de los productos que se mostraron.
   const gratisEnDatos = /gratis/.test(base + " " + datosDeProductos);
   // Decir que NO hay descuento es la respuesta correcta: no cuenta como ofrecerlo.
-  const sinNegaciones = sinNegacionesDeOferta(plano);
+  const sinNegaciones = quitarOfertaDelDueno(
+    sinNegacionesDeOferta(plano),
+    `${textoDelDueno} ${SIN_TILDES([...(estandares.siempre ?? [])].join(" "))}`,
+  );
   const prometeAlgo = /descuento|dscto|rebaja|promocion/.test(sinNegaciones) ||
     (/gratis/.test(sinNegaciones) && !gratisEnDatos);
   // La oferta por llevar varios modelos vale solo con los totales que calculó el sistema en este mensaje.
