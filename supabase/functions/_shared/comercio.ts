@@ -36,7 +36,7 @@ import {
   enteroDe,
   soles,
 } from "../_compartido/comercio.js";
-import { productosEnTalla } from "../_compartido/fotostalla.js";
+import { alternativasEnTalla, productosEnTalla } from "../_compartido/fotostalla.js";
 import { tipoDeImagen } from "../_compartido/catalogo.js";
 import { precargarCobroMP } from "./cobromp.ts";
 
@@ -51,6 +51,8 @@ export type ContextoComercio = {
   turno?: string;
   prueba?: boolean;
   efectos?: Record<string, unknown>;
+  // La talla que ha dicho el cliente en la conversación, si la dijo.
+  tallaCliente?: string | null;
   // Los enteros de los precios del catálogo y de lo que se dijo en este turno: el filtro de
   // estándares los acepta como precios verdaderos.
   catalogoPrecios?: Set<string>;
@@ -219,6 +221,10 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
   }
   const vistos = hallados.map(paraElModelo);
   recordar(ctx, vistos);
+  // Nada de lo encontrado está en su talla: la búsqueda trae ya qué ofrecer en su lugar.
+  const otras = alternativasEnTalla(catalogo, hallados, ctx.tallaCliente);
+  const enSuTalla = (otras?.productos ?? []).map(paraElModelo);
+  if (enSuTalla.length) recordar(ctx, enSuTalla);
   return {
     ok: true,
     encontrados: vistos.length,
@@ -227,6 +233,14 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
       aviso: "El cliente escribió algo distinto (error de tipeo). Si el parecido es claro, sigue con naturalidad con el nombre correcto; si dudas, confirma con una pregunta y pide su talla en el mismo mensaje.",
     } : {}),
     productos: vistos,
+    ...(otras ? {
+      talla_del_cliente: ctx.tallaCliente,
+      ninguno_en_su_talla: true,
+      ...(enSuTalla.length ? { [otras.mismaMarca ? "misma_marca_en_su_talla" : "otra_marca_en_su_talla"]: enSuTalla } : {}),
+      aviso_talla: enSuTalla.length
+        ? "Ninguno de «productos» está en su talla: no se los listes. Dilo en una frase y ofrécele lo que sí está en su talla, con su precio."
+        : "Ninguno está en su talla y el catálogo no tiene otra opción en ella. Dilo en una frase y no le pidas elegir entre otras tallas.",
+    } : {}),
     ...(verTodo && !consultaUtil ? {
       catalogo_completo: true,
       aviso_catalogo: "El cliente quiere ver lo que hay. Nombra cada modelo con su precio, uno por línea y sin inventar nada; el sistema los mostrará en carrusel con su foto.",

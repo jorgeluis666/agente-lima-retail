@@ -44,3 +44,18 @@ test('el revisor de la tienda conoce las formas de pago y no rechaza el nombre',
   assert.match(f, /cobroParaRevisor\(ctx\)/);
   assert.match(f, /llama por su nombre, dalo por bueno/);
 });
+
+test("sin la talla del cliente, la búsqueda ofrece otra marca que sí la tiene", async () => {
+  const { alternativasEnTalla } = await import("../supabase/functions/_compartido/fotostalla.js");
+  const p = (nombre, talla, extra = {}) => ({ nombre, atributos: { talla }, activo: true, ...extra });
+  const marcaA = p("Alfa Uno", "EU 45");
+  const catalogo = [marcaA, p("Beta Dos", "EU 42"), p("Gama Tres", "EU 39")];
+  const salida = alternativasEnTalla(catalogo, [marcaA], "42");
+  assert.equal(salida.mismaMarca, false);
+  assert.deepEqual(salida.productos.map((x) => x.nombre), ["Beta Dos"]);
+  assert.equal(alternativasEnTalla(catalogo, [marcaA], "45"), null);
+  assert.equal(alternativasEnTalla(catalogo, [marcaA], null), null);
+  assert.equal(alternativasEnTalla(catalogo, [{ nombre: "Medias", atributos: {} }], "42"), null);
+  assert.equal(alternativasEnTalla([...catalogo, p("Alfa Cuatro", "EU 42")], [marcaA], "42").mismaMarca, true);
+  assert.deepEqual(alternativasEnTalla(catalogo, [marcaA], "36").productos, []);
+});
