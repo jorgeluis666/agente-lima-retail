@@ -1838,6 +1838,11 @@ export async function redactar(
 const SIN_TILDES = (valor: string) =>
   valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+// «No tengo descuentos», «sin promociones», «no hay ninguna rebaja». La coma corta la negación («no te preocupes,
+// te hago descuento» sigue contando), y «no solo…» no es una negación.
+const sinNegacionesDeOferta = (t: string) =>
+  t.replace(/\b(no(?! solo)|sin|tampoco|ningun[oa]?)\b[^.;:!?,\n]{0,40}?\b(descuentos?|dsctos?|rebajas?|promocion(es)?)\b/g, " ");
+
 export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   const observaciones: string[] = [];
   const plano = SIN_TILDES(borrador);
@@ -1933,8 +1938,10 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   // «Recojo gratis» es una condición de entrega que escribió el dueño, no un regalo: se acepta la
   // palabra «gratis» cuando figura en los datos del negocio o de los productos que se mostraron.
   const gratisEnDatos = /gratis/.test(base + " " + datosDeProductos);
-  const prometeAlgo = /descuento|dscto|rebaja|promocion|promoción/i.test(borrador) ||
-    (/gratis/i.test(borrador) && !gratisEnDatos);
+  // Decir que NO hay descuento es la respuesta correcta: no cuenta como ofrecerlo.
+  const sinNegaciones = sinNegacionesDeOferta(plano);
+  const prometeAlgo = /descuento|dscto|rebaja|promocion/.test(sinNegaciones) ||
+    (/gratis/.test(sinNegaciones) && !gratisEnDatos);
   // La oferta por llevar varios modelos vale solo con los totales que calculó el sistema en este mensaje.
   const comboValido = comboActivo(ctx.config, ctx.cobroMP) && (ctx.comboTurno?.descuento ?? 0) > 0;
   if (prometeAlgo && !descuentoMax && !comboValido) {
@@ -2294,10 +2301,9 @@ export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resu
     return { texto: fraseTraspaso(ctx), borrador: primero, veredicto: "corregido", observaciones, intentos: 2, citaCreada: ctx.citaCreada, transferido: true };
   }
   const duras = reglasDuras(segundo, ctx);
-  const delRevisor = segundo ? await revisarMidiendo(ctx, segundo, previos) : [];
-  const restantes = [...duras, ...delRevisor];
-
-  if (segundo && !restantes.length) {
+  // El segundo borrador ya no pasa por el revisor: su opinión no cambiaba lo que se enviaba (solo frenan las
+  // reglas duras) y le costaba al cliente entre 1 y 4 segundos más.
+  if (segundo && !duras.length) {
     return {
       texto: segundo,
       borrador: primero,
@@ -2309,35 +2315,13 @@ export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resu
     };
   }
 
-  // El veto de verdad es el de las reglas duras: un precio inventado, una promesa, una cita dada
-  // por hecha. Eso se comprueba en código y no se discute. El segundo pase es un modelo opinando,
-  // y opinando mal se lleva por delante mensajes correctos: devolvió «no ofrece ninguna hora» a
-  // un mensaje que ofrecía dos, y «pide el nombre» a uno que no lo pedía. Cambiar ese mensaje por
-  // «lo reviso con el equipo» justo cuando el cliente acaba de dar su correo cuesta la venta.
-  //
-  // Así que si las reglas duras dejaron pasar el segundo borrador, sale, aunque el revisor siga
-  // objetando; sus reparos quedan en el registro y la conversación se marca para que alguien la
-  // mire. La respuesta segura se reserva para lo que de verdad no puede salir.
-  if (segundo && !duras.length) {
-    return {
-      texto: segundo,
-      borrador: primero,
-      veredicto: "corregido",
-      observaciones: [...new Set([...observaciones, ...restantes])],
-      intentos: 2,
-      citaCreada: ctx.citaCreada,
-      transferido: false,
-      reparos: true,
-    };
-  }
-
   return {
     texto: ctx.estandares.respuesta_segura,
     borrador: segundo || primero,
     veredicto: "frenado",
     // Sin repetidas: lo que el filtro objeta en los dos intentos es casi siempre lo mismo, y
     // verlo dos veces en Revisiones hace pensar en dos problemas distintos.
-    observaciones: [...new Set([...observaciones, ...restantes])],
+    observaciones: [...new Set([...observaciones, ...duras])],
     intentos: 2,
     citaCreada: ctx.citaCreada,
     transferido: false,
