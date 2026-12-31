@@ -239,7 +239,8 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
       ...(enSuTalla.length ? { [otras.mismaMarca ? "misma_marca_en_su_talla" : "otra_marca_en_su_talla"]: enSuTalla } : {}),
       aviso_talla: enSuTalla.length
         ? "Ninguno de «productos» está en su talla: no se los listes. Dilo en una frase y ofrécele lo que sí está en su talla, con su precio."
-        : "Ninguno está en su talla y el catálogo no tiene otra opción en ella. Dilo en una frase y no le pidas elegir entre otras tallas.",
+        : "No hay NADA en su talla en todo el catálogo. Dilo en una frase. No ofrezcas ni recomiendes un producto de otra talla " +
+          "(no le va a quedar: no lo llames «la más cercana»), no lo nombres ni mandes su foto. Ofrece anotar su pedido para el encargado.",
     } : {}),
     ...(verTodo && !consultaUtil ? {
       catalogo_completo: true,
