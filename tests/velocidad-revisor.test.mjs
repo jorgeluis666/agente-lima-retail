@@ -8,7 +8,7 @@ test('negar un descuento no cuenta como ofrecerlo', () => {
   const fuente = ts.slice(ts.indexOf('const sinNegacionesDeOferta'), ts.indexOf('export function reglasDuras'));
   const sinNegaciones = new Function(fuente.replace('(t: string)', '(t)') + 'return sinNegacionesDeOferta;')();
   const ofrece = (t) => /descuento|dscto|rebaja|promocion/.test(sinNegaciones(t));
-  for (const t of ['no tengo descuentos para ofrecerte', 'no hay ninguna promocion ahora', 'va sin descuento']) assert.ok(!ofrece(t), t);
+  for (const t of ['no tengo descuentos para ofrecerte', 'no hay ninguna promocion ahora', 'va sin descuento', 'por dos pares no te rebajamos', 'no puedo descontarte ni hacer rebajas']) assert.ok(!ofrece(t), t);
   for (const t of ['te hago un descuento', 'no te preocupes, te hago descuento', 'no solo tiene descuento', 'llevando dos hay rebaja']) assert.ok(ofrece(t), t);
 });
 
