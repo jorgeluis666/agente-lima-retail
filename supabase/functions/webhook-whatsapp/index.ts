@@ -388,6 +388,8 @@ async function atender(
       ctx.productosVistos = [...estadoPrevio.vistos];
       ctx.estadoIA = estadoPrevio;
     }
+    ctx.tallaCliente = tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ??
+      (vigente(estadoPrevio) ? estadoPrevio.talla ?? null : null);
   } else {
     todos = await historialP;
   }

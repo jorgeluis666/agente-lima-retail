@@ -1,5 +1,5 @@
 // «Mandar las fotos apenas se sabe la talla»: cuándo aplica y qué productos entran. Funciones puras (Deno y Node).
-import {listarPorClasificacion, normalizar} from "./comercio.js";
+import {hayParaVender, listarPorClasificacion, normalizar} from "./comercio.js";
 import {tallaDe} from "./estadoconv.js";
 
 // Lo que puede acompañar a una talla sin pedir nada más. Una marca, un color o un modelo ya es otra pregunta,
@@ -21,6 +21,23 @@ function tieneTalla(producto, talla) {
   const buscada = new RegExp(`(^|[^\\d.,])${entero}${medio ? `[.,]${medio}` : "(?![.,]\\d)"}(?!\\d)`);
   return Object.entries(producto?.atributos ?? {})
     .some(([clave, valor]) => normalizar(clave).includes("talla") && buscada.test(String(valor)));
+}
+
+const usaTalla = (p) => Object.keys(p?.atributos ?? {}).some((c) => normalizar(c).includes("talla"));
+const marcaDelProducto = (p) => normalizar(p?.atributos?.marca || String(p?.nombre ?? "").trim().split(/\s+/)[0]);
+
+/**
+ * Cuando nada de lo que se encontró está en la talla del cliente, qué ofrecerle: lo del catálogo que sí
+ * está en su talla, primero de la misma marca (pudo quedar fuera del límite de la búsqueda) y, si no hay,
+ * de otra. Devuelve null si no toca decir nada (sin talla, hay en su talla o no se vende por talla).
+ */
+export function alternativasEnTalla(catalogo, hallados, talla, max = 5) {
+  if (!talla || !(hallados ?? []).some(usaTalla)) return null;
+  if (hallados.some((p) => tieneTalla(p, talla) && hayParaVender(p))) return null;
+  const sirven = listarPorClasificacion((catalogo ?? []).filter((p) => tieneTalla(p, talla)), {}, 300);
+  const marcas = new Set(hallados.map(marcaDelProducto));
+  const misma = sirven.filter((p) => marcas.has(marcaDelProducto(p)));
+  return { mismaMarca: misma.length > 0, productos: (misma.length ? misma : sirven).slice(0, max) };
 }
 
 /** Los que hay para vender en esa talla y tienen foto (hasta 10). */

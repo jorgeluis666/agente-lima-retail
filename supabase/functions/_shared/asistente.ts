@@ -173,6 +173,8 @@ export type Contexto = {
   // Lo que se ofreció y mostró en el turno anterior (ver _compartido/estadoconv.js). Va al modelo
   // como un bloque aparte, fuera de lo que se cachea.
   estadoIA?: Record<string, any>;
+  // La talla que ha dicho el cliente en la conversación, para la búsqueda de productos.
+  tallaCliente?: string | null;
   // El nombre que dio el cliente (ya limpio: solo letras) cuando el negocio pide el nombre primero.
   nombreCliente?: string;
   // El contexto de «Agentes IA», leído una vez por mensaje y no en cada vuelta del modelo.
@@ -583,7 +585,8 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
   No inventes descuentos, promociones ni rebajas que no aparezcan.
 - Si hay varios productos que encajan, pregunta cuál quiere. No sueltes el catálogo entero.
 - Si preguntan por UN modelo (precio o si hay), contesta solo de ese modelo en una o dos frases: su precio y si figura en su
-  talla; si no figura, di en qué tallas sí hay ese mismo modelo. No listes otros modelos salvo que te los pidan.
+  talla; si no figura, di en qué tallas sí hay ese mismo modelo y ofrece otra marca que sí esté en su talla. Fuera de ese
+  caso no listes otros modelos salvo que te los pidan.
 - Un producto con disponible=false está agotado: dilo y no lo ofrezcas. Si no encuentras nada, no inventes: pregunta
   qué busca, o usa dejar_solicitud para que lo vea una persona.
 - Tallas y colores: di solo lo que aparece en datos_registrados. Nunca digas cuántos pares o unidades hay: solo si el
@@ -654,8 +657,9 @@ const SIN_DAR_VUELTAS = `Reglas para no dar vueltas (obligatorias):
 - No repitas tu pregunta de cierre: si en tu mensaje anterior ya preguntaste qué modelo, talla o entrega quiere y el
   cliente ahora pregunta otra cosa (envío, recojo, descuento, pago, garantía), contesta solo eso y termina ahí, sin
   volver a preguntarlo ni con otras palabras. En ese caso no hace falta ningún llamado a la acción.
-- Tallas sin stock: si ya se vio que una marca o un modelo no está en su talla, no preguntes cuál de «las opciones en tu
-  talla» quiere ni ofrezcas volver a buscarlo en esa talla. Di lo que sí hay, o no preguntes nada.
+- Tallas sin stock: si lo que pide no está en su talla, dilo en una frase y ofrécele otra marca que sí figure en su
+  talla, con su precio (si buscar_productos trae otra_marca_en_su_talla, usa esa). No listes los modelos de otra talla, no
+  preguntes cuál de ellos quiere y no ofrezcas volver a buscar lo mismo en esa talla.
 
 `;
 
