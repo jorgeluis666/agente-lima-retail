@@ -31,3 +31,16 @@ test('el descuento que escribió el dueño se puede decir; otro no', () => {
   for (const t of ['te doy s/ 50 de descuento', 'tiene 120 soles de descuento', 'hay un descuento de s/ 200', 'te hago un descuento']) assert.ok(ofrece(t), t);
   assert.ok(/descuento/.test(quitar('s/ 20 de descuento', 'no hacemos descuentos')));
 });
+
+test('nombrar la tarjeta como forma de pago no es pedir datos sensibles', () => {
+  const linea = ts.split('\n').find((l) => l.startsWith('const PIDE_DATOS_SENSIBLES'));
+  const pide = new Function(linea + 'return PIDE_DATOS_SENSIBLES;')();
+  for (const t of ['puedes pagar con yape o tarjeta', 'el link acepta tarjeta de credito', 'te envio el link y pagas con tarjeta']) assert.ok(!pide.test(t), t);
+  for (const t of ['pasame el numero de tu tarjeta', 'necesito los datos de la tarjeta', 'me envias la foto de tu tarjeta', 'mandame tu tarjeta', 'cual es tu contrasena', 'dime el cvv']) assert.ok(pide.test(t), t);
+});
+
+test('el revisor de la tienda conoce las formas de pago y no rechaza el nombre', () => {
+  const f = ts.slice(ts.indexOf('async function revisarComercio('), ts.indexOf('const ESQUEMA_REVISION'));
+  assert.match(f, /cobroParaRevisor\(ctx\)/);
+  assert.match(f, /llama por su nombre, dalo por bueno/);
+});
