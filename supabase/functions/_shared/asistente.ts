@@ -582,6 +582,8 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
 - Di el precio vigente tal como lo devuelve la herramienta. Si está en oferta, dilo como «oferta» y menciona el precio de antes.
   No inventes descuentos, promociones ni rebajas que no aparezcan.
 - Si hay varios productos que encajan, pregunta cuál quiere. No sueltes el catálogo entero.
+- Si preguntan por UN modelo (precio o si hay), contesta solo de ese modelo en una o dos frases: su precio y si figura en su
+  talla; si no figura, di en qué tallas sí hay ese mismo modelo. No listes otros modelos salvo que te los pidan.
 - Un producto con disponible=false está agotado: dilo y no lo ofrezcas. Si no encuentras nada, no inventes: pregunta
   qué busca, o usa dejar_solicitud para que lo vea una persona.
 - Tallas y colores: di solo lo que aparece en datos_registrados. Nunca digas cuántos pares o unidades hay: solo si el
