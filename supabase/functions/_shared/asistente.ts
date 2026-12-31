@@ -2006,6 +2006,24 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
 // ── Filtro de estándares: segundo pase del modelo ──────────────────────────
 // Variante para un negocio que vende. No hay agenda ni reuniones: se comprueba contra lo que el
 // catálogo devolvió en este turno. Lo que no se puede comprobar con eso no se rechaza.
+// Lo que el dueño escribió en sus módulos y temas es tan válido como el conocimiento: sin verlo, el revisor
+// rechazaba respuestas correctas (el costo del envío) y obligaba a redactar otra vez.
+function reglasDelDuenoParaRevisor(ctx: Contexto): string {
+  const lineas = [
+    ...Object.values(ctx.reglasModulos ?? {}).flatMap((r: any) => [
+      ...(r?.siempre ?? []).map((x: string) => `- Siempre: ${x}`),
+      ...(r?.nunca ?? []).map((x: string) => `- Nunca: ${x}`),
+    ]),
+    ...(ctx.temasActivos ?? []).flatMap((t: Tema) => [
+      ...t.siempre.map((x) => `- Siempre: ${x}`),
+      ...t.nunca.map((x) => `- Nunca: ${x}`),
+    ]),
+  ];
+  return lineas.length
+    ? `# Reglas del dueño (información válida del negocio: lo que dicen no se rechaza)\n${lineas.join("\n")}\n\n`
+    : "";
+}
+
 async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: string): Promise<string[]> {
   const { estandares } = ctx;
   const vistos = (ctx.productosVistos ?? []).slice(0, 12);
@@ -2013,7 +2031,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `Revisas mensajes que el asistente de ventas de ${negocioDe(ctx)} está a punto de enviar por WhatsApp. ` +
     `No escribes al cliente: solo apruebas o devuelves observaciones concretas.\n\n` +
     `Rechaza el mensaje si: dice un precio, oferta, talla, color o disponibilidad que NO coincide con los productos de abajo ` +
-    `ni con el conocimiento; promete unidades en una talla, envíos, garantías o descuentos que no están ahí; da por ` +
+    `ni con el conocimiento ni las reglas del dueño; promete unidades en una talla, envíos, garantías o descuentos que no están ahí; da por ` +
     `confirmada una venta o un pago (solo una persona del negocio los confirma); incumple un «nunca»; cambia de ` +
     `idioma; o ofrece una cita o una reunión.\n` +
     `No rechaces por estilo ni por lo que no puedas comprobar. Si cumple, responde aprobado: true y observaciones: []. ` +
@@ -2032,6 +2050,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `# Estándares\nTono: ${estandares.tono || "(sin definir)"}\nIdioma: ${estandares.idioma}\n` +
     `Siempre:\n${estandares.siempre.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n` +
     `Nunca:\n${estandares.nunca.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n\n` +
+    reglasDelDuenoParaRevisor(ctx) +
     `# Conocimiento disponible\n${bloqueConocimiento(ctx.conocimiento)}`;
   try {
     const respuesta = await (ia().messages.create({

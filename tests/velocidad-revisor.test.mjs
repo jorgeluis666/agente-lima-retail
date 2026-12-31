@@ -16,3 +16,8 @@ test('el segundo borrador no vuelve a pasar por el revisor', () => {
   const f = ts.slice(ts.indexOf('export async function responder('));
   assert.equal([...f.matchAll(/await revisarMidiendo\(/g)].length, 1);
 });
+
+test('el revisor de la tienda ve las reglas del dueño', () => {
+  const f = ts.slice(ts.indexOf('async function revisarComercio('), ts.indexOf('const ESQUEMA_REVISION'));
+  assert.match(f, /reglasDelDuenoParaRevisor\(ctx\)/);
+});
