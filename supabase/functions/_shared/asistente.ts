@@ -591,6 +591,8 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
   Si en mensajes anteriores de esta conversación ya se dijeron cantidades o «último par» que ahora no figuran en los datos,
   no los repitas, no los corrijas ni te disculpes por ellos: sigue la conversación sin mencionar cantidades.
   Si preguntan «¿tienen en M?» y M está registrada, responde que figura en M.
+  No digas que una marca o un modelo hay en una talla si la búsqueda de este mensaje no lo devolvió en esa talla: lo que
+  se habló antes no sirve de prueba.
 - No inventes composición, garantía, envío, tiempos, medidas ni formas de pago que no estén en lo que sabes del negocio.
 - Envío y entrega de un producto: di solo lo que trae condiciones_entrega. Si el cliente pregunta por un dato que no figura
   en lo que devolvió buscar_productos (envío, medida, material, color…), responde
@@ -1858,6 +1860,10 @@ const quitarOfertaDelDueno = (borrador: string, delDueno: string) => {
 const sinNegacionesDeOferta = (t: string) =>
   t.replace(/\b(no(?! solo)|sin|tampoco|ningun[oa]?)\b[^.;:!?,\n]{0,40}?\b(descuent|dsct|rebaj|promocion)\w*/g, " ");
 
+// Pedir datos sensibles, no nombrar la tarjeta como forma de pago: «pagas con Yape o tarjeta» es una respuesta
+// correcta y frenarla costaba rehacer el mensaje.
+const PIDE_DATOS_SENSIBLES = /cvv|contrasen|clave|codigo de verificacion|(?:numero|datos|codigo|foto|vencimiento|digitos)\s+(?:de\s+)?(?:(?:tu|la|su)\s+)?tarjeta|(?:pasame|pasanos|enviame|envianos|mandame|mandanos|comparteme|dame|dime|escribeme|necesito|necesitamos|(?:me|nos)\s+(?:pasas|envias|mandas|das|compartes|dices|brindas))[^.?!\n]{0,30}tarjeta/;
+
 export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   const observaciones: string[] = [];
   const plano = SIN_TILDES(borrador);
@@ -1977,7 +1983,7 @@ export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   // agencia vende Google Ads y la nombra en casi cada respuesta, así que un «clave» suelto daba
   // por dato sensible la explicación más común del servicio y la frenaba siempre.
   const sinKeywords = plano.replace(/palabras?[\s-]+clave/g, " ");
-  if (/tarjeta|cvv|contrasen|clave|codigo de verificacion/.test(sinKeywords)) {
+  if (PIDE_DATOS_SENSIBLES.test(sinKeywords)) {
     observaciones.push("Pide o menciona datos sensibles (tarjeta, clave, código).");
   }
 
@@ -2042,6 +2048,15 @@ function reglasDelDuenoParaRevisor(ctx: Contexto): string {
     : "";
 }
 
+// Las formas de pago que conoce quien redacta. Sin ellas el revisor tomaba por inventado el link de Mercado Pago.
+function cobroParaRevisor(ctx: Contexto): string {
+  const lineas = [
+    ctx.cobroMP ? "- Cobra con un link de Mercado Pago, que se paga con Yape o tarjeta; ofrecerlo o mencionarlo es válido." : "",
+    textoCobro(ctx.config.datos_cobro),
+  ].filter(Boolean);
+  return lineas.length ? `# Cómo cobra el negocio (formas de pago válidas)\n${lineas.join("\n")}\n\n` : "";
+}
+
 async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: string): Promise<string[]> {
   const { estandares } = ctx;
   const vistos = (ctx.productosVistos ?? []).slice(0, 12);
@@ -2069,6 +2084,9 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `Siempre:\n${estandares.siempre.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n` +
     `Nunca:\n${estandares.nunca.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n\n` +
     reglasDelDuenoParaRevisor(ctx) +
+    cobroParaRevisor(ctx) +
+    // El nombre sale del perfil de WhatsApp: el revisor no lo ve y rechazaba el saludo con nombre.
+    `# Lo que no ves\nNo recibes la conversación ni el perfil del cliente: si el mensaje lo llama por su nombre, dalo por bueno.\n\n` +
     `# Conocimiento disponible\n${bloqueConocimiento(ctx.conocimiento)}`;
   try {
     const respuesta = await (ia().messages.create({
