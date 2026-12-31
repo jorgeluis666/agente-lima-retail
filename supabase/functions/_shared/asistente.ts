@@ -647,6 +647,9 @@ const SIN_DAR_VUELTAS = `Reglas para no dar vueltas (obligatorias):
   ejecuta enseguida enviar_foto con los modelos que mostraste. No vuelvas a preguntar cuál quiere ver en texto; si son
   varios, manda las fotos de todos (hasta 3).
 - Respuestas breves: mantén cada respuesta concisa y orientada a avanzar al siguiente paso de la venta.
+- No repitas tu pregunta de cierre: si en tu mensaje anterior ya preguntaste qué modelo, talla o entrega quiere y el
+  cliente ahora pregunta otra cosa (envío, recojo, descuento, pago, garantía), contesta solo eso y termina ahí, sin
+  volver a preguntarlo ni con otras palabras. En ese caso no hace falta ningún llamado a la acción.
 
 `;
 
