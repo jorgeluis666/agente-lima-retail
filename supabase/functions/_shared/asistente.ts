@@ -1841,7 +1841,7 @@ const SIN_TILDES = (valor: string) =>
 // «No tengo descuentos», «sin promociones», «no hay ninguna rebaja». La coma corta la negación («no te preocupes,
 // te hago descuento» sigue contando), y «no solo…» no es una negación.
 const sinNegacionesDeOferta = (t: string) =>
-  t.replace(/\b(no(?! solo)|sin|tampoco|ningun[oa]?)\b[^.;:!?,\n]{0,40}?\b(descuentos?|dsctos?|rebajas?|promocion(es)?)\b/g, " ");
+  t.replace(/\b(no(?! solo)|sin|tampoco|ningun[oa]?)\b[^.;:!?,\n]{0,40}?\b(descuent|dsct|rebaj|promocion)\w*/g, " ");
 
 export function reglasDuras(borrador: string, ctx: Contexto): string[] {
   const observaciones: string[] = [];
