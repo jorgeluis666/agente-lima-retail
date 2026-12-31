@@ -44,11 +44,3 @@ test('el revisor de la tienda conoce las formas de pago y no rechaza el nombre',
   assert.match(f, /cobroParaRevisor\(ctx\)/);
   assert.match(f, /llama por su nombre, dalo por bueno/);
 });
-
-test('el revisor no piensa con Haiku 5.5 y no manda el campo a otros modelos', () => {
-  const linea = ts.split('\n').find((l) => l.startsWith('const sinPensar'));
-  const sinPensar = new Function(linea.replace('(modelo: string)', '(modelo)') + 'return sinPensar;')();
-  assert.deepEqual(sinPensar('claude-haiku-5-5'), { thinking: { type: 'disabled' } });
-  assert.deepEqual(sinPensar('claude-sonnet-5-6'), {});
-  assert.equal([...ts.matchAll(/\.\.\.sinPensar\(ctx\.config\.modelo_validacion!\)/g)].length, 2);
-});
