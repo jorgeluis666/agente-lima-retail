@@ -3089,6 +3089,12 @@
 
   function notaAsistenteConfig(texto, malo) {
     const n = $("acNota");
+    // Mientras trabaja se usa el mismo aviso grande, con rueda, que la carga de productos.
+    if (texto === "Pensando…" || texto === "Aplicando…") {
+      n.className = "prod-burbuja asistente pensando";
+      n.replaceChildren(nodo("p", "", texto.slice(0, -1)));
+      return;
+    }
     n.className = "pequeno" + (malo ? " aviso malo" : "");
     n.textContent = texto;
   }
