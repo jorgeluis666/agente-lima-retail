@@ -2057,6 +2057,10 @@ function cobroParaRevisor(ctx: Contexto): string {
   return lineas.length ? `# Cómo cobra el negocio (formas de pago válidas)\n${lineas.join("\n")}\n\n` : "";
 }
 
+// El revisor contrasta un mensaje corto contra datos que ya tiene delante: no necesita razonar antes, y esa fase era
+// buena parte de sus 2 a 3 segundos. Solo Haiku 5.5 admite apagarla; otros modelos responderían con error.
+const sinPensar = (modelo: string) => modelo.startsWith("claude-haiku-5-5") ? { thinking: { type: "disabled" } } : {};
+
 async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: string): Promise<string[]> {
   const { estandares } = ctx;
   const vistos = (ctx.productosVistos ?? []).slice(0, 12);
@@ -2095,6 +2099,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
       system: sistema,
       messages: [{ role: "user", content: `Mensaje a revisar:\n"""\n${borrador}\n"""` }],
       output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA_REVISION } },
+      ...sinPensar(ctx.config.modelo_validacion!),
     } as any) as Promise<Anthropic.Message>);
     anotarUsoSinEsperar(ctx, {
       modelo: ctx.config.modelo_validacion!, esfuerzo: "low", usuario: null, llamada: "revision",
@@ -2260,6 +2265,7 @@ export async function revisar(
       system: sistema,
       messages: [{ role: "user", content: `Mensaje a revisar:\n"""\n${borrador}\n"""` }],
       output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA_REVISION } },
+      ...sinPensar(ctx.config.modelo_validacion!),
     } as any) as Promise<Anthropic.Message>);
 
     // El filtro de estándares es una segunda llamada por cada borrador: se anota aparte para que
