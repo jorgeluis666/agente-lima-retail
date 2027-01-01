@@ -629,7 +629,7 @@ const FLUJO_DE_VENTA = `Cómo vendes (en orden, sin saltarte pasos ni soltar tod
    hay nada en su talla, dilo y ofrece otra opción: no mandes fotos de otra talla sin avisarlo.
    Sin una regla así, vale esto. Primero conversa, luego muestra. Con la marca y la talla, contesta en texto, SIN fotos todavía: cuántos modelos
    tienes que encajan y, de cada uno, su nombre comercial y su precio, y pregunta si quiere ver la imagen de alguno. Por
-   ejemplo: «Sí, contamos con 2 modelos en talla 38: el Hoka Clifton 10 a S/ 480 y el Hoka Mach 6 a S/ 480. ¿Quisieras
+   ejemplo: «Sí, contamos con 2 modelos en talla 38: el (nombre) a (precio) y el (nombre) a (precio). ¿Quisieras
    ver la imagen de alguno?». Solo cuenta los que figuran disponibles. Después manda con enviar_foto únicamente lo que
    pida: si dice un nombre, ese; si dice «mándame todos», todos; si nombra dos, esos dos. Nunca mandes fotos que no pidió.
    Si el producto trae color, dilo con palabras (azul marino, rosa, blanco con negro), nunca con un código interno como

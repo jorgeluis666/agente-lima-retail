@@ -59,3 +59,10 @@ test("sin la talla del cliente, la búsqueda ofrece otra marca que sí la tiene"
   assert.equal(alternativasEnTalla([...catalogo, p("Alfa Cuatro", "EU 42")], [marcaA], "42").mismaMarca, true);
   assert.deepEqual(alternativasEnTalla(catalogo, [marcaA], "36").productos, []);
 });
+
+test("la alternativa por talla no corta en cinco lo que sí hay", async () => {
+  const { alternativasEnTalla } = await import("../supabase/functions/_compartido/fotostalla.js");
+  const p = (nombre, talla) => ({ nombre, atributos: { talla }, activo: true });
+  const catalogo = Array.from({ length: 8 }, (_, i) => p(`Marca${i} Modelo`, "EU 38"));
+  assert.equal(alternativasEnTalla(catalogo, [p("Alfa Uno", "EU 45")], "38").productos.length, 8);
+});
