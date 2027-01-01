@@ -30,6 +30,7 @@ import {
   normalizar,
   palabrasDe,
   paraElModelo,
+  nombraModelo,
   productosNombrados,
   pieDeFoto,
   preciosDe,
@@ -37,7 +38,7 @@ import {
   enteroDe,
   soles,
 } from "../_compartido/comercio.js";
-import { alternativasEnTalla, productosEnTalla } from "../_compartido/fotostalla.js";
+import { alternativasEnTalla, productosEnTalla, soloDeSuTalla } from "../_compartido/fotostalla.js";
 import { tipoDeImagen } from "../_compartido/catalogo.js";
 import { precargarCobroMP } from "./cobromp.ts";
 
@@ -199,11 +200,30 @@ export async function vistosEnTalla(ctx: ContextoComercio, talla: string) {
  * Si el mensaje nombra una marca o un modelo del catálogo, la búsqueda se hace antes de llamar al modelo:
  * contesta de una vez en lugar de pedir la herramienta y esperar otra vuelta.
  */
-export async function buscarAdelantado(ctx: ContextoComercio, texto: string): Promise<string | null> {
+export async function buscarAdelantado(
+  ctx: ContextoComercio,
+  texto: string,
+): Promise<{ resultado: string; consultaAnotada: boolean } | null> {
   const consulta = productosNombrados(ctx.catalogo ?? [], texto);
   if (!consulta) return null;
   const salida = await buscarProductos(ctx, { consulta });
-  return salida.encontrados ? JSON.stringify({ consulta, ...salida }) : null;
+  if (!salida.encontrados) return null;
+  // Si nombró un modelo, la consulta se anota aquí y el modelo de lenguaje no gasta otra vuelta en hacerlo.
+  // Una sola por pregunta, aunque el modelo tenga varios colores: el primero que haya en su talla.
+  let consultaAnotada = false;
+  if (nombraModelo(ctx.catalogo ?? [], texto) && "productos" in salida) {
+    const lista = salida.productos as Record<string, any>[];
+    const elegido = soloDeSuTalla(
+      lista.map((p) => ({ id: p.producto_id })),
+      lista,
+      ctx.tallaCliente,
+    )[0]?.id ?? lista[0]?.producto_id;
+    if (elegido) {
+      await anotarEvento(ctx, String(elegido), "consulta");
+      consultaAnotada = true;
+    }
+  }
+  return { resultado: JSON.stringify({ consulta, ...salida }), consultaAnotada };
 }
 
 // ── buscar_productos ─────────────────────────────────────────────
