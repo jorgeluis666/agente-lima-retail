@@ -663,6 +663,7 @@ const SIN_DAR_VUELTAS = `Reglas para no dar vueltas (obligatorias):
 - No repitas tu pregunta de cierre: si en tu mensaje anterior ya preguntaste qué modelo, talla o entrega quiere y el
   cliente ahora pregunta otra cosa (envío, recojo, descuento, pago, garantía), contesta solo eso y termina ahí, sin
   volver a preguntarlo ni con otras palabras. En ese caso no hace falta ningún llamado a la acción.
+- Si el estado trae distrito_que_menciono, no vuelvas a preguntar en qué distrito está; pide solo la dirección si hace falta.
 - Preguntar por un descuento, el envío o el pago no es pedir: contesta solo eso. No digas que el equipo le confirmará el
   total ni cómo pagar mientras no haya dicho que quiere comprar.
 - Tallas sin stock: si lo que pide no está en su talla, dilo en una frase y ofrécele otra marca que sí figure en su
