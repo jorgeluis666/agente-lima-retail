@@ -1909,6 +1909,7 @@
     try {
       await guardarConfigCompleta();
       notaConfig("Guardado.", "bueno");
+      formSinGuardar = false;
       $("avisoCambios").hidden = true;
     } catch (err) {
       notaConfig("No se pudo guardar: " + mensajeDeError(err), "malo");
