@@ -452,7 +452,7 @@ async function atender(
     ? candidatos : [];
   let carruselEnviado = false;
   if (nombrados.length >= 2) {
-    const idCarrusel = await enviarCarrusel(ctx as any, resultado.texto, nombrados, vistosTurno as any);
+    const idCarrusel = await enviarCarrusel(ctx as any, resultado.texto, nombrados, vistosTurno as any, true);
     if (idCarrusel !== null) { waMessageId = idCarrusel || null; carruselEnviado = true; }
   }
   if (carruselEnviado) {
