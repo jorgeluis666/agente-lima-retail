@@ -75,6 +75,10 @@ test('un evento tiene la misma clave si se reentrega o se reescribe', () => {
 test('no se dice «te envié la foto» si no salió ninguna', () => {
   assert.ok(DICE_QUE_ENVIO_FOTO.test('Te envié la foto del polo.'));
   assert.ok(DICE_QUE_ENVIO_FOTO.test('Aquí te dejo la foto'));
+  assert.ok(DICE_QUE_ENVIO_FOTO.test('Ya te mande la foto.'));
+  assert.ok(DICE_QUE_ENVIO_FOTO.test('Esa es la foto que te mandé, la imagen'));
+  assert.ok(!DICE_QUE_ENVIO_FOTO.test('¿Quieres que te mande la foto o prefieres el link de pago?'));
+  assert.ok(!DICE_QUE_ENVIO_FOTO.test('Si quieres que te envie las fotos, dime.'));
   assert.ok(!DICE_QUE_ENVIO_FOTO.test('El polo azul cuesta S/ 39.00 en oferta.'));
   assert.match(asistente, /Dice que envió una foto y en este turno no salió ninguna/);
 });
