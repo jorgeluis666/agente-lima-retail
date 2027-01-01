@@ -31,7 +31,7 @@ const marcaDelProducto = (p) => normalizar(p?.atributos?.marca || String(p?.nomb
  * está en su talla, primero de la misma marca (pudo quedar fuera del límite de la búsqueda) y, si no hay,
  * de otra. Devuelve null si no toca decir nada (sin talla, hay en su talla o no se vende por talla).
  */
-export function alternativasEnTalla(catalogo, hallados, talla, max = 5) {
+export function alternativasEnTalla(catalogo, hallados, talla, max = 10) {
   if (!talla || !(hallados ?? []).some(usaTalla)) return null;
   if (hallados.some((p) => tieneTalla(p, talla) && hayParaVender(p))) return null;
   const sirven = listarPorClasificacion((catalogo ?? []).filter((p) => tieneTalla(p, talla)), {}, 300);
