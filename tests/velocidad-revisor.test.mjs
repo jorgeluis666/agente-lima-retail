@@ -66,3 +66,11 @@ test("la alternativa por talla no corta en cinco lo que sí hay", async () => {
   const catalogo = Array.from({ length: 8 }, (_, i) => p(`Marca${i} Modelo`, "EU 38"));
   assert.equal(alternativasEnTalla(catalogo, [p("Alfa Uno", "EU 45")], "38").productos.length, 8);
 });
+
+test("la respuesta sale antes que las tarjetas y no se repite si estas fallan", () => {
+  const c = readFileSync(new URL("../supabase/functions/_shared/carrusel.ts", import.meta.url), "utf8");
+  assert.ok(c.indexOf("await enviarTexto(cliente, waId, texto)") < c.indexOf("await enviarPayload(cliente, payload)"));
+  assert.match(c, /return idTexto;\r?\n/);
+  const w = readFileSync(new URL("../supabase/functions/webhook-whatsapp/index.ts", import.meta.url), "utf8");
+  assert.match(w, /nombrados, vistosTurno as any, true\)/);
+});
