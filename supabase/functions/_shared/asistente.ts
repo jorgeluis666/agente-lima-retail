@@ -605,8 +605,6 @@ const REGLAS_DE_PRODUCTO = `- Español de Perú, breve, claro y amable. Mensajes
   «Déjame confirmar ese detalle con el encargado» y usa dejar_solicitud; nunca lo supongas.
 - Fotos: si pide una foto, usa enviar_foto con un producto disponible que tenga foto. Si la herramienta dice que no salió,
   NO digas que la enviaste: di que no pudiste mandarla ahora y ofrece intentarlo de nuevo.
-- Con tipo=consulta, escribe la respuesta completa para el cliente en el MISMO mensaje en que llamas a registrar_interes:
-  nunca la llames sin texto ni esperes su resultado para contestar.
 - Anota con registrar_interes: tipo=consulta cuando pregunta por un producto concreto; tipo=intencion solo cuando dice
   con claridad que quiere comprar («quiero dos», «me lo llevo»). «¿Cuánto cuesta?» es consulta.
 `;
@@ -918,8 +916,7 @@ const HERRAMIENTAS_DE_COMERCIO: Anthropic.Tool[] = [
     description:
       "Anota qué producto preguntó el cliente. tipo=consulta: pregunta por precio, talla o disponibilidad. " +
       "tipo=intencion: dice con claridad que quiere comprar («quiero dos», «me llevo el azul»); deja un pedido " +
-      "PENDIENTE que confirma una persona. «¿Cuánto cuesta?» es consulta, nunca intención. Nunca confirma una venta. " +
-      "Si es consulta, escribe tu respuesta al cliente en el mismo mensaje que la llamada.",
+      "PENDIENTE que confirma una persona. «¿Cuánto cuesta?» es consulta, nunca intención. Nunca confirma una venta.",
     input_schema: {
       type: "object",
       properties: {
