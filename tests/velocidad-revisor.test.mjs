@@ -74,3 +74,12 @@ test("la respuesta sale antes que las tarjetas y no se repite si estas fallan", 
   const w = readFileSync(new URL("../supabase/functions/webhook-whatsapp/index.ts", import.meta.url), "utf8");
   assert.match(w, /nombrados, vistosTurno as any, true\)/);
 });
+
+test("la búsqueda se adelanta solo cuando el mensaje nombra algo del catálogo", async () => {
+  const { productosNombrados } = await import("../supabase/functions/_compartido/comercio.js");
+  const catalogo = [{ nombre: "Alfa Uno negro con gris", atributos: { marca: "Alfa" } }];
+  assert.equal(productosNombrados(catalogo, "¿tienen alfa en talla 38?"), "alfa");
+  assert.equal(productosNombrados(catalogo, "precio del Alfa Uno"), "alfa uno");
+  assert.equal(productosNombrados(catalogo, "como se paga?"), "");
+  assert.equal(productosNombrados(catalogo, "las quiero en negro con envío"), "");
+});

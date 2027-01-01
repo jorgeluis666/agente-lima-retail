@@ -30,6 +30,7 @@ import {
   normalizar,
   palabrasDe,
   paraElModelo,
+  productosNombrados,
   pieDeFoto,
   preciosDe,
   precioVigente,
@@ -51,6 +52,8 @@ export type ContextoComercio = {
   turno?: string;
   prueba?: boolean;
   efectos?: Record<string, unknown>;
+  // El catálogo leído al empezar el turno.
+  catalogo?: Record<string, any>[];
   // La talla que ha dicho el cliente en la conversación, si la dijo.
   tallaCliente?: string | null;
   // Los enteros de los precios del catálogo y de lo que se dijo en este turno: el filtro de
@@ -98,7 +101,8 @@ async function catalogoDe(tenantId: string) {
 /** Antes de redactar: los precios reales del catálogo, para que el filtro no frene uno verdadero. */
 export async function precargarComercio(ctx: ContextoComercio) {
   try {
-    ctx.catalogoPrecios = preciosDe(await catalogoDe(ctx.cliente.tenantId));
+    ctx.catalogo = await catalogoDe(ctx.cliente.tenantId);
+    ctx.catalogoPrecios = preciosDe(ctx.catalogo);
   } catch (e) {
     ctx.catalogoPrecios = new Set();
     await anotarDe(ctx)("error", "no se pudo leer el catálogo", { error: String(e) });
@@ -189,6 +193,17 @@ export async function vistosEnTalla(ctx: ContextoComercio, talla: string) {
   const vistos = productosEnTalla(await catalogoDe(ctx.cliente.tenantId), talla).map(paraElModelo);
   recordar(ctx, vistos);
   return vistos;
+}
+
+/**
+ * Si el mensaje nombra una marca o un modelo del catálogo, la búsqueda se hace antes de llamar al modelo:
+ * contesta de una vez en lugar de pedir la herramienta y esperar otra vuelta.
+ */
+export async function buscarAdelantado(ctx: ContextoComercio, texto: string): Promise<string | null> {
+  const consulta = productosNombrados(ctx.catalogo ?? [], texto);
+  if (!consulta) return null;
+  const salida = await buscarProductos(ctx, { consulta });
+  return salida.encontrados ? JSON.stringify({ consulta, ...salida }) : null;
 }
 
 // ── buscar_productos ─────────────────────────────────────────────

@@ -24,7 +24,7 @@ import {
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
-import { buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
+import { buscarAdelantado, buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
 import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
@@ -175,6 +175,9 @@ export type Contexto = {
   estadoIA?: Record<string, any>;
   // La talla que ha dicho el cliente en la conversación, para la búsqueda de productos.
   tallaCliente?: string | null;
+  // Resultado de la búsqueda hecha antes de llamar al modelo, si el mensaje nombraba un producto.
+  busquedaHecha?: string | null;
+  catalogo?: Record<string, any>[];
   // El nombre que dio el cliente (ya limpio: solo letras) cuando el negocio pide el nombre primero.
   nombreCliente?: string;
   // El contexto de «Agentes IA», leído una vez por mensaje y no en cada vuelta del modelo.
@@ -1576,6 +1579,14 @@ async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise
       text: "# Estado de la conversación (lo que ya mostraste y la talla; no lo vuelvas a listar)\n" + estadoTxt,
     });
   }
+  if (ctx.busquedaHecha) {
+    bloques.push({
+      type: "text",
+      text: "# Búsqueda ya hecha para este mensaje\nEs el resultado de buscar_productos con lo que nombró el cliente y vale " +
+        "como búsqueda de este mensaje: no la repitas, responde con ella. Llama a la herramienta solo si necesitas buscar otra cosa.\n" +
+        ctx.busquedaHecha,
+    });
+  }
   const desde = Date.now();
   const respuesta = (await ia().messages.create({
     model: ctx.config.modelo_conversacion!,
@@ -2330,7 +2341,22 @@ function anotarHerramienta(ctx: Contexto, nombre: string, ms: number) {
   if (lista.length < 12) lista.push({ n: String(nombre).slice(0, 40), ms });
 }
 
+// Con lo último que escribió el cliente (pueden ser varios mensajes seguidos). Si falla, el modelo busca como siempre.
+async function adelantarBusqueda(ctx: Contexto, previos: Mensaje[]) {
+  const ultimos: string[] = [];
+  for (let i = previos.length - 1; i >= 0 && previos[i].rol === "cliente"; i--) ultimos.unshift(previos[i].texto);
+  const desde = Date.now();
+  try {
+    ctx.busquedaHecha = await buscarAdelantado(ctx, ultimos.join(" "));
+    if (ctx.busquedaHecha) anotarHerramienta(ctx, "busqueda_adelantada", Date.now() - desde);
+  } catch (error) {
+    ctx.busquedaHecha = null;
+    await anotarDe(ctx)("error", "claude", "no se pudo adelantar la búsqueda", { error: String(error) });
+  }
+}
+
 export async function responder(ctx: Contexto, previos: Mensaje[]): Promise<Resultado> {
+  if (esComercio(ctx) && !ctx.seguimiento) await adelantarBusqueda(ctx, previos);
   const primero = await redactar(ctx, previos);
   // La transferencia no pasa por el filtro: la frase es de la agencia, no del modelo.
   if (ctx.transferido) {
