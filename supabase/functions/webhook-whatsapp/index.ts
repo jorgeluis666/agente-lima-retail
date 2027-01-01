@@ -61,6 +61,7 @@ import { contextoDe } from "../_shared/recursos.ts";
 import { abrirAtencion, liberarReserva, motivoDelFreno } from "../_shared/freno.ts";
 import { precargarComercio } from "../_shared/comercio.ts";
 import { atajoDeFotos, atajoDeNombre, atajoDeTalla } from "../_shared/atajo.ts";
+import { soloDeSuTalla } from "../_compartido/fotostalla.js";
 import { enviarCarrusel } from "../_shared/carrusel.ts";
 import { enviarAudioDeCobro, enviarAudioDeProductos, enviarAudiosDeTemas } from "../_shared/audio.ts";
 import { resolverFormato, sumarFormato, tipoDeEntrada } from "../_compartido/formato.js";
@@ -412,10 +413,14 @@ async function atender(
   // a partir de los productos que de verdad devolvió el catálogo; el modelo solo escribe el texto.
   const vistosTurno = [...new Map((ctx.productosVistos ?? []).map((p: any) => [p.producto_id, p])).values()];
   const normal = ctx.modo === "ecommerce" && !resultado.transferido && resultado.veredicto !== "frenado";
-  const ofrecidos = normal && ofreceFotos(resultado.texto) ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  const ofrecidos = normal && ofreceFotos(resultado.texto)
+    ? soloDeSuTalla(modelosOfrecidos(resultado.texto, vistosTurno, 10), vistosTurno, ctx.tallaCliente)
+    : [];
   const linkPago = normal && ctx.linkPago && resultado.texto.includes(ctx.linkPago) ? ctx.linkPago : null;
   // «Formato inteligente»: lo que el modelo pidió, si se puede con lo que hay. Sin pedido o sin ajuste, todo sale como siempre.
-  const candidatos = normal && !linkPago && !ctx.fotosEnviadas ? modelosOfrecidos(resultado.texto, vistosTurno, 10) : [];
+  const candidatos = normal && !linkPago && !ctx.fotosEnviadas
+    ? soloDeSuTalla(modelosOfrecidos(resultado.texto, vistosTurno, 10), vistosTurno, ctx.tallaCliente)
+    : [];
   const decidido = config.formato_ia === true && ctx.formatoPedido
     ? resolverFormato(ctx.formatoPedido.formato, {
       usarBotones: config.usar_botones,
