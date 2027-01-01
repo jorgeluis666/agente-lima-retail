@@ -177,6 +177,8 @@ export type Contexto = {
   tallaCliente?: string | null;
   // Resultado de la búsqueda hecha antes de llamar al modelo, si el mensaje nombraba un producto.
   busquedaHecha?: string | null;
+  // La consulta del modelo que nombró ya quedó anotada por el sistema.
+  consultaAnotada?: boolean;
   catalogo?: Record<string, any>[];
   // El nombre que dio el cliente (ya limpio: solo letras) cuando el negocio pide el nombre primero.
   nombreCliente?: string;
@@ -1584,6 +1586,7 @@ async function pedir(ctx: Contexto, mensajes: Anthropic.MessageParam[]): Promise
       type: "text",
       text: "# Búsqueda ya hecha para este mensaje\nEs el resultado de buscar_productos con lo que nombró el cliente y vale " +
         "como búsqueda de este mensaje: no la repitas, responde con ella. Llama a la herramienta solo si necesitas buscar otra cosa.\n" +
+        (ctx.consultaAnotada ? "La consulta ya quedó anotada: no llames a registrar_interes con tipo=consulta.\n" : "") +
         ctx.busquedaHecha,
     });
   }
@@ -2347,7 +2350,9 @@ async function adelantarBusqueda(ctx: Contexto, previos: Mensaje[]) {
   for (let i = previos.length - 1; i >= 0 && previos[i].rol === "cliente"; i--) ultimos.unshift(previos[i].texto);
   const desde = Date.now();
   try {
-    ctx.busquedaHecha = await buscarAdelantado(ctx, ultimos.join(" "));
+    const hallado = await buscarAdelantado(ctx, ultimos.join(" "));
+    ctx.busquedaHecha = hallado?.resultado ?? null;
+    ctx.consultaAnotada = hallado?.consultaAnotada === true;
     if (ctx.busquedaHecha) anotarHerramienta(ctx, "busqueda_adelantada", Date.now() - desde);
   } catch (error) {
     ctx.busquedaHecha = null;

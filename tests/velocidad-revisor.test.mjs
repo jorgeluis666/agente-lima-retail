@@ -95,3 +95,12 @@ test("las tarjetas no muestran modelos de otra talla", async () => {
   assert.deepEqual(soloDeSuTalla(modelos, vistos, "38").map((m) => m.id), ["a", "c"]);
   assert.equal(soloDeSuTalla(modelos, vistos, null).length, 3);
 });
+
+test("la consulta se anota sola solo cuando se nombra un modelo", async () => {
+  const { nombraModelo } = await import("../supabase/functions/_compartido/comercio.js");
+  const catalogo = [{ nombre: "Alfa Uno negro", atributos: { marca: "Alfa" } }, { nombre: "Beta Rayo 10" }];
+  assert.equal(nombraModelo(catalogo, "precio del alfa uno?"), true);
+  assert.equal(nombraModelo(catalogo, "cuánto el rayo"), true);
+  assert.equal(nombraModelo(catalogo, "¿tienen alfa?"), false);
+  assert.equal(nombraModelo(catalogo, "cómo se paga"), false);
+});

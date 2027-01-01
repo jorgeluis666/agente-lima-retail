@@ -25,6 +25,17 @@ export function productosNombrados(catalogo, texto) {
   return palabrasDe(texto).filter((w) => conocidas.has(w)).join(" ");
 }
 
+/** ¿El texto nombra un modelo concreto (no solo la marca)? El modelo es la primera palabra del nombre que no es la marca. */
+export function nombraModelo(catalogo, texto) {
+  const dichas = new Set(palabrasDe(texto));
+  return (catalogo ?? []).some((p) => {
+    const marca = new Set(normalizar(p?.atributos?.marca || String(p?.nombre ?? "").trim().split(/\s+/)[0]).split(" "));
+    const modelo = normalizar(p?.nombre).split(" ")
+      .find((w) => w.length >= 3 && !marca.has(w) && !/^(zapat|calzado|modelo|the$|para|con$)/.test(w));
+    return !!modelo && dichas.has(modelo);
+  });
+}
+
 export function palabrasDe(consulta) {
   return [...new Set(normalizar(consulta).split(" ").filter((p) => p.length >= 2 && !VACIAS.has(p)))];
 }
