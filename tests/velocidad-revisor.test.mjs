@@ -104,3 +104,12 @@ test("la consulta se anota sola solo cuando se nombra un modelo", async () => {
   assert.equal(nombraModelo(catalogo, "¿tienen alfa?"), false);
   assert.equal(nombraModelo(catalogo, "cómo se paga"), false);
 });
+
+test("se recuerda el distrito que dijo el cliente", async () => {
+  const { distritoDe, resumenDeEstado } = await import("../supabase/functions/_compartido/estadoconv.js");
+  assert.equal(distritoDe(["hacen envios a Surco? cuanto cuesta", "y cuanto demora?"]), "Surco");
+  assert.equal(distritoDe(["estoy en san juan de miraflores"]), "San Juan de Miraflores");
+  assert.equal(distritoDe(["soy de Surco", "mejor envíalo a Lince"]), "Lince");
+  assert.equal(distritoDe(["hacen envíos en Lima?", "son originales?"]), null);
+  assert.match(resumenDeEstado({ distrito: "Surco" }), /"distrito_que_menciono":"Surco"/);
+});

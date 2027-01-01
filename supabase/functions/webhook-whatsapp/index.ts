@@ -75,7 +75,7 @@ import {
   opcionesDeModelos,
   parecidos,
   recortarHistorial,
-  tallaDe,
+  distritoDe, tallaDe,
   vigente,
 } from "../_compartido/estadoconv.js";
 import { atenderAdministrativo, esNumeroAdmin } from "../_shared/admin-wa.ts";
@@ -391,6 +391,10 @@ async function atender(
     }
     ctx.tallaCliente = tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ??
       (vigente(estadoPrevio) ? estadoPrevio.talla ?? null : null);
+    // El distrito que ya dijo, aunque haya quedado fuera de los mensajes que el modelo relee.
+    const distrito = distritoDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ??
+      (vigente(estadoPrevio) ? estadoPrevio.distrito ?? null : null);
+    if (distrito) ctx.estadoIA = { ...(ctx.estadoIA ?? {}), distrito };
   } else {
     todos = await historialP;
   }
@@ -493,6 +497,7 @@ async function atender(
       vistos,
       talla: tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ?? estadoPrevio.talla ?? null,
       marca: marcaDe(vistos) ?? estadoPrevio.marca ?? null,
+      distrito: ctx.estadoIA?.distrito ?? estadoPrevio.distrito ?? null,
       // El nombre que dio el cliente y si ya se le preguntó: sobreviven a cada turno.
       nombre_cliente: ctx.nombreCliente ?? estadoPrevio.nombre_cliente ?? null,
       nombre_preguntado: estadoPrevio.nombre_preguntado === true,

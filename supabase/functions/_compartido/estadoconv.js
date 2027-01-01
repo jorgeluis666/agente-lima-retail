@@ -115,6 +115,28 @@ export function tallaDe(textosCliente) {
   return null;
 }
 
+// Distritos de Lima y Callao. «Lima» queda fuera: «en Lima» no dice a dónde va el envío.
+// Los nombres largos van antes que los cortos que contienen («San Juan de Miraflores» antes que «Miraflores»).
+const DISTRITOS = [
+  "San Juan de Lurigancho", "San Juan de Miraflores", "Villa María del Triunfo", "Villa El Salvador", "San Martín de Porres",
+  "Santiago de Surco", "Magdalena del Mar", "Carmen de La Legua", "Santa María del Mar", "Punta Hermosa", "Punta Negra",
+  "Puente Piedra", "Pueblo Libre", "Jesús María", "La Victoria", "La Molina", "La Perla", "La Punta", "Santa Anita",
+  "Santa Rosa", "San Bartolo", "San Borja", "San Isidro", "San Luis", "San Miguel", "Los Olivos", "El Agustino",
+  "Miraflores", "Chorrillos", "Carabayllo", "Chaclacayo", "Cieneguilla", "Lurigancho", "Pachacámac", "Pucusana",
+  "Surquillo", "Barranco", "Bellavista", "Ventanilla", "Magdalena", "Independencia", "Callao", "Breña", "Comas", "Lince",
+  "Lurín", "Rímac", "Surco", "Ancón", "Ate",
+].map((nombre) => [nombre, new RegExp(`(^| )${palabras(nombre).join(" ")}( |$)`)]);
+
+/** El distrito que dijo el cliente, el más reciente, o null. */
+export function distritoDe(textosCliente) {
+  for (const t of [...(textosCliente || [])].reverse()) {
+    const plano = palabras(t).join(" ");
+    const hallado = DISTRITOS.find(([, patron]) => patron.test(plano));
+    if (hallado) return hallado[0];
+  }
+  return null;
+}
+
 /** La marca común a los modelos («Hoka»), o null si hay varias. */
 export function marcaDe(productos) {
   // La marca escrita en el producto manda; si falta, la primera palabra del nombre.
@@ -153,6 +175,7 @@ export function resumenDeEstado(estado) {
   if (estado.fase) sal.fase = estado.fase;
   if (estado.talla) sal.talla = estado.talla;
   if (estado.marca) sal.marca = estado.marca;
+  if (estado.distrito) sal.distrito_que_menciono = estado.distrito;
   if (Array.isArray(estado.modelos) && estado.modelos.length) sal.modelos_mostrados = estado.modelos.map((m) => m.nombre);
   return Object.keys(sal).length ? JSON.stringify(sal) : "";
 }
