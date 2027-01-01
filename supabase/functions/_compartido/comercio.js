@@ -16,6 +16,15 @@ export function normalizar(texto) {
 }
 
 /** Las palabras que sirven para buscar: sin vacías y de al menos dos letras. «el polo azul» → [polo, azul]. */
+export function productosNombrados(catalogo, texto) {
+  // La marca y las dos primeras palabras del nombre (marca y modelo) de lo que hay en el catálogo.
+  const conocidas = new Set((catalogo ?? []).flatMap((p) => [
+    ...normalizar(p?.atributos?.marca).split(" "),
+    ...normalizar(p?.nombre).split(" ").slice(0, 2),
+  ]).filter((w) => w.length >= 3 && !/^(zapat|calzado|modelo|the$|para|con$)/.test(w)));
+  return palabrasDe(texto).filter((w) => conocidas.has(w)).join(" ");
+}
+
 export function palabrasDe(consulta) {
   return [...new Set(normalizar(consulta).split(" ").filter((p) => p.length >= 2 && !VACIAS.has(p)))];
 }
