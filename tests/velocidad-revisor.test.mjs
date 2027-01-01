@@ -83,3 +83,15 @@ test("la búsqueda se adelanta solo cuando el mensaje nombra algo del catálogo"
   assert.equal(productosNombrados(catalogo, "como se paga?"), "");
   assert.equal(productosNombrados(catalogo, "las quiero en negro con envío"), "");
 });
+
+test("las tarjetas no muestran modelos de otra talla", async () => {
+  const { soloDeSuTalla } = await import("../supabase/functions/_compartido/fotostalla.js");
+  const vistos = [
+    { producto_id: "a", datos_registrados: { talla: "EU 38" } },
+    { producto_id: "b", datos_registrados: { talla: "EU 45" } },
+    { producto_id: "c" },
+  ];
+  const modelos = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.deepEqual(soloDeSuTalla(modelos, vistos, "38").map((m) => m.id), ["a", "c"]);
+  assert.equal(soloDeSuTalla(modelos, vistos, null).length, 3);
+});

@@ -40,6 +40,19 @@ export function alternativasEnTalla(catalogo, hallados, talla, max = 10) {
   return { mismaMarca: misma.length > 0, productos: (misma.length ? misma : sirven).slice(0, max) };
 }
 
+/**
+ * De los modelos que irían en tarjetas, solo los que hay en la talla del cliente. `vistos` son los productos
+ * como los ve el modelo de lenguaje. Lo que no se vende por talla, o si no se sabe la talla, pasa igual.
+ */
+export function soloDeSuTalla(modelos, vistos, talla) {
+  if (!talla) return modelos;
+  const datos = new Map((vistos ?? []).map((p) => [p.producto_id, {atributos: p.datos_registrados}]));
+  return (modelos ?? []).filter((m) => {
+    const p = datos.get(m.id);
+    return !p || !usaTalla(p) || tieneTalla(p, talla);
+  });
+}
+
 /** Los que hay para vender en esa talla y tienen foto (hasta 10). */
 export function productosEnTalla(productos, talla) {
   const conFoto = (productos ?? []).filter((p) => Array.isArray(p.fotos) && p.fotos.length && tieneTalla(p, talla));
