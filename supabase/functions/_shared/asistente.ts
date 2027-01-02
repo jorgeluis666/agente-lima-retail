@@ -25,6 +25,7 @@ import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 import { buscarAdelantado, buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
+import { linkParaRevisor } from "../_compartido/cobromp.js";
 import { recientes, resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
@@ -2087,6 +2088,7 @@ function cobroParaRevisor(ctx: Contexto): string {
   const lineas = [
     ctx.cobroMP ? "- Cobra con un link de Mercado Pago, que se paga con Yape o tarjeta; ofrecerlo o mencionarlo es válido." : "",
     textoCobro(ctx.config.datos_cobro),
+    linkParaRevisor(ctx.linkPago),
   ].filter(Boolean);
   return lineas.length ? `# Cómo cobra el negocio (formas de pago válidas)\n${lineas.join("\n")}\n\n` : "";
 }

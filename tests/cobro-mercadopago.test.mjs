@@ -1,3 +1,4 @@
+import { linkParaRevisor } from '../supabase/functions/_compartido/cobromp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -113,4 +114,13 @@ test('autoservicio: apagado sin secretos, estado firmado y tokens solo en servid
   assert.match(app, /lr_agente_mi_cobro_mp/);
   assert.doesNotMatch(app, /access_token_mp|refresh_token/);
   assert.match(leer('index.html'), /id="cobroMpConectar"/);
+});
+
+test('el revisor recibe el link que creó el sistema, y solo ese', () => {
+  assert.equal(linkParaRevisor(undefined), '');
+  const t = linkParaRevisor('https://sandbox.mercadopago.com.pe/x?pref_id=1');
+  assert.match(t, /https:\/\/sandbox\.mercadopago\.com\.pe\/x\?pref_id=1 \./);
+  assert.match(t, /confirma el sistema/);
+  assert.match(t, /Cualquier otro link/);
+  assert.match(readFileSync(new URL('../supabase/functions/_shared/asistente.ts', import.meta.url), 'utf8'), /linkParaRevisor\(ctx\.linkPago\)/);
 });
