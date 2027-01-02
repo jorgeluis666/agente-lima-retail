@@ -46,6 +46,8 @@ import {
   rutaDeNegocio,
   tipoDeImagen,
   validarProducto,
+  lineaDeCatalogo,
+  soltarBorrador,
 } from "../_compartido/catalogo.js";
 import { AVISO_HAZLO, prometeSinHacer, TEXTO_NO_HECHO } from "../_compartido/promesa.js";
 import { agregarColumna, contarConDato, TIPOS_COLUMNA } from "../_compartido/columnas-catalogo.js";
@@ -317,7 +319,7 @@ const HERRAMIENTA_COMUN: Anthropic.Tool = {
 
 function instrucciones(existentes: any[], subidas: string[]) {
   const catalogo = existentes.length
-    ? existentes.map((p) => `- id=${p.id} · ${p.nombre} · S/ ${p.precio_pen}${p.precio_oferta_pen ? ` (oferta S/ ${p.precio_oferta_pen})` : ""}`).join("\n")
+    ? existentes.map(lineaDeCatalogo).join("\n")
     : "(todavía no hay productos)";
   return `Eres el asistente que ayuda al dueño de un negocio peruano a cargar su catálogo por chat.
 Habla en español de Perú, simple y amable, frases cortas, sin jerga. Cuando el dueño te cuenta UN producto,
@@ -905,8 +907,12 @@ function aplicarHerramienta(b: Borrador, entrada: Record<string, any>, ids: Set<
     if (b.edita !== id) {
       // Cambió de producto: la propuesta parte de los datos del producto elegido.
       const p = existentes.find((x) => x.id === id);
+      const suelto = soltarBorrador(b, id, pasarALaLista, MAX_COLA);
+      if (!suelto.ok) {
+        return { ok: false, error: "La lista «Por aprobar» está llena. Este cambio NO se anotó: dile que apruebe o quite productos antes de seguir." };
+      }
       b.edita = id;
-      b.propuesta = {
+      b.propuesta = suelto.pendiente ?? {
         nombre: p?.nombre, precio: p?.precio_pen, oferta: p?.precio_oferta_pen ?? null, fotos: p?.fotos ?? [],
         descripcion: p?.descripcion_comercial ?? undefined,
         atributos: p?.atributos && typeof p.atributos === "object" ? p.atributos : {},
