@@ -85,7 +85,7 @@ export function mensajeDePagoRecibido(total) {
 /** Lo que el revisor debe saber del link creado en este mensaje: sin esto lo tomaba por inventado y se perdía. */
 export function linkParaRevisor(link) {
   if (!link) return "";
-  return `- En este mensaje el sistema creó este link de pago: ${link} . Es válido tal cual, aunque su dominio sea de pruebas. ` +
+  return `- En este mensaje el sistema creó este link de pago: ${link} . Es válido tal cual, aunque su dominio sea de pruebas, y vence en ${VIGENCIA_HORAS} horas: decir ese plazo es correcto. ` +
     "El pago por ese link lo confirma el sistema solo: decirlo es correcto y no es dar el pago por hecho, y no hace falta pedir captura. " +
     "Cualquier otro link distinto de ese se rechaza.";
 }
