@@ -77,6 +77,16 @@ export function elegirModelos(texto, modelos) {
   return [];
 }
 
+/** Los últimos `max` productos distintos, del más antiguo al más reciente: el que se volvió a ver pasa al final. */
+export function recientes(lista, max = 12) {
+  const porId = new Map();
+  for (const p of lista || []) {
+    porId.delete(p.producto_id);
+    porId.set(p.producto_id, p);
+  }
+  return [...porId.values()].slice(-max);
+}
+
 /** El estado sirve si es de hace poco. */
 export function vigente(estado, ahora = Date.now()) {
   const at = Date.parse(estado?.at || "");

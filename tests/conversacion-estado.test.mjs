@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   opcionesDeModelos, elegirModelos, esAfirmacionCorta, marcaDe, modelosOfrecidos, ofreceFotos,
-  parecidos, recortarHistorial, resumenDeEstado, revisionNecesaria, tallaDe, tituloBoton, vigente,
+  parecidos, recortarHistorial, resumenDeEstado, revisionNecesaria, tallaDe, tituloBoton, vigente, recientes,
 } from '../supabase/functions/_compartido/estadoconv.js';
 
 const leer = (r) => readFileSync(new URL('../' + r, import.meta.url), 'utf8');
@@ -104,4 +104,15 @@ test('SQL 270 y configuración: columnas, límites y valores por defecto', () =>
   const d = leer('supabase/functions/_shared/datos.ts');
   assert.match(d, /usar_botones: fila\.usar_botones !== false/);
   assert.match(d, /Math\.min\(12, Math\.max\(4,/);
+});
+
+test('se recuerdan los productos más recientes, sin repetir', () => {
+  const p = (n) => ({ producto_id: 'p' + n });
+  const lista = Array.from({ length: 14 }, (_, i) => p(i));
+  assert.deepEqual(recientes(lista).map((x) => x.producto_id).slice(0, 2), ['p2', 'p3']);
+  assert.equal(recientes(lista).at(-1).producto_id, 'p13', 'lo recién buscado no se pierde');
+  assert.deepEqual(recientes([p(1), p(2), p(1)]).map((x) => x.producto_id), ['p2', 'p1']);
+  assert.deepEqual(recientes(undefined), []);
+  assert.match(leer('supabase/functions/webhook-whatsapp/index.ts'), /const vistos = recientes\(/);
+  assert.match(leer('supabase/functions/_shared/asistente.ts'), /en esta conversación \(en este mensaje y en los anteriores\)/);
 });
