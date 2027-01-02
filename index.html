@@ -34,7 +34,7 @@
      fueron dos horas midiendo código antiguo creyendo que era el nuevo. Es la clase de fallo que
      hace desconfiar de lo que uno acaba de arreglar.
      SUBE EL NÚMERO EN CADA DESPLIEGUE QUE TOQUE app.js O estilos.css. -->
-<link rel="stylesheet" href="estilos.css?v=138">
+<link rel="stylesheet" href="estilos.css?v=139">
 </head>
 <body>
 
@@ -1102,6 +1102,13 @@
           <p class="suave pequeno">Las preguntas que te hacen siempre, con la respuesta que quieres
             que dé. Es lo que más cambia cómo contesta: una respuesta escrita aquí la usa tal cual,
             en vez de deducirla.</p>
+          <section class="preg-pendientes" id="pregPendientes" hidden aria-label="Preguntas por responder">
+            <h3 class="ac-sug-titulo" id="pregTitulo">Preguntas por responder</h3>
+            <p class="suave pequeno">Lo que tus clientes pueden preguntar y tu agente aún no tiene contestado. Abre una,
+              escribe la respuesta, agrégala y pulsa «Guardar».</p>
+            <div id="pregLista" class="preg-lista"></div>
+            <p class="pequeno suave" id="pregNota" role="status" aria-live="polite"></p>
+          </section>
           <div class="cv-buscar">
             <button type="button" class="boton" id="botonBuscarConversaciones">✨ Buscar preguntas en mis conversaciones</button>
             <small class="suave" id="cvBuscarNota" role="status" aria-live="polite"></small>
@@ -1804,7 +1811,8 @@
 
 <script src="lr-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="preguntas.js?v=1"></script>
 <script src="nota-de-voz.js?v=1"></script>
-<script src="app.js?v=138"></script>
+<script src="app.js?v=139"></script>
 </body>
 </html>

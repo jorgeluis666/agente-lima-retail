@@ -1058,6 +1058,73 @@
     for (const c of filas) caja.appendChild(filaCriterio(c));
   }
 
+  // ── Preguntas por responder ── sugerencias de preguntas sin contestar; la respuesta entra como criterio y se
+  // guarda con «Guardar». «No aplica» se recuerda en este navegador.
+  const claveDescartadas = (tenant) => "preguntas-no-aplica:" + tenant;
+
+  async function pintarPreguntas() {
+    const caja = $("pregPendientes");
+    caja.hidden = true;
+    if (!cuenta || !window.LR_AGENTE_PREGUNTAS) return;
+    const tenant = cuenta.tenant_id;
+    const r = await db.from("lr_suite_agenda_solicitudes").select("detalle, creado_at")
+      .eq("tenant_id", tenant).eq("tipo", "consulta").order("creado_at", {ascending: false}).limit(30);
+    if (cuenta?.tenant_id !== tenant) return;
+    let descartadas = [];
+    try { descartadas = JSON.parse(localStorage.getItem(claveDescartadas(tenant)) || "[]"); } catch { /* sin memoria */ }
+    const escrito = [...$("formConfig").querySelectorAll("input[type=text], input:not([type]), textarea")]
+      .filter((e) => !e.closest("#pregPendientes")).map((e) => e.value).join("\n");
+    const lista = window.LR_AGENTE_PREGUNTAS.pendientes({
+      textos: escrito,
+      preguntas: [...$("cfgCriterios").querySelectorAll(".crit-pregunta")].map((e) => e.value),
+      consultas: r.data || [],
+      descartadas,
+    });
+    $("pregLista").textContent = "";
+    for (const p of lista) $("pregLista").appendChild(tarjetaPregunta(p, tenant));
+    $("pregTitulo").textContent = "Preguntas por responder (" + lista.length + ")";
+    $("pregNota").textContent = r.error ? "No se pudieron leer las consultas de tus clientes: " + mensajeDeError(r.error) : "";
+    caja.hidden = !lista.length && !r.error;
+  }
+
+  function tarjetaPregunta(p, tenant) {
+    const caja = nodo("details", "diag-fila preg-fila");
+    const cab = nodo("summary");
+    cab.append(nodo("b", "", p.pregunta), nodo("span", "etiqueta", p.origen === "cliente" ? "Te la preguntaron" : "Frecuente"));
+    const texto = nodo("textarea");
+    texto.rows = 2;
+    texto.placeholder = "Lo que quieres que conteste tu agente";
+    texto.setAttribute("aria-label", "Respuesta para: " + p.pregunta);
+    // Escribir aquí no es un cambio del formulario: lo es al agregar la respuesta.
+    for (const tipo of ["input", "change"]) texto.addEventListener(tipo, (ev) => ev.stopPropagation());
+    const agregar = nodo("button", "boton primario pequeno", "Agregar respuesta");
+    const no = nodo("button", "boton pequeno", "No aplica");
+    agregar.type = no.type = "button";
+    agregar.addEventListener("click", () => {
+      const respuesta = texto.value.trim();
+      if (!respuesta) { texto.focus(); return; }
+      const lista = $("cfgCriterios");
+      lista.querySelector(".criterios-vacio")?.remove();
+      const fila = filaCriterio({pregunta: p.pregunta, respuesta_pulida: respuesta});
+      fila.open = false;
+      lista.appendChild(fila);
+      cvAvisarCambio(lista);
+      caja.remove();
+      $("pregNota").textContent = "Agregada. Pulsa «Guardar» para que tu agente la use.";
+    });
+    no.addEventListener("click", () => {
+      try {
+        const antes = JSON.parse(localStorage.getItem(claveDescartadas(tenant)) || "[]");
+        localStorage.setItem(claveDescartadas(tenant), JSON.stringify([...antes, p.pregunta].slice(-200)));
+      } catch { /* sin memoria: vuelve a salir */ }
+      caja.remove();
+    });
+    const fila = nodo("div", "acciones-linea");
+    fila.append(agregar, no);
+    caja.append(cab, texto, fila);
+    return caja;
+  }
+
   function notaConfig(texto, tono) {
     const n = $("notaConfig");
     n.textContent = texto;
@@ -1119,6 +1186,7 @@
 
       configCargada = true;
       notaConfig(configFila ? "" : "Esta cuenta todavía no tenía configuración: al guardar se crea.");
+      pintarPreguntas().catch(() => { $("pregPendientes").hidden = true; });
     } catch (err) {
       notaConfig("No se pudo cargar: " + mensajeDeError(err), "malo");
     }
