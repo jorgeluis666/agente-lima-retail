@@ -1925,3 +1925,9 @@ details.config-bloque[data-paso="criterio"] {
 .lista-oculta { display: none !important; }
 .reglas-lista { margin-top: -6px; }
 .campos > small.campo-ancho { margin-top: -4px; }
+
+/* Preguntas por responder */
+.preg-lista { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.preg-fila textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-size: var(--campo-texto); resize: vertical; }
+.preg-fila .acciones-linea { display: flex; flex-wrap: wrap; gap: 8px; }
+.preg-pendientes { margin-bottom: 16px; }
