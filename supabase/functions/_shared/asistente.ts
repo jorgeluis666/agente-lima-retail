@@ -27,7 +27,7 @@ import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 import { buscarAdelantado, buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
 import { linkParaRevisor } from "../_compartido/cobromp.js";
-import { recientes, resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
+import { recientes, resumenDeEstado, revisionNecesaria, tallaParaRevisor } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
@@ -2124,6 +2124,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     reglasDelDuenoParaRevisor(ctx) +
     criteriosParaRevisor(ctx) +
     cobroParaRevisor(ctx) +
+    tallaParaRevisor(ctx.tallaCliente) +
     // El nombre sale del perfil de WhatsApp: el revisor no lo ve y rechazaba el saludo con nombre.
     `# Lo que no ves\nNo recibes la conversación ni el perfil del cliente: si el mensaje lo llama por su nombre, dalo por bueno.\n\n` +
     `# Conocimiento disponible\n${bloqueConocimiento(ctx.conocimiento)}`;

@@ -189,3 +189,10 @@ export function resumenDeEstado(estado) {
   if (Array.isArray(estado.modelos) && estado.modelos.length) sal.modelos_mostrados = estado.modelos.map((m) => m.nombre);
   return Object.keys(sal).length ? JSON.stringify(sal) : "";
 }
+
+// El revisor solo ve el último mensaje del cliente: sin esto rechazaba por «falta la talla» cuando ya la había dado.
+export function tallaParaRevisor(talla) {
+  return talla
+    ? `# Datos que el cliente ya dio\n- Talla ${talla}. No exijas volver a pedirla, y el mensaje puede hablar de «tu talla».\n\n`
+    : '';
+}
