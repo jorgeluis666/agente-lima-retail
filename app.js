@@ -1074,7 +1074,7 @@
     try { descartadas = JSON.parse(localStorage.getItem(claveDescartadas(tenant)) || "[]"); } catch { /* sin memoria */ }
     const escrito = [...$("formConfig").querySelectorAll("input[type=text], input:not([type]), textarea")]
       // La lista de lo que se deriva y las palabras clave nombran un tema sin contestarlo.
-      .filter((e) => !e.closest("#pregPendientes") && !e.matches("#cfgDerivarSi, #asDerivar, .tema-nombre, .tema-palabras")).map((e) => e.value).join("\n");
+      .filter((e) => !e.closest("#pregPendientes") && !e.closest("#cfgDerivarSiFilas") && !e.matches("#cfgDerivarSi, #asDerivar, .tema-nombre, .tema-palabras")).map((e) => e.value).join("\n");
     const lista = window.LR_AGENTE_PREGUNTAS.pendientes({
       textos: escrito,
       preguntas: [...$("cfgCriterios").querySelectorAll(".crit-pregunta")].map((e) => e.value),
