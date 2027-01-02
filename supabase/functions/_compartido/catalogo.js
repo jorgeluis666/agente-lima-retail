@@ -474,3 +474,25 @@ export function aplicarComunes(propuestas, campos) {
   }
   return cambiadas;
 }
+
+/** Un producto como lo ve el modelo en el catálogo. Con color y talla distingue dos versiones del mismo nombre. */
+export function lineaDeCatalogo(p) {
+  const rasgos = ["color", "talla"].map((k) => p.atributos?.[k]).filter(Boolean)
+    .map((v) => String(v).replace(/\s+/g, " ").slice(0, 40));
+  const oferta = p.precio_oferta_pen ? ` (oferta S/ ${p.precio_oferta_pen})` : "";
+  return `- id=${p.id} · ${p.nombre}${rasgos.length ? ` · ${rasgos.join(" · ")}` : ""} · S/ ${p.precio_pen}${oferta}`;
+}
+
+/**
+ * Antes de que el borrador pase a otro producto del catálogo, lo que tenía va a «Por aprobar» (`pasar`).
+ * Sin esto, al editar varios en un mensaje cada uno pisaba al anterior y solo quedaba el último.
+ * Devuelve false si no se pudo guardar: entonces no se debe cambiar de producto.
+ * Si `id` ya esperaba en la lista, vuelve al borrador con sus cambios y devuelve esa ficha.
+ */
+export function soltarBorrador(b, id, pasar, maxCola) {
+  if (b.propuesta?.nombre && !pasar(b, true) && (b.edita || (b.cola ?? []).length >= maxCola)) return { ok: false };
+  const i = (b.cola ?? []).findIndex((c) => c.edita === id);
+  if (i < 0) return { ok: true, pendiente: null };
+  const [ficha] = b.cola.splice(i, 1);
+  return { ok: true, pendiente: ficha.propuesta };
+}

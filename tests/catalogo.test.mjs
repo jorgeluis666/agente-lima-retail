@@ -1,3 +1,4 @@
+import { lineaDeCatalogo, soltarBorrador } from '../supabase/functions/_compartido/catalogo.js';
 // Comercio por WhatsApp, entrega 2: Mis Productos y el asistente del catálogo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -725,4 +726,33 @@ test('contraseña: el enlace del correo abre el formulario y el vencido avisa', 
   assert.match(js, /evento === "PASSWORD_RECOVERY"\) irAClaveNueva = true/);
   assert.match(js, /mostrarVista\("usuarios"\);\s*const nota = \$\("notaClave"\)/);
   assert.match(js, /Ese enlace venció o ya se usó/);
+});
+
+test('el catálogo que ve el modelo distingue versiones por color y talla', () => {
+  const base = { nombre: 'Brooks Ghost 16', precio_pen: 380 };
+  const a = lineaDeCatalogo({ ...base, id: '1', atributos: { color: 'negro', talla: 'EU 45' } });
+  assert.equal(a, '- id=1 · Brooks Ghost 16 · negro · EU 45 · S/ 380');
+  assert.equal(lineaDeCatalogo({ ...base, id: '2' }), '- id=2 · Brooks Ghost 16 · S/ 380');
+});
+
+test('editar varios productos seguidos no pisa el borrador anterior', () => {
+  const pasar = (b) => {
+    if (b.cola.length >= 2) return false;
+    b.cola.push({ edita: b.edita, propuesta: b.propuesta });
+    b.propuesta = {};
+    b.edita = null;
+    return true;
+  };
+  const b = { edita: null, propuesta: {}, cola: [] };
+  for (const id of ['a', 'b', 'c']) {
+    assert.equal(soltarBorrador(b, id, pasar, 2).ok, true);
+    b.edita = id;
+    b.propuesta = { nombre: id };
+  }
+  assert.deepEqual(b.cola.map((c) => c.edita), ['a', 'b']);
+  assert.equal(soltarBorrador(b, 'd', pasar, 2).ok, false, 'lista llena: no se pisa');
+  assert.equal(b.propuesta.nombre, 'c');
+  b.cola.pop();
+  assert.deepEqual(soltarBorrador(b, 'a', pasar, 2).pendiente, { nombre: 'a' }, 'vuelve con sus cambios, sin duplicarse');
+  assert.deepEqual(b.cola.map((c) => c.edita), ['c']);
 });
