@@ -121,3 +121,15 @@ test('no se le cuenta al que escribe que el plan se acabó', () => {
   assert.doesNotMatch(bloque, /enviarTexto\(/,
     'el camino del freno no escribe por WhatsApp');
 });
+
+test('las solicitudes y las marcas de conversación llevan su cliente', () => {
+  for (const [nombre, texto] of TODO) {
+    const t = texto.replace(/\r\n/g, '\n');
+    for (const [trozo] of t.matchAll(/from\("lr_suite_agenda_solicitudes"\)\.insert\(\{[^}]*/g)) {
+      assert.match(trozo, /tenant_id:/, `${nombre}: solicitud sin tenant_id`);
+    }
+    for (const [trozo] of t.matchAll(/from\("lr_suite_agenda_conversaciones"\)\s*\.update\([\s\S]*?;/g)) {
+      assert.match(trozo, /tenant_id/, `${nombre}: conversación actualizada sin cliente`);
+    }
+  }
+});

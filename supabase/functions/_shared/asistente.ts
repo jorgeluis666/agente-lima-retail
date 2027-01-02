@@ -20,6 +20,7 @@ import {
   type Mensaje,
   type ReglasPorModulo,
   type Tema,
+  marcarConversacion,
 } from "./datos.ts";
 import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.ts";
 import type { Cliente } from "./cliente.ts";
@@ -1220,6 +1221,7 @@ async function guardarReservaPendiente(ctx: Contexto, datos: Record<string, unkn
   const { error } = await db()
     .from("lr_suite_agenda_conversaciones")
     .update({ reserva_pendiente: fila })
+    .eq("tenant_id", ctx.cliente.tenantId)
     .eq("wa_id", ctx.conversacion.wa_id);
   // Si no se puede guardar, lo peor que pasa es que vuelva a pedir confirmación: nunca al revés.
   if (error) await anotarDe(ctx)("error", "webhook", "no se pudo guardar la reserva pendiente", { error: error.message });
@@ -1380,15 +1382,16 @@ async function dejarSolicitud(ctx: Contexto, entrada: Record<string, any>) {
   const tipo = ["reprogramar", "cancelar", "consulta", "otro"].includes(entrada.tipo)
     ? entrada.tipo
     : "otro";
-  await db().from("lr_suite_agenda_solicitudes").insert({
+  if (ctx.prueba) return { ok: true, nota: "(prueba: no se anotó)" };
+  // Sin `tenant_id` la base rechaza la fila, y sin mirar el error nadie se entera.
+  const { error } = await db().from("lr_suite_agenda_solicitudes").insert({
+    tenant_id: ctx.cliente.tenantId,
     wa_id: ctx.conversacion.wa_id,
     tipo,
     detalle: String(entrada.detalle || "").slice(0, 2000),
   });
-  await db()
-    .from("lr_suite_agenda_conversaciones")
-    .update({ atencion: "solicitud" })
-    .eq("wa_id", ctx.conversacion.wa_id);
+  if (error) await anotarDe(ctx)("error", "webhook", "no se pudo guardar la solicitud", { error: error.message });
+  await marcarConversacion(ctx.cliente, ctx.conversacion.wa_id, { atencion: "solicitud" });
   return { ok: true, nota: "Queda anotado para el equipo. Dile que una persona le va a responder." };
 }
 
@@ -1396,15 +1399,14 @@ async function dejarSolicitud(ctx: Contexto, entrada: Record<string, any>) {
 export async function transferirAHumano(ctx: Contexto, motivo: string) {
   ctx.transferido = true;
   if (ctx.prueba) return { ok: true, nota: "(prueba: no se transfirió)" };
-  await db().from("lr_suite_agenda_solicitudes").insert({
+  const { error } = await db().from("lr_suite_agenda_solicitudes").insert({
+    tenant_id: ctx.cliente.tenantId,
     wa_id: ctx.conversacion.wa_id,
     tipo: "otro",
     detalle: ("Transferido por el bot: " + String(motivo || "pidió una persona")).slice(0, 2000),
   });
-  await db()
-    .from("lr_suite_agenda_conversaciones")
-    .update({ estado: "humano", atencion: "solicitud" })
-    .eq("wa_id", ctx.conversacion.wa_id);
+  if (error) await anotarDe(ctx)("error", "webhook", "no se pudo guardar la solicitud", { error: error.message });
+  await marcarConversacion(ctx.cliente, ctx.conversacion.wa_id, { estado: "humano", atencion: "solicitud" });
   return { ok: true, nota: "Transferido. No escribas nada más: el sistema envía la frase de la agencia." };
 }
 
