@@ -25,7 +25,7 @@ import { type Acceso, borrarEvento, crearEvento, ocupado, pisa } from "./google.
 import type { Cliente } from "./cliente.ts";
 import type { Nivel, Origen } from "./base.ts";
 import { buscarAdelantado, buscarProductos, calcularTotal, enviarFotoProducto, prepararFotos, registrarInteres } from "./comercio.ts";
-import { resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
+import { recientes, resumenDeEstado, revisionNecesaria } from "../_compartido/estadoconv.js";
 import { crearLinkDePago } from "./cobromp.ts";
 import { DICE_QUE_ENVIO_FOTO } from "../_compartido/comercio.js";
 import { textoCobro } from "../_compartido/cobro.js";
@@ -2093,7 +2093,7 @@ function cobroParaRevisor(ctx: Contexto): string {
 
 async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: string): Promise<string[]> {
   const { estandares } = ctx;
-  const vistos = (ctx.productosVistos ?? []).slice(0, 12);
+  const vistos = recientes(ctx.productosVistos);
   const sistema =
     `Revisas mensajes que el asistente de ventas de ${negocioDe(ctx)} está a punto de enviar por WhatsApp. ` +
     `No escribes al cliente: solo apruebas o devuelves observaciones concretas.\n\n` +
@@ -2104,7 +2104,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `No rechaces por estilo ni por lo que no puedas comprobar. Si cumple, responde aprobado: true y observaciones: []. ` +
     `En la lista va solo lo que incumple, nunca lo que está bien.\n\n` +
     `# Último mensaje del cliente\n${ultimoCliente || "(no disponible)"}\n\n` +
-    `# Productos que devolvió el catálogo en este turno\n${vistos.length ? JSON.stringify(vistos) : "(ninguno: no se buscó nada)"}\n` +
+    `# Productos que devolvió el catálogo en esta conversación (en este mensaje y en los anteriores)\n${vistos.length ? JSON.stringify(vistos) : "(ninguno: no se buscó nada)"}\n` +
     `Los precios de arriba son los vigentes y verdaderos. Si el mensaje repite un precio que dijo antes y no aparece aquí, ` +
     `no lo rechaces por eso: el filtro de precios ya lo comprobó contra el catálogo.\n\n` +
     (comboActivo(ctx.config, ctx.cobroMP)

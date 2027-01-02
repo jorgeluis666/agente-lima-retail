@@ -76,6 +76,7 @@ import {
   parecidos,
   recortarHistorial,
   distritoDe, tallaDe,
+  recientes,
   vigente,
 } from "../_compartido/estadoconv.js";
 import { atenderAdministrativo, esNumeroAdmin } from "../_shared/admin-wa.ts";
@@ -490,13 +491,14 @@ async function atender(
 
   // El estado para el siguiente turno: qué se ofreció, qué modelos se mostraron, talla y marca.
   if (ctx.modo === "ecommerce") {
-    const vistos = (vistosTurno.length ? vistosTurno : estadoPrevio.vistos ?? []).slice(0, 5);
+    // Se guardan los más recientes: con los primeros 5, lo recién buscado se olvidaba y el revisor lo tomaba por inventado.
+    const vistos = recientes(ctx.productosVistos?.length ? ctx.productosVistos : estadoPrevio.vistos ?? []);
     await guardarEstadoIA(cliente, entrante.waId, {
       fase: carruselEnviado ? "eligiendo" : ofrecidos.length ? "esperando_foto" : ctx.fotosEnviadas ? "eligiendo" : null,
       modelos: carruselEnviado ? nombrados : ofrecidos.length ? ofrecidos : estadoPrevio.modelos ?? [],
       vistos,
       talla: tallaDe(todos.filter((m) => m.rol === "cliente").map((m) => m.texto)) ?? estadoPrevio.talla ?? null,
-      marca: marcaDe(vistos) ?? estadoPrevio.marca ?? null,
+      marca: marcaDe(vistos.slice(-5)) ?? estadoPrevio.marca ?? null,
       distrito: ctx.estadoIA?.distrito ?? estadoPrevio.distrito ?? null,
       // El nombre que dio el cliente y si ya se le preguntó: sobreviven a cada turno.
       nombre_cliente: ctx.nombreCliente ?? estadoPrevio.nombre_cliente ?? null,
