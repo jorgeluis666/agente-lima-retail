@@ -120,6 +120,7 @@ test('el revisor recibe el link que creó el sistema, y solo ese', () => {
   assert.equal(linkParaRevisor(undefined), '');
   const t = linkParaRevisor('https://sandbox.mercadopago.com.pe/x?pref_id=1');
   assert.match(t, /https:\/\/sandbox\.mercadopago\.com\.pe\/x\?pref_id=1 \./);
+  assert.match(t, /vence en 24 horas/);
   assert.match(t, /confirma el sistema/);
   assert.match(t, /Cualquier otro link/);
   assert.match(readFileSync(new URL('../supabase/functions/_shared/asistente.ts', import.meta.url), 'utf8'), /linkParaRevisor\(ctx\.linkPago\)/);
