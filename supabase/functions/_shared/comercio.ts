@@ -274,7 +274,7 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
     } : {}),
     productos: vistos,
     ...(fuera.length && !otras ? {
-      tambien_hay: fuera.slice(0, 10).map((p) => p.nombre),
+      tambien_hay: fuera.slice(0, 10).map((p: { nombre: string }) => p.nombre),
       aviso_mas: "«productos» NO son todos: también coinciden los de «tambien_hay». Di en una frase que hay más modelos y ofrece " +
         "mostrarlos, sin nombrarlos ni contarlos todavía. Si el cliente ya pidió ver más, búscalos por su nombre.",
     } : {}),
