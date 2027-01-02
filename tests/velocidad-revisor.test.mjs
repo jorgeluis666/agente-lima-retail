@@ -113,3 +113,16 @@ test("se recuerda el distrito que dijo el cliente", async () => {
   assert.equal(distritoDe(["hacen envíos en Lima?", "son originales?"]), null);
   assert.match(resumenDeEstado({ distrito: "Surco" }), /"distrito_que_menciono":"Surco"/);
 });
+
+test("el revisor ve las respuestas aprobadas por el dueño", () => {
+  const f = ts.slice(ts.indexOf('async function revisarComercio('), ts.indexOf('const ESQUEMA_REVISION'));
+  assert.match(f, /criteriosParaRevisor\(ctx\)/);
+});
+
+test("pedir tenis busca los modelos de ese deporte", async () => {
+  const { pideTenis, deTenis } = await import("../supabase/functions/_compartido/comercio.js");
+  assert.equal(pideTenis("zapatillas para tenis"), true);
+  assert.equal(pideTenis("zapatillas para correr"), false);
+  const cat = [{ nombre: "Modelo A Clay", atributos: {} }, { nombre: "Modelo B", descripcion_comercial: "Para cancha dura", atributos: {} }, { nombre: "Modelo C", atributos: {} }];
+  assert.deepEqual(deTenis(cat).map((p) => p.nombre), ["Modelo A Clay", "Modelo B"]);
+});
