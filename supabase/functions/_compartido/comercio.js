@@ -36,6 +36,18 @@ export function nombraModelo(catalogo, texto) {
   });
 }
 
+/** ¿Pide algo de tenis, el deporte? Para la búsqueda no es lo mismo que «zapatillas». */
+export function pideTenis(consulta) {
+  return /(^| )(tenis|tennis)( |$)/.test(normalizar(consulta));
+}
+
+/** Los productos pensados para tenis, por lo que dicen su nombre, descripción o datos («Clay», «cancha»). */
+export function deTenis(catalogo) {
+  return (catalogo ?? []).filter((p) => /(^| )(tenis|tennis|clay|court|cancha)( |$)/.test(
+    normalizar(`${p?.nombre} ${p?.descripcion_comercial ?? ""} ${Object.values(p?.atributos ?? {}).join(" ")}`),
+  ));
+}
+
 export function palabrasDe(consulta) {
   return [...new Set(normalizar(consulta).split(" ").filter((p) => p.length >= 2 && !VACIAS.has(p)))];
 }

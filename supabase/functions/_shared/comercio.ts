@@ -23,7 +23,7 @@ import { subirMediaAMeta, enviarMedia } from "./whatsapp.ts";
 import { guardarMensajePropio } from "./datos.ts";
 import type { Cliente } from "./cliente.ts";
 import {
-  buscarDetallado,
+  buscarDetallado, deTenis, pideTenis,
   claveEvento,
   filtrarClasificacion,
   listarPorClasificacion,
@@ -238,13 +238,16 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
   // y el cliente se quedaría sin ver lo que hay. Si solo quedan esas, se lista lo disponible.
   const palabras = palabrasDe(consulta).filter((p) => !PALABRAS_GENERICAS.has(p));
   const consultaUtil = palabras.join(" ");
-  const verTodo = entrada.ver_catalogo === true || (!!consulta.trim() && !consultaUtil);
+  // Si pide tenis y hay modelos de ese deporte, se busca solo entre ellos: si no, salía el principio del catálogo.
+  const paraTenis = pideTenis(consulta) ? deTenis(catalogo) : [];
+  const verTodo = !paraTenis.length && (entrada.ver_catalogo === true || (!!consulta.trim() && !consultaUtil));
   const limite = verTodo ? 10 : ctx.config.catalogo_limite;
+  const base = paraTenis.length ? paraTenis : catalogo;
   // Con palabras de producto se busca como siempre y después se filtra; sin palabras pero con un filtro
   // («deportivas», «oscuras») o pidiendo ver el catálogo se lista lo que hay para vender y encaja.
   const buscado = consultaUtil
-    ? buscarDetallado(catalogo, consultaUtil, limite)
-    : { productos: conFiltros || verTodo ? listarPorClasificacion(catalogo, filtros, limite) : [], aproximada: false };
+    ? buscarDetallado(base, consultaUtil, paraTenis.length ? 10 : limite)
+    : { productos: conFiltros || verTodo || paraTenis.length ? listarPorClasificacion(base, filtros, paraTenis.length ? 10 : limite) : [], aproximada: false };
   const hallados = consultaUtil ? filtrarClasificacion(buscado.productos, filtros) : buscado.productos;
   const aproximada = buscado.aproximada;
   if (!hallados.length) {

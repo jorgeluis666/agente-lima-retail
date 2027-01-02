@@ -2073,6 +2073,15 @@ function reglasDelDuenoParaRevisor(ctx: Contexto): string {
     : "";
 }
 
+// Las respuestas que el dueño dio por buenas. Quien redacta las usa; sin ellas el revisor rechazaba «son originales»
+// o el tiempo de entrega y el cliente acababa derivado a una persona.
+function criteriosParaRevisor(ctx: Contexto): string {
+  const lineas = (ctx.criterios ?? []).map((c) => `- ${c.pregunta} → ${c.respuesta_pulida}`);
+  return lineas.length
+    ? `# Respuestas aprobadas por el dueño (información válida del negocio: lo que dicen no se rechaza)\n${lineas.join("\n")}\n\n`
+    : "";
+}
+
 // Las formas de pago que conoce quien redacta. Sin ellas el revisor tomaba por inventado el link de Mercado Pago.
 function cobroParaRevisor(ctx: Contexto): string {
   const lineas = [
@@ -2109,6 +2118,7 @@ async function revisarComercio(borrador: string, ctx: Contexto, ultimoCliente: s
     `Siempre:\n${estandares.siempre.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n` +
     `Nunca:\n${estandares.nunca.map((r) => `- ${r}`).join("\n") || "- (nada)"}\n\n` +
     reglasDelDuenoParaRevisor(ctx) +
+    criteriosParaRevisor(ctx) +
     cobroParaRevisor(ctx) +
     // El nombre sale del perfil de WhatsApp: el revisor no lo ve y rechazaba el saludo con nombre.
     `# Lo que no ves\nNo recibes la conversación ni el perfil del cliente: si el mensaje lo llama por su nombre, dalo por bueno.\n\n` +
