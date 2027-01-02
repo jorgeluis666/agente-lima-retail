@@ -248,3 +248,17 @@ export function pieDeFoto(p, conPrecio = false) {
 
 /** ¿El texto dice que ya mandó una foto? Para no afirmarlo si no salió. */
 export const DICE_QUE_ENVIO_FOTO = /(te\s+(envié|mandé|adjunté|paso)|(?<!\bque\s)te\s+(envie|mande|adjunte)|aqu[ií]\s+(te\s+dejo|tienes|est[aá]|va)|ah[ií]\s+va|ya\s+te\s+(envi[eé]|mand[eé])).{0,30}\b(foto|fotos|imagen)\b|\b(foto|imagen)\b.{0,25}(adjunta|enviada)/i;
+
+/**
+ * Lo que coincide tan bien como lo mostrado y quedó fuera por el tope. Sin esto el agente presenta cinco
+ * modelos como si fueran todos. Con `consulta` vacía cuenta lo que hay para vender y encaja con los filtros.
+ */
+export function quedaronFuera(base, consulta, filtros, mostrados) {
+  if (!mostrados.length) return [];
+  const ya = new Set(mostrados.map((p) => p.id));
+  const palabras = palabrasDe(consulta);
+  const puntos = (p) => puntuarDetalle(p, palabras).puntos;
+  const minimo = palabras.length ? Math.min(...mostrados.map(puntos)) : 0;
+  return filtrarClasificacion(base.filter(hayParaVender), filtros)
+    .filter((p) => !ya.has(p.id) && (!palabras.length || (puntos(p) > 0 && puntos(p) >= minimo)));
+}

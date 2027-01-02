@@ -1,3 +1,4 @@
+import { quedaronFuera } from '../supabase/functions/_compartido/comercio.js';
 // Comercio por WhatsApp, entrega 3: el agente busca productos, manda fotos y anota intenciones.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -167,4 +168,12 @@ test('el webhook trae los precios del catálogo solo para negocios que venden', 
 test('«¿Cuánto cuesta?» es consulta; «Quiero dos» es intención', () => {
   assert.match(asistente, /«¿Cuánto cuesta\?» es consulta, nunca intención/);
   assert.match(asistente, /«quiero dos», «me lo llevo»/);
+});
+
+test('la búsqueda sabe qué quedó fuera del tope, sin mezclar otras marcas ni agotados', () => {
+  const p = (id, nombre, extra = {}) => ({ id, nombre, activo: true, stock_cantidad: 1, atributos: {}, ...extra });
+  const base = [p('1', 'Asics Uno'), p('2', 'Asics Dos'), p('3', 'Asics Tres'), p('4', 'Hoka Uno'), p('5', 'Asics Cuatro', { stock_cantidad: 0 })];
+  assert.deepEqual(quedaronFuera(base, 'asics', {}, [base[0], base[1]]).map((x) => x.id), ['3']);
+  assert.equal(quedaronFuera(base, 'asics', {}, []).length, 0);
+  assert.equal(quedaronFuera(base, '', {}, [base[0]]).length, 3);
 });

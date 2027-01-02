@@ -27,6 +27,7 @@ import {
   claveEvento,
   filtrarClasificacion,
   listarPorClasificacion,
+  quedaronFuera,
   normalizar,
   palabrasDe,
   paraElModelo,
@@ -259,6 +260,7 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
   }
   const vistos = hallados.map(paraElModelo);
   recordar(ctx, vistos);
+  const fuera = quedaronFuera(base, consultaUtil, filtros, hallados);
   // Nada de lo encontrado está en su talla: la búsqueda trae ya qué ofrecer en su lugar.
   const otras = alternativasEnTalla(catalogo, hallados, ctx.tallaCliente);
   const enSuTalla = (otras?.productos ?? []).map(paraElModelo);
@@ -271,6 +273,11 @@ export async function buscarProductos(ctx: ContextoComercio, entrada: Record<str
       aviso: "El cliente escribió algo distinto (error de tipeo). Si el parecido es claro, sigue con naturalidad con el nombre correcto; si dudas, confirma con una pregunta y pide su talla en el mismo mensaje.",
     } : {}),
     productos: vistos,
+    ...(fuera.length && !otras ? {
+      tambien_hay: fuera.slice(0, 10).map((p) => p.nombre),
+      aviso_mas: "«productos» NO son todos: también coinciden los de «tambien_hay». Di en una frase que hay más modelos y ofrece " +
+        "mostrarlos, sin nombrarlos ni contarlos todavía. Si el cliente ya pidió ver más, búscalos por su nombre.",
+    } : {}),
     ...(otras ? {
       talla_del_cliente: ctx.tallaCliente,
       ninguno_en_su_talla: true,
