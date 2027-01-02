@@ -29,4 +29,5 @@ test('el panel carga las preguntas antes que la app y las pinta al cargar la con
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.match(app, /pintarPreguntas\(\)\.catch/);
   assert.match(app, /#cfgDerivarSi, #asDerivar, \.tema-nombre, \.tema-palabras/);
+  assert.match(app, /closest\("#cfgDerivarSiFilas"\)/);
 });
