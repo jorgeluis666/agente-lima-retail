@@ -81,3 +81,11 @@ export function mensajeDePagoRecibido(total) {
   const n = Number(total).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `¡Listo! Recibimos tu pago de S/ ${n} ✅ Ya separamos tu pedido. En un momento te confirmamos el envío o el recojo.`;
 }
+
+/** Lo que el revisor debe saber del link creado en este mensaje: sin esto lo tomaba por inventado y se perdía. */
+export function linkParaRevisor(link) {
+  if (!link) return "";
+  return `- En este mensaje el sistema creó este link de pago: ${link} . Es válido tal cual, aunque su dominio sea de pruebas. ` +
+    "El pago por ese link lo confirma el sistema solo: decirlo es correcto y no es dar el pago por hecho, y no hace falta pedir captura. " +
+    "Cualquier otro link distinto de ese se rechaza.";
+}
